@@ -1,0 +1,49 @@
+<?php
+
+namespace App\Http\Resources;
+
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\Storage;
+
+/** @mixin User */
+class DiscoverProfileResource extends JsonResource
+{
+    public function __construct(
+        User $resource,
+        private array $reasons = [],
+    ) {
+        parent::__construct($resource);
+    }
+
+    public function toArray(Request $request): array
+    {
+        $profile = $this->profile;
+        $reel = $this->introReel;
+
+        return [
+            'id' => $this->id,
+            'first_name' => $this->first_name,
+            'headline' => $profile?->headline,
+            'bio' => $profile?->bio ? mb_substr($profile->bio, 0, 160) : null,
+            'avatar_url' => $profile?->avatar_path
+                ? Storage::disk('public')->url($profile->avatar_path)
+                : null,
+            'completion_percent' => $profile?->completion_percent ?? 0,
+            'intro_reel' => $reel && $reel->status === 'ready' ? [
+                'video_url' => $reel->file_path
+                    ? Storage::disk('public')->url($reel->file_path)
+                    : null,
+                'external_url' => $reel->external_url,
+                'source' => $reel->source,
+            ] : null,
+            'reasons' => $this->reasons,
+        ];
+    }
+
+    public static function collectionWithReasons($items): array
+    {
+        return collect($items)->map(fn ($item) => (new self($item['user'], $item['reasons']))->resolve())->all();
+    }
+}

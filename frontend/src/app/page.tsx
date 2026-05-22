@@ -1,0 +1,25 @@
+import { SiteHeader } from "@/components/marketing/site-header";
+import { Hero } from "@/components/marketing/hero";
+import { Philosophy } from "@/components/marketing/philosophy";
+import { HowItWorks } from "@/components/marketing/how-it-works";
+import { SalonsPreview } from "@/components/marketing/salons-preview";
+import { TrustBand } from "@/components/marketing/trust-band";
+import { MembershipTeaser } from "@/components/marketing/membership-teaser";
+import { SiteFooter } from "@/components/marketing/site-footer";
+
+export default function HomePage() {
+  return (
+    <>
+      <SiteHeader />
+      <main>
+        <Hero />
+        <Philosophy />
+        <HowItWorks />
+        <SalonsPreview />
+        <TrustBand />
+        <MembershipTeaser />
+      </main>
+      <SiteFooter />
+    </>
+  );
+}

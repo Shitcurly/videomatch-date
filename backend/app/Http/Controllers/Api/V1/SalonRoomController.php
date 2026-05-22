@@ -1,0 +1,202 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Events\SalonRoomUpdated;
+use App\Http\Controllers\Controller;
+use App\Http\Resources\DiscoverProfileResource;
+use App\Models\Booking;
+use App\Models\SalonOccurrence;
+use App\Models\SalonRoomInterest;
+use App\Models\User;
+use App\Services\DailyVideoService;
+use App\Services\MatchService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+class SalonRoomController extends Controller
+{
+    public function __construct(
+        private MatchService $matches,
+        private DailyVideoService $daily,
+    ) {}
+
+    public function show(Request $request, int $occurrenceId): JsonResponse
+    {
+        $user = $request->user();
+        $occurrence = SalonOccurrence::with('salon')->findOrFail($occurrenceId);
+
+        if (! $this->hasPaidBooking($user->id, $occurrenceId)) {
+            return response()->json(['message' => 'Reserve this salon to enter the room.'], 403);
+        }
+
+        $status = $this->roomStatus($occurrence);
+        if (in_array($status, ['lobby', 'live'], true)) {
+            $this->daily->ensureRoomForOccurrence($occurrence->fresh());
+        }
+
+        return response()->json(['data' => $this->roomPayload($user, $occurrence->fresh(), $status)]);
+    }
+
+    public function videoSession(Request $request, int $occurrenceId): JsonResponse
+    {
+        $user = $request->user();
+        $occurrence = SalonOccurrence::with('salon')->findOrFail($occurrenceId);
+
+        if (! $this->hasPaidBooking($user->id, $occurrenceId)) {
+            return response()->json(['message' => 'Not authorized.'], 403);
+        }
+
+        $room = $this->daily->ensureRoomForOccurrence($occurrence);
+
+        if (! $room) {
+            return response()->json([
+                'data' => null,
+                'message' => 'Video not configured. Add DAILY_API_KEY or set meeting_url on occurrence.',
+            ]);
+        }
+
+        $token = null;
+        if ($room['provider'] === 'daily' && $room['room_name']) {
+            $token = $this->daily->createMeetingToken(
+                $room['room_name'],
+                $user->id,
+                $user->first_name ?? $user->name
+            );
+        }
+
+        return response()->json([
+            'data' => [
+                'provider' => $room['provider'],
+                'room_url' => $room['url'],
+                'token' => $token,
+            ],
+        ]);
+    }
+
+    public function expressInterest(Request $request, int $occurrenceId): JsonResponse
+    {
+        $user = $request->user();
+        $request->validate(['target_id' => ['required', 'integer', 'exists:users,id']]);
+        $targetId = $request->integer('target_id');
+
+        if (! $this->hasPaidBooking($user->id, $occurrenceId)) {
+            return response()->json(['message' => 'Not authorized for this room.'], 403);
+        }
+
+        SalonRoomInterest::updateOrCreate(
+            [
+                'salon_occurrence_id' => $occurrenceId,
+                'actor_id' => $user->id,
+                'target_id' => $targetId,
+            ],
+            []
+        );
+
+        $mutual = SalonRoomInterest::where('salon_occurrence_id', $occurrenceId)
+            ->where('actor_id', $targetId)
+            ->where('target_id', $user->id)
+            ->exists();
+
+        $matchPayload = null;
+        if ($mutual) {
+            $match = $this->matches->createMatch($user->id, $targetId, 'salon');
+            $matchPayload = [
+                'match_id' => $match->id,
+                'conversation_id' => $match->conversation?->id,
+            ];
+        }
+
+        $occurrence = SalonOccurrence::with('salon')->findOrFail($occurrenceId);
+        broadcast(new SalonRoomUpdated($occurrenceId, [
+            'actor_id' => $user->id,
+            'target_id' => $targetId,
+            'mutual' => $mutual,
+        ]));
+
+        return response()->json([
+            'message' => $mutual ? 'Mutual interest — match created!' : 'Interest noted.',
+            'mutual' => $mutual,
+            'match' => $matchPayload,
+        ]);
+    }
+
+    private function hasPaidBooking(int $userId, int $occurrenceId): bool
+    {
+        return Booking::query()
+            ->where('user_id', $userId)
+            ->where('salon_occurrence_id', $occurrenceId)
+            ->where('status', 'paid')
+            ->exists();
+    }
+
+    private function roomPayload(User $user, SalonOccurrence $occurrence, string $status): array
+    {
+        $occurrenceId = $occurrence->id;
+
+        $attendeeIds = Booking::query()
+            ->where('salon_occurrence_id', $occurrenceId)
+            ->where('status', 'paid')
+            ->pluck('user_id');
+
+        $participants = User::query()
+            ->whereIn('id', $attendeeIds)
+            ->where('id', '!=', $user->id)
+            ->with(['profile', 'introReel'])
+            ->get()
+            ->map(function (User $p) use ($user, $occurrenceId) {
+                $interested = SalonRoomInterest::where('salon_occurrence_id', $occurrenceId)
+                    ->where('actor_id', $user->id)
+                    ->where('target_id', $p->id)
+                    ->exists();
+                $interestedInMe = SalonRoomInterest::where('salon_occurrence_id', $occurrenceId)
+                    ->where('actor_id', $p->id)
+                    ->where('target_id', $user->id)
+                    ->exists();
+
+                return array_merge(
+                    (new DiscoverProfileResource($p, ['In your salon']))->resolve(),
+                    [
+                        'you_interested' => $interested,
+                        'interested_in_you' => $interestedInMe,
+                        'mutual' => $interested && $interestedInMe,
+                    ]
+                );
+            });
+
+        return [
+            'occurrence' => [
+                'id' => $occurrence->id,
+                'starts_at_label' => $occurrence->starts_at
+                    ->timezone($occurrence->salon->timezone)
+                    ->format('l, M j · g:i A'),
+                'meeting_url' => $occurrence->meeting_url,
+                'video_provider' => $occurrence->video_provider,
+                'video_room_name' => $occurrence->video_room_name,
+                'status' => $status,
+            ],
+            'salon' => [
+                'title' => $occurrence->salon->title,
+                'slug' => $occurrence->salon->slug,
+            ],
+            'participants' => $participants,
+            'your_interests' => SalonRoomInterest::where('salon_occurrence_id', $occurrenceId)
+                ->where('actor_id', $user->id)
+                ->pluck('target_id'),
+            'video_available' => $this->daily->isConfigured() || ! empty($occurrence->meeting_url),
+        ];
+    }
+
+    private function roomStatus(SalonOccurrence $occurrence): string
+    {
+        $now = now();
+        if ($now->lt($occurrence->starts_at->copy()->subMinutes(15))) {
+            return 'lobby';
+        }
+        if ($now->between($occurrence->starts_at, $occurrence->ends_at)) {
+            return 'live';
+        }
+
+        return 'ended';
+    }
+}

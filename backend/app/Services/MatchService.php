@@ -1,0 +1,52 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Conversation;
+use App\Models\MatchModel;
+use App\Models\Message;
+use App\Models\User;
+
+class MatchService
+{
+    public function createMatch(int $userA, int $userB, string $source = 'discover'): MatchModel
+    {
+        [$one, $two] = MatchModel::pairIds($userA, $userB);
+
+        $match = MatchModel::firstOrCreate(
+            ['user_one_id' => $one, 'user_two_id' => $two],
+            ['source' => $source, 'matched_at' => now()]
+        );
+
+        if (! $match->conversation) {
+            Conversation::create(['match_id' => $match->id]);
+            $this->seedConversationStarters($match, $userA, $userB);
+        }
+
+        return $match->load('conversation');
+    }
+
+    private function seedConversationStarters(MatchModel $match, int $userA, int $userB): void
+    {
+        $conversation = $match->conversation;
+        if (! $conversation) {
+            return;
+        }
+
+        Message::create([
+            'conversation_id' => $conversation->id,
+            'user_id' => $userA,
+            'body' => 'You both expressed interest — say hello when you are ready.',
+            'type' => 'system',
+        ]);
+
+        $conversation->update(['last_message_at' => now()]);
+    }
+
+    public function hasMatch(int $userA, int $userB): bool
+    {
+        [$one, $two] = MatchModel::pairIds($userA, $userB);
+
+        return MatchModel::where('user_one_id', $one)->where('user_two_id', $two)->exists();
+    }
+}

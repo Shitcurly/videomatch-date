@@ -1,0 +1,63 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('salons', function (Blueprint $table): void {
+            $table->id();
+            $table->string('slug')->unique();
+            $table->string('title');
+            $table->text('description')->nullable();
+            $table->string('category', 64)->nullable();
+            $table->string('image_path')->nullable();
+            $table->unsignedTinyInteger('day_of_week'); // 0=Sunday … 6=Saturday
+            $table->time('start_time');
+            $table->time('end_time');
+            $table->string('timezone', 64)->default('America/New_York');
+            $table->unsignedInteger('price_cents')->default(1500);
+            $table->unsignedSmallInteger('capacity')->default(24);
+            $table->boolean('is_active')->default(true);
+            $table->timestamps();
+        });
+
+        Schema::create('salon_occurrences', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('salon_id')->constrained()->cascadeOnDelete();
+            $table->timestamp('starts_at');
+            $table->timestamp('ends_at');
+            $table->unsignedSmallInteger('seats_total');
+            $table->unsignedSmallInteger('seats_booked')->default(0);
+            $table->string('status', 20)->default('scheduled'); // scheduled, full, cancelled
+            $table->timestamps();
+
+            $table->index(['starts_at', 'status']);
+        });
+
+        Schema::create('bookings', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('salon_occurrence_id')->constrained()->cascadeOnDelete();
+            $table->string('status', 20)->default('pending'); // pending, paid, cancelled, refunded
+            $table->unsignedInteger('amount_cents');
+            $table->string('currency', 3)->default('usd');
+            $table->string('stripe_checkout_session_id')->nullable()->unique();
+            $table->string('stripe_payment_intent_id')->nullable();
+            $table->timestamp('paid_at')->nullable();
+            $table->timestamps();
+
+            $table->unique(['user_id', 'salon_occurrence_id']);
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('bookings');
+        Schema::dropIfExists('salon_occurrences');
+        Schema::dropIfExists('salons');
+    }
+};

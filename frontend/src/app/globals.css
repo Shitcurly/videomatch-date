@@ -1,0 +1,74 @@
+@import "tailwindcss";
+
+:root {
+  --canvas: #faf8f5;
+  --surface: #ffffff;
+  --ink: #1a1614;
+  --ink-muted: #6b6560;
+  --accent: #c4a574;
+  --accent-soft: #e8dcc8;
+  --rose: #e8b4b8;
+  --sage: #9db4a0;
+  --sky: #b8d4e8;
+  --success: #7a9e7e;
+  --danger: #c97b7b;
+  --glass-border: rgba(255, 255, 255, 0.45);
+  --shadow-soft: 0 8px 32px rgba(26, 22, 20, 0.06);
+  --shadow-lift: 0 16px 48px rgba(26, 22, 20, 0.1);
+  --ease-premium: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-rose: var(--rose);
+  --color-sage: var(--sage);
+  --color-sky: var(--sky);
+  --color-success: var(--success);
+  --color-danger: var(--danger);
+  --font-sans: var(--font-inter);
+  --font-display: var(--font-fraunces);
+}
+
+.font-display {
+  font-family: var(--font-fraunces), Georgia, serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-inter), system-ui, sans-serif;
+}
+
+/* Premium gradient hero fallback when video not yet provided */
+.hero-gradient {
+  background: linear-gradient(
+    135deg,
+    #faf8f5 0%,
+    #f5ede4 40%,
+    #e8dcc8 100%
+  );
+}
+
+.glass-panel {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-soft);
+}
+
+.text-gradient-gold {
+  background: linear-gradient(120deg, #1a1614 0%, #c4a574 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
