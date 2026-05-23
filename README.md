@@ -1,4 +1,4 @@
-# Vera (VideoMatch Evolution)
+# VideoMatch
 
 Premium video-first dating platform — **Next.js** frontend + **Laravel** API.
 
@@ -97,7 +97,7 @@ Regenerate occurrences: `POST /api/v1/admin/salons/sync-occurrences`
 | GET | `/api/v1/salon-rooms/{occurrenceId}` | Live salon lobby (paid booking required) |
 | POST | `/api/v1/salon-rooms/{occurrenceId}/interest` | Signal interest in attendee |
 
-**Demo users** (password: `password`): `alex.demo@vera.test`, `jordan.demo@vera.test`, etc. — run `php artisan db:seed --class=DemoUsersSeeder`.
+**Demo users** (password: `password`): `alex.demo@videomatch.test`, `jordan.demo@videomatch.test`, etc. — run `php artisan db:seed --class=DemoUsersSeeder`.
 
 ### Real-time chat (Laravel Reverb)
 
@@ -112,9 +112,9 @@ Add to `backend/.env` and `frontend/.env.local` (see `.env.example` files):
 
 ```
 BROADCAST_CONNECTION=reverb
-REVERB_APP_KEY=vera-local-key
-REVERB_APP_SECRET=vera-local-secret
-REVERB_APP_ID=vera-local
+REVERB_APP_KEY=videomatch-local-key
+REVERB_APP_SECRET=videomatch-local-secret
+REVERB_APP_ID=videomatch-local
 ```
 
 Messages show **Live** when connected; otherwise they poll every 5 seconds.

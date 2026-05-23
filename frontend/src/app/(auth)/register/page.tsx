@@ -6,6 +6,7 @@ import { GlassPanel } from "@/components/ui/glass-panel";
 import { Button } from "@/components/ui/button";
 import { API_URL } from "@/lib/utils";
 import { setToken } from "@/lib/auth";
+import { APP_NAME } from "@/lib/brand";
 
 type Country = { id: number; code: string; name: string };
 type Ethnicity = { id: number; slug: string; name: string };
@@ -68,7 +69,7 @@ export default function RegisterPage() {
   if (success) {
     return (
       <GlassPanel className="max-w-md w-full p-10 text-center">
-        <h1 className="font-display text-2xl text-ink">Welcome to Vera</h1>
+        <h1 className="font-display text-2xl text-ink">Welcome to {APP_NAME}</h1>
         <p className="mt-4 text-ink-muted">
           Your account was created. Sign in to complete your intro reel.
         </p>

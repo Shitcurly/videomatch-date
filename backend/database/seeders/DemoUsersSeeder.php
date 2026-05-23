@@ -13,11 +13,11 @@ class DemoUsersSeeder extends Seeder
     public function run(): void
     {
         $demos = [
-            ['first_name' => 'Alex', 'last_name' => 'Rivera', 'email' => 'alex.demo@vera.test', 'gender' => 'male'],
-            ['first_name' => 'Jordan', 'last_name' => 'Lee', 'email' => 'jordan.demo@vera.test', 'gender' => 'female'],
-            ['first_name' => 'Sam', 'last_name' => 'Patel', 'email' => 'sam.demo@vera.test', 'gender' => 'non-binary'],
-            ['first_name' => 'Morgan', 'last_name' => 'Chen', 'email' => 'morgan.demo@vera.test', 'gender' => 'female'],
-            ['first_name' => 'Taylor', 'last_name' => 'Brooks', 'email' => 'taylor.demo@vera.test', 'gender' => 'male'],
+            ['first_name' => 'Alex', 'last_name' => 'Rivera', 'email' => 'alex.demo@videomatch.test', 'gender' => 'male'],
+            ['first_name' => 'Jordan', 'last_name' => 'Lee', 'email' => 'jordan.demo@videomatch.test', 'gender' => 'female'],
+            ['first_name' => 'Sam', 'last_name' => 'Patel', 'email' => 'sam.demo@videomatch.test', 'gender' => 'non-binary'],
+            ['first_name' => 'Morgan', 'last_name' => 'Chen', 'email' => 'morgan.demo@videomatch.test', 'gender' => 'female'],
+            ['first_name' => 'Taylor', 'last_name' => 'Brooks', 'email' => 'taylor.demo@videomatch.test', 'gender' => 'male'],
         ];
 
         foreach ($demos as $data) {

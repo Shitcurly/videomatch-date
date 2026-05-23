@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { clearToken } from "@/lib/auth";
 import { cn } from "@/lib/utils";
+import { APP_NAME } from "@/lib/brand";
 
 const nav = [
   { href: "/dashboard", label: "Atelier" },
@@ -28,7 +29,7 @@ export function AppShell({
       <header className="sticky top-0 z-40 glass-panel border-b border-accent-soft/50">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
           <Link href="/dashboard" className="font-display text-2xl text-ink">
-            Vera
+            {APP_NAME}
           </Link>
           <nav className="hidden gap-6 md:flex">
             {nav.map((item) => (

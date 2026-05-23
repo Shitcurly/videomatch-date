@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Fraunces, Inter } from "next/font/google";
+import { APP_NAME } from "@/lib/brand";
 import "./globals.css";
 
 const fraunces = Fraunces({
@@ -15,12 +16,12 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Vera — Where presence replaces swiping",
+  title: `${APP_NAME} — Where presence replaces swiping`,
   description:
     "Premium video-first dating. Curated introductions, themed salons, and emotionally intelligent matching.",
   openGraph: {
-    title: "Vera",
-    description: "Premium video-first connection",
+    title: APP_NAME,
+    description: "Premium video-first connection on VideoMatch",
     images: ["/media/og-image.jpg"],
   },
 };

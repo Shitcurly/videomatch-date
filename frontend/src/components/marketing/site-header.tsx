@@ -5,6 +5,7 @@ import { useState, useEffect } from "react";
 import { Menu, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { APP_NAME } from "@/lib/brand";
 
 const nav = [
   { href: "#philosophy", label: "Philosophy" },
@@ -32,7 +33,7 @@ export function SiteHeader() {
     >
       <div className="mx-auto flex max-w-6xl items-center justify-between px-6">
         <Link href="/" className="font-display text-2xl tracking-wide text-ink">
-          Vera
+          {APP_NAME}
         </Link>
 
         <nav className="hidden items-center gap-8 md:flex">

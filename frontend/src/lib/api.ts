@@ -219,7 +219,7 @@ export const api = {
       body: JSON.stringify({ action }),
     }),
 
-  getMatches: () => request<{ data: VeraMatch[] }>("/api/v1/matches"),
+  getMatches: () => request<{ data: UserMatch[] }>("/api/v1/matches"),
 
   getConversations: () => request<{ data: Conversation[] }>("/api/v1/conversations"),
   getMessages: (id: number) =>
@@ -270,7 +270,7 @@ export type DiscoverProfile = {
   reasons: string[];
 };
 
-export type VeraMatch = {
+export type UserMatch = {
   id: number;
   source: string;
   matched_at: string;

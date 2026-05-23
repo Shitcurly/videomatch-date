@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { APP_NAME } from "@/lib/brand";
 
 const links = {
   Product: [
@@ -23,7 +24,7 @@ export function SiteFooter() {
       <div className="mx-auto max-w-6xl px-6">
         <div className="grid gap-10 md:grid-cols-4">
           <div>
-            <p className="font-display text-2xl text-ink">Vera</p>
+            <p className="font-display text-2xl text-ink">{APP_NAME}</p>
             <p className="mt-3 text-sm text-ink-muted leading-relaxed">
               Premium video-first connection.
               <br />
@@ -51,7 +52,7 @@ export function SiteFooter() {
           ))}
         </div>
         <p className="mt-12 text-center text-xs text-ink-muted">
-          © {new Date().getFullYear()} Vera. All rights reserved.
+          © {new Date().getFullYear()} {APP_NAME}. All rights reserved.
         </p>
       </div>
     </footer>

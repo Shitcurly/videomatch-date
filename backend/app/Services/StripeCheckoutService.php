@@ -20,7 +20,7 @@ class StripeCheckoutService
         Stripe::setApiKey(config('stripe.secret'));
 
         $salon = $occurrence->salon;
-        $frontend = rtrim(config('vera.frontend_url'), '/');
+        $frontend = rtrim(config('videomatch.frontend_url'), '/');
 
         $session = Session::create([
             'mode' => 'payment',

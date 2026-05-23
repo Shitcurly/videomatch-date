@@ -27,7 +27,7 @@ class DailyVideoService
             return null;
         }
 
-        $roomName = 'vera-salon-'.$occurrence->id.'-'.Str::lower(Str::random(6));
+        $roomName = 'videomatch-salon-'.$occurrence->id.'-'.Str::lower(Str::random(6));
 
         $response = Http::withToken(config('daily.api_key'))
             ->post('https://api.daily.co/v1/rooms', [

@@ -28,7 +28,7 @@ class AuthController extends Controller
             'timezone' => $data['timezone'],
         ]);
 
-        $token = $user->createToken('vera-web')->plainTextToken;
+        $token = $user->createToken('videomatch-web')->plainTextToken;
 
         return response()->json([
             'message' => 'Account created successfully.',
@@ -47,7 +47,7 @@ class AuthController extends Controller
             ]);
         }
 
-        $token = $user->createToken('vera-web')->plainTextToken;
+        $token = $user->createToken('videomatch-web')->plainTextToken;
 
         return response()->json([
             'message' => 'Signed in successfully.',
