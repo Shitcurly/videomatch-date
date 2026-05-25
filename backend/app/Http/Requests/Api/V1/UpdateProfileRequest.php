@@ -20,4 +20,23 @@ class UpdateProfileRequest extends FormRequest
             'gender' => ['sometimes', 'nullable', 'string', 'in:male,female,non-binary,other,prefer-not-to-say'],
         ];
     }
+
+    public function attributes(): array
+    {
+        return [
+            'headline' => 'headline',
+            'bio' => 'bio',
+            'birth_date' => 'birth date',
+            'gender' => 'gender',
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'birth_date.before' => 'Birth date must be in the past.',
+            'birth_date.date' => 'Enter a valid birth date.',
+            'gender.in' => 'Choose a valid gender option.',
+        ];
+    }
 }

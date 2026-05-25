@@ -1,6 +1,9 @@
+"use client";
+
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { GlassPanel } from "@/components/ui/glass-panel";
+import { useAuthSession } from "@/hooks/use-auth-session";
 
 const tiers = [
   {
@@ -22,6 +25,8 @@ const tiers = [
 ];
 
 export function MembershipTeaser() {
+  const { ready, authed } = useAuthSession();
+
   return (
     <section className="py-24 md:py-32">
       <div className="mx-auto max-w-6xl px-6">
@@ -39,7 +44,7 @@ export function MembershipTeaser() {
           {tiers.map((tier) => (
             <GlassPanel
               key={tier.name}
-              className={`p-8 ${tier.highlighted ? "ring-2 ring-accent" : ""}`}
+              className={`p-8 ${tier.highlighted ? "ring-2 ring-accent bg-surface-tint" : ""}`}
             >
               <h3 className="font-display text-xl text-ink">{tier.name}</h3>
               <p className="mt-2 text-2xl font-medium text-accent">{tier.price}</p>
@@ -53,9 +58,15 @@ export function MembershipTeaser() {
         </div>
 
         <div className="mt-10 text-center">
-          <Link href="/register">
-            <Button size="lg">Start free — upgrade anytime</Button>
-          </Link>
+          {ready && authed ? (
+            <Link href="/dashboard">
+              <Button size="lg">Go to your atelier</Button>
+            </Link>
+          ) : (
+            <Link href="/register">
+              <Button size="lg">Start free — upgrade anytime</Button>
+            </Link>
+          )}
         </div>
       </div>
     </section>

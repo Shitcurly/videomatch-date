@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
+import Script from "next/script";
 import { Fraunces, Inter } from "next/font/google";
+import { ThemeProvider } from "@/components/theme/theme-provider";
 import { APP_NAME, LOGO_MARK_SRC } from "@/lib/brand";
+import { getThemeInitScript } from "@/lib/theme";
 import "./globals.css";
 
 const fraunces = Fraunces({
@@ -36,8 +39,19 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${fraunces.variable} ${inter.variable} h-full`}>
-      <body className="min-h-full font-sans antialiased">{children}</body>
+    <html
+      lang="en"
+      className={`${fraunces.variable} ${inter.variable} h-full`}
+      suppressHydrationWarning
+    >
+      <body className="min-h-full font-sans antialiased">
+        <Script
+          id="theme-init"
+          strategy="beforeInteractive"
+          dangerouslySetInnerHTML={{ __html: getThemeInitScript() }}
+        />
+        <ThemeProvider>{children}</ThemeProvider>
+      </body>
     </html>
   );
 }

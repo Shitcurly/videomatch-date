@@ -1,13 +1,22 @@
+"use client";
+
 import Link from "next/link";
 import { APP_NAME } from "@/lib/brand";
 import { Logo } from "@/components/brand/logo";
+import { marketingHref } from "@/lib/marketing-nav";
+import { useAuthSession } from "@/hooks/use-auth-session";
+
+function productLinks(authed: boolean) {
+  return [
+    { href: marketingHref("#how-it-works"), label: "How it works" },
+    { href: marketingHref("#salons", "/salons"), label: "Salons" },
+    authed
+      ? { href: "/dashboard", label: "Atelier" }
+      : { href: "/register", label: "Join" },
+  ];
+}
 
 const links = {
-  Product: [
-    { href: "#how-it-works", label: "How it works" },
-    { href: "#salons", label: "Salons" },
-    { href: "/register", label: "Join" },
-  ],
   Company: [
     { href: "/about", label: "About" },
     { href: "/safety", label: "Safety" },
@@ -20,8 +29,14 @@ const links = {
 };
 
 export function SiteFooter() {
+  const { ready, authed } = useAuthSession();
+  const footerLinks = {
+    ...links,
+    Product: productLinks(ready && authed),
+  };
+
   return (
-    <footer className="border-t border-accent-soft/80 bg-surface/40 py-16">
+    <footer className="border-t border-accent-soft/80 bg-footer py-16">
       <div className="mx-auto max-w-6xl px-6">
         <div className="grid gap-10 md:grid-cols-4">
           <div>
@@ -32,7 +47,7 @@ export function SiteFooter() {
               Tampa, Florida
             </p>
           </div>
-          {Object.entries(links).map(([group, items]) => (
+          {Object.entries(footerLinks).map(([group, items]) => (
             <div key={group}>
               <p className="text-xs font-medium uppercase tracking-wider text-ink-muted">
                 {group}

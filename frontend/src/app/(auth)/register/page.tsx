@@ -161,7 +161,7 @@ function Field({
         type={type}
         required={required}
         minLength={minLength}
-        className="mt-1 w-full rounded-xl border border-accent-soft bg-surface/80 px-4 py-3 text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent"
+        className="mt-1 w-full rounded-xl border border-accent-soft bg-input px-4 py-3 text-ink outline-none focus:border-accent focus:ring-1 focus:ring-accent"
       />
     </label>
   );
@@ -190,7 +190,7 @@ function SelectField({
         required={required}
         disabled={loading}
         defaultValue=""
-        className="mt-1 w-full rounded-xl border border-accent-soft bg-surface/80 px-4 py-3 text-ink outline-none focus:border-accent disabled:opacity-50"
+        className="mt-1 w-full rounded-xl border border-accent-soft bg-input px-4 py-3 text-ink outline-none focus:border-accent disabled:opacity-50"
       >
         <option value="" disabled>
           {loading ? "Loading…" : "Select…"}

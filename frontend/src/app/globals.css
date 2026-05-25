@@ -1,26 +1,143 @@
 @import "tailwindcss";
 
-:root {
+/* ─── Light theme (default) ─── */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
   --canvas: #faf8f5;
   --surface: #ffffff;
   --ink: #1a1614;
   --ink-muted: #6b6560;
   --accent: #c4a574;
+  --accent-hover: #b8955f;
   --accent-soft: #e8dcc8;
   --rose: #e8b4b8;
   --sage: #9db4a0;
   --sky: #b8d4e8;
   --success: #7a9e7e;
   --danger: #c97b7b;
+  --glass-bg: rgba(255, 255, 255, 0.72);
   --glass-border: rgba(255, 255, 255, 0.45);
   --shadow-soft: 0 8px 32px rgba(26, 22, 20, 0.06);
   --shadow-lift: 0 16px 48px rgba(26, 22, 20, 0.1);
+  --hero-from: #faf8f5;
+  --hero-mid: #f5ede4;
+  --hero-to: #e8dcc8;
+  --gradient-ink-start: #1a1614;
+  --overlay-ink: rgba(26, 22, 20, 0.4);
+  --accent-fg: #1a1614;
+  --section-alt: color-mix(in srgb, var(--surface) 55%, var(--canvas));
+  --footer-bg: color-mix(in srgb, var(--surface) 45%, transparent);
+  --muted-fill: color-mix(in srgb, var(--sage) 18%, transparent);
+  --highlight-fill: color-mix(in srgb, var(--sage) 22%, transparent);
+  --progress-track: color-mix(in srgb, var(--accent-soft) 65%, transparent);
+  --progress-fill: var(--sage);
+  --input-bg: color-mix(in srgb, var(--surface) 82%, transparent);
+  --badge-bg: color-mix(in srgb, var(--accent-soft) 70%, var(--surface));
+  --surface-tint: color-mix(in srgb, var(--accent-soft) 35%, var(--surface));
+  --shadow-accent: 0 4px 20px rgba(196, 165, 116, 0.35);
   --ease-premium: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* ─── Blush theme (full rose palette) ─── */
+[data-theme="blush"] {
+  color-scheme: light;
+
+  /* Source palette */
+  --blush-50: #ffe5ec;
+  --blush-100: #ffc2d1;
+  --blush-200: #ffb3c6;
+  --blush-300: #ff8fab;
+  --blush-400: #fb6f92;
+
+  /* Semantic map — every stop gets used */
+  --canvas: var(--blush-50);
+  --surface: #fffbfc;
+  --surface-tint: var(--blush-100);
+  --ink: #3d1f2b;
+  --ink-muted: #9a5c6e;
+  --accent: var(--blush-400);
+  --accent-hover: #e35a7f;
+  --accent-soft: var(--blush-100);
+  --rose: var(--blush-300);
+  --sage: var(--blush-200);
+  --sky: var(--blush-100);
+  --success: var(--blush-300);
+  --danger: #d45a6f;
+
+  --glass-bg: color-mix(in srgb, var(--blush-50) 35%, #ffffff 65%);
+  --glass-border: color-mix(in srgb, var(--blush-300) 45%, var(--blush-100));
+  --shadow-soft: 0 8px 32px color-mix(in srgb, var(--blush-400) 18%, transparent);
+  --shadow-lift: 0 16px 48px color-mix(in srgb, var(--blush-400) 28%, transparent);
+  --shadow-accent: 0 4px 24px color-mix(in srgb, var(--blush-400) 42%, transparent);
+
+  --hero-from: var(--blush-50);
+  --hero-mid: var(--blush-100);
+  --hero-to: var(--blush-200);
+  --gradient-ink-start: var(--ink);
+  --overlay-ink: color-mix(in srgb, var(--ink) 50%, transparent);
+
+  --section-alt: color-mix(in srgb, var(--blush-100) 70%, var(--blush-50));
+  --footer-bg: color-mix(in srgb, var(--blush-100) 50%, var(--blush-200) 25%);
+  --muted-fill: color-mix(in srgb, var(--blush-200) 40%, transparent);
+  --highlight-fill: color-mix(in srgb, var(--blush-300) 30%, transparent);
+  --progress-track: color-mix(in srgb, var(--blush-100) 85%, transparent);
+  --progress-fill: linear-gradient(
+    90deg,
+    var(--blush-300) 0%,
+    var(--blush-400) 100%
+  );
+  --input-bg: color-mix(in srgb, var(--blush-50) 55%, #ffffff);
+  --badge-bg: color-mix(in srgb, var(--blush-200) 55%, var(--blush-100));
+  --accent-fg: #ffffff;
+}
+
+/* ─── Dark theme ─── */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #121110;
+  --surface: #1c1917;
+  --ink: #f5f2ef;
+  --ink-muted: #a39e96;
+  --accent: #d4b896;
+  --accent-hover: #e2c9a8;
+  --accent-soft: #3d3530;
+  --rose: #c49a9e;
+  --sage: #8aab8e;
+  --sky: #8eb4cc;
+  --success: #8aab8e;
+  --danger: #d49191;
+  --glass-bg: rgba(28, 25, 23, 0.78);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --shadow-soft: 0 8px 32px rgba(0, 0, 0, 0.35);
+  --shadow-lift: 0 16px 48px rgba(0, 0, 0, 0.45);
+  --hero-from: #121110;
+  --hero-mid: #1a1715;
+  --hero-to: #2a2420;
+  --gradient-ink-start: #f5f2ef;
+  --overlay-ink: rgba(0, 0, 0, 0.5);
+  --accent-fg: #1a1614;
+  --section-alt: color-mix(in srgb, var(--surface) 12%, var(--canvas));
+  --footer-bg: color-mix(in srgb, var(--surface) 8%, transparent);
+  --muted-fill: color-mix(in srgb, var(--sage) 15%, transparent);
+  --highlight-fill: color-mix(in srgb, var(--sage) 18%, transparent);
+  --progress-track: color-mix(in srgb, var(--accent-soft) 50%, transparent);
+  --progress-fill: var(--sage);
+  --input-bg: color-mix(in srgb, var(--surface) 75%, transparent);
+  --badge-bg: color-mix(in srgb, var(--accent-soft) 35%, var(--surface));
+  --surface-tint: color-mix(in srgb, var(--accent-soft) 20%, var(--surface));
+  --shadow-accent: 0 4px 20px rgba(212, 184, 150, 0.25);
+}
+
 @theme inline {
+  --color-blush-50: #ffe5ec;
+  --color-blush-100: #ffc2d1;
+  --color-blush-200: #ffb3c6;
+  --color-blush-300: #ff8fab;
+  --color-blush-400: #fb6f92;
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
+  --color-surface-tint: var(--surface-tint);
   --color-ink: var(--ink);
   --color-ink-muted: var(--ink-muted);
   --color-accent: var(--accent);
@@ -40,35 +157,146 @@
 
 html {
   scroll-behavior: smooth;
+  transition:
+    background-color 250ms var(--ease-premium),
+    color 250ms var(--ease-premium);
 }
 
 body {
   background: var(--canvas);
   color: var(--ink);
   font-family: var(--font-inter), system-ui, sans-serif;
+  transition:
+    background-color 250ms var(--ease-premium),
+    color 250ms var(--ease-premium);
 }
 
-/* Premium gradient hero fallback when video not yet provided */
+/* Blush: layered palette wash across the viewport */
+[data-theme="blush"] body {
+  background:
+    radial-gradient(ellipse 90% 55% at 0% 0%, var(--blush-100) 0%, transparent 55%),
+    radial-gradient(ellipse 70% 50% at 100% 20%, var(--blush-200) 0%, transparent 50%),
+    radial-gradient(ellipse 60% 45% at 50% 100%, var(--blush-300) 0%, transparent 48%),
+    var(--blush-50);
+}
+
+.bg-section-alt {
+  background-color: var(--section-alt);
+}
+
+.bg-footer {
+  background-color: var(--footer-bg);
+}
+
+.bg-muted-fill {
+  background-color: var(--muted-fill);
+}
+
+.bg-highlight-fill {
+  background-color: var(--highlight-fill);
+}
+
+.bg-input {
+  background-color: var(--input-bg);
+}
+
+.bg-badge {
+  background-color: var(--badge-bg);
+}
+
+.bg-progress-track {
+  background-color: var(--progress-track);
+}
+
+.bg-progress-fill {
+  background: var(--progress-fill);
+}
+
 .hero-gradient {
   background: linear-gradient(
     135deg,
-    #faf8f5 0%,
-    #f5ede4 40%,
-    #e8dcc8 100%
+    var(--hero-from) 0%,
+    var(--hero-mid) 40%,
+    var(--hero-to) 100%
+  );
+  transition: background 250ms var(--ease-premium);
+}
+
+[data-theme="blush"] .hero-gradient {
+  background: linear-gradient(
+    145deg,
+    var(--blush-50) 0%,
+    var(--blush-100) 28%,
+    var(--blush-200) 55%,
+    var(--blush-300) 82%,
+    color-mix(in srgb, var(--blush-400) 35%, var(--blush-200)) 100%
   );
 }
 
 .glass-panel {
-  background: rgba(255, 255, 255, 0.72);
+  background: var(--glass-bg);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border: 1px solid var(--glass-border);
   box-shadow: var(--shadow-soft);
+  transition:
+    background-color 250ms var(--ease-premium),
+    border-color 250ms var(--ease-premium),
+    box-shadow 250ms var(--ease-premium);
+}
+
+[data-theme="blush"] .glass-panel {
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, #ffffff 88%, var(--blush-50)),
+    color-mix(in srgb, var(--blush-50) 50%, var(--blush-100))
+  );
+  border-color: color-mix(in srgb, var(--blush-300) 35%, var(--blush-100));
+}
+
+[data-theme="blush"] .glass-panel:hover {
+  border-color: color-mix(in srgb, var(--blush-400) 40%, var(--blush-200));
 }
 
 .text-gradient-gold {
-  background: linear-gradient(120deg, #1a1614 0%, #c4a574 100%);
+  background: linear-gradient(120deg, var(--gradient-ink-start) 0%, var(--accent) 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+}
+
+[data-theme="blush"] .text-gradient-gold {
+  background: linear-gradient(
+    120deg,
+    var(--ink) 0%,
+    var(--blush-400) 45%,
+    var(--blush-300) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+[data-theme="blush"] :is(input, textarea, select):focus {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--blush-300) 35%, transparent);
+}
+
+[data-theme="blush"] .ring-accent {
+  --tw-ring-color: var(--blush-300);
+}
+
+/* Smooth token transitions on themed surfaces */
+:where(
+  .glass-panel,
+  button,
+  a,
+  input,
+  textarea,
+  select,
+  [class*="bg-surface"],
+  [class*="bg-canvas"],
+  [class*="border-accent"]
+) {
+  transition-property: background-color, border-color, color, box-shadow, fill, stroke;
+  transition-duration: 250ms;
+  transition-timing-function: var(--ease-premium);
 }

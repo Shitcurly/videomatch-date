@@ -47,8 +47,14 @@ class ProfileController extends Controller
         $user = $request->user();
         $profile = $this->ensureProfile($user);
 
+        $incoming = $request->validated('data');
+        $existing = $profile->{$section} ?? [];
+        $merged = is_array($existing)
+            ? array_merge($existing, $incoming)
+            : $incoming;
+
         $profile->update([
-            $section => $request->validated('data'),
+            $section => $merged,
         ]);
 
         $this->completion->sync($profile->fresh(), $user->introReel);
@@ -70,6 +76,11 @@ class ProfileController extends Controller
                 'mimes:jpeg,jpg,png,webp',
                 'max:5120',
             ],
+        ], [
+            'avatar.required' => 'Choose a photo to upload.',
+            'avatar.image' => 'The file must be an image.',
+            'avatar.mimes' => 'Use a JPEG, PNG, or WebP image.',
+            'avatar.max' => 'The image must be 5 MB or smaller.',
         ]);
 
         $user = $request->user();
@@ -106,6 +117,11 @@ class ProfileController extends Controller
         return $user->profile()->firstOrCreate(['user_id' => $user->id]);
     }
 
+    private function publicAssetUrl(string $path): string
+    {
+        return url(Storage::disk('public')->url($path));
+    }
+
     private function profilePayload(User $user): array
     {
         $profile = $user->profile;
@@ -131,7 +147,7 @@ class ProfileController extends Controller
                 'birth_date' => $profile->birth_date?->format('Y-m-d'),
                 'gender' => $profile->gender,
                 'avatar_url' => $profile->avatar_path
-                    ? Storage::disk('public')->url($profile->avatar_path)
+                    ? $this->publicAssetUrl($profile->avatar_path)
                     : null,
                 'appearance' => $profile->appearance ?? [],
                 'education' => $profile->education ?? [],
@@ -145,7 +161,7 @@ class ProfileController extends Controller
                 'status_message' => $reel->status_message,
                 'external_url' => $reel->external_url,
                 'video_url' => $reel->file_path
-                    ? Storage::disk('public')->url($reel->file_path)
+                    ? $this->publicAssetUrl($reel->file_path)
                     : null,
                 'duration_seconds' => $reel->duration_seconds,
             ] : null,

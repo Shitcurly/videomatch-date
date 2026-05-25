@@ -96,7 +96,7 @@ export default function IntroReelPage() {
         </p>
 
         {message && (
-          <p className="mt-4 rounded-lg bg-sage/15 px-4 py-3 text-sm text-ink">{message}</p>
+          <p className="mt-4 rounded-lg bg-muted-fill px-4 py-3 text-sm text-ink">{message}</p>
         )}
         {error && (
           <p className="mt-4 rounded-lg bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
@@ -194,7 +194,7 @@ export default function IntroReelPage() {
                   type="url"
                   placeholder="https://youtube.com/... or https://vimeo.com/..."
                   defaultValue={reel?.external_url ?? ""}
-                  className="w-full rounded-xl border border-accent-soft bg-surface/80 py-3 pl-11 pr-4 text-ink outline-none focus:border-accent"
+                  className="w-full rounded-xl border border-accent-soft bg-input py-3 pl-11 pr-4 text-ink outline-none focus:border-accent"
                 />
               </div>
             </label>

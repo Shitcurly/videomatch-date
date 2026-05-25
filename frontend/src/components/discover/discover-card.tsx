@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
-import { Heart, X, Play } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Heart, X, Play, Video } from "lucide-react";
 import { GlassPanel } from "@/components/ui/glass-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { mediaUrl } from "@/lib/media-url";
+import { cn } from "@/lib/utils";
 import type { DiscoverProfile } from "@/lib/api";
 
 export function DiscoverCard({
@@ -18,69 +20,116 @@ export function DiscoverCard({
   onNotNow: () => void;
   disabled?: boolean;
 }) {
-  const [showReel, setShowReel] = useState(false);
-  const reelUrl = profile.intro_reel?.video_url ?? profile.intro_reel?.external_url;
+  const [reelPlaying, setReelPlaying] = useState(false);
+  const avatarSrc = mediaUrl(profile.avatar_url);
+
+  useEffect(() => {
+    setReelPlaying(false);
+  }, [profile.id]);
+  const videoSrc = mediaUrl(profile.intro_reel?.video_url ?? null);
+  const externalReel = profile.intro_reel?.external_url;
+  const hasReel = Boolean(videoSrc || externalReel);
 
   return (
     <GlassPanel className="overflow-hidden">
-      <div className="relative aspect-[3/4] max-h-[420px] bg-gradient-to-br from-accent-soft/80 to-canvas">
-        {profile.avatar_url ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={profile.avatar_url}
-            alt={profile.first_name}
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          <div className="flex h-full items-center justify-center font-display text-6xl text-accent/40">
-            {profile.first_name[0]}
-          </div>
-        )}
-        {reelUrl && (
-          <button
-            type="button"
-            onClick={() => setShowReel(!showReel)}
-            className="absolute bottom-4 right-4 flex h-12 w-12 items-center justify-center rounded-full bg-surface/90 shadow-lg"
-          >
-            <Play size={20} className="ml-0.5 text-ink" />
-          </button>
-        )}
+      {/* Identity — small avatar, name, headline */}
+      <div className="flex items-start gap-3 border-b border-accent-soft/60 p-4">
+        <div className="relative shrink-0">
+          {avatarSrc ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={avatarSrc}
+              alt=""
+              className="h-12 w-12 rounded-full object-cover ring-2 ring-accent-soft"
+            />
+          ) : (
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-accent-soft/80 font-display text-lg text-accent">
+              {profile.first_name[0]}
+            </div>
+          )}
+        </div>
+        <div className="min-w-0 flex-1 pt-0.5">
+          <h2 className="font-display text-xl leading-tight text-ink">
+            {profile.first_name}
+          </h2>
+          {profile.headline && (
+            <p className="mt-0.5 line-clamp-2 text-sm text-ink-muted">
+              {profile.headline}
+            </p>
+          )}
+        </div>
       </div>
 
-      {showReel && reelUrl && (
-        <div className="border-t border-accent-soft p-4">
-          {profile.intro_reel?.video_url ? (
-            <video src={profile.intro_reel.video_url} controls className="w-full rounded-xl" />
-          ) : (
-            <a
-              href={reelUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-sm text-accent hover:underline"
-            >
-              Watch intro reel
-            </a>
-          )}
+      {/* Intro reel — primary media, between identity and story */}
+      {hasReel && (
+        <div className="p-4 pb-0">
+          <div className="mb-2 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-ink-muted">
+            <Video size={14} className="text-accent" aria-hidden />
+            Intro reel
+          </div>
+          <div
+            className={cn(
+              "relative overflow-hidden rounded-xl bg-gradient-to-br from-accent-soft/50 via-rose/20 to-canvas",
+              "aspect-video max-h-[220px] w-full",
+            )}
+          >
+            {reelPlaying && videoSrc ? (
+              <video
+                src={videoSrc}
+                controls
+                autoPlay
+                playsInline
+                className="h-full w-full object-cover"
+              />
+            ) : reelPlaying && externalReel ? (
+              <div className="flex h-full min-h-[140px] flex-col items-center justify-center gap-3 p-6 text-center">
+                <p className="text-sm text-ink-muted">
+                  Opens their hosted intro in a new tab.
+                </p>
+                <a
+                  href={externalReel}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-sm font-medium text-accent hover:underline"
+                >
+                  Watch intro reel
+                </a>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setReelPlaying(true)}
+                className="group flex h-full min-h-[140px] w-full flex-col items-center justify-center gap-2 p-4 transition-colors hover:bg-ink/[0.03]"
+                aria-label={`Play ${profile.first_name}'s intro reel`}
+              >
+                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-surface/95 shadow-[var(--shadow-soft)] ring-1 ring-accent-soft transition-transform group-hover:scale-105">
+                  <Play size={20} className="ml-0.5 text-ink" fill="currentColor" />
+                </span>
+                <span className="text-sm text-ink-muted group-hover:text-ink">
+                  Watch intro
+                </span>
+              </button>
+            )}
+          </div>
         </div>
       )}
 
-      <div className="p-6">
-        <h2 className="font-display text-2xl text-ink">{profile.first_name}</h2>
-        {profile.headline && (
-          <p className="mt-1 text-sm text-ink-muted">{profile.headline}</p>
-        )}
+      {/* Bio, signals, actions */}
+      <div className="p-4 pt-4 sm:p-6">
         {profile.bio && (
-          <p className="mt-3 text-sm text-ink-muted leading-relaxed line-clamp-3">
+          <p className="text-sm leading-relaxed text-ink-muted line-clamp-4">
             {profile.bio}
           </p>
         )}
-        <div className="mt-4 flex flex-wrap gap-2">
-          {profile.reasons.map((r) => (
-            <Badge key={r}>{r}</Badge>
-          ))}
-        </div>
+        {profile.reasons.length > 0 && (
+          <div className={cn("flex flex-wrap gap-2", profile.bio ? "mt-4" : "")}>
+            {profile.reasons.map((r) => (
+              <Badge key={r}>{r}</Badge>
+            ))}
+          </div>
+        )}
 
-        <div className="mt-8 flex gap-3">
+        <div className="mt-6 flex gap-3">
           <Button
             variant="ghost"
             className="flex-1 gap-2 text-ink-muted"

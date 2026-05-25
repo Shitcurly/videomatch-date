@@ -33,7 +33,7 @@ function StepImage({ src, alt }: { src: string; alt: string }) {
 
 export function HowItWorks() {
   return (
-    <section id="how-it-works" className="bg-surface/50 py-24 md:py-32">
+    <section id="how-it-works" className="bg-section-alt py-24 md:py-32">
       <div className="mx-auto max-w-6xl px-6">
         <p className="text-sm font-medium uppercase tracking-[0.2em] text-accent">
           How it works

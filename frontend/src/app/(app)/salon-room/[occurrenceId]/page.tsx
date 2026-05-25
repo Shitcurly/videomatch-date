@@ -146,7 +146,7 @@ export default function SalonRoomPage() {
         </div>
 
         {notice && (
-          <p className="mt-4 rounded-lg bg-sage/15 px-4 py-3 text-sm text-ink">{notice}</p>
+          <p className="mt-4 rounded-lg bg-muted-fill px-4 py-3 text-sm text-ink">{notice}</p>
         )}
         {error && room && (
           <p className="mt-4 rounded-lg bg-danger/10 px-4 py-3 text-sm text-danger">{error}</p>

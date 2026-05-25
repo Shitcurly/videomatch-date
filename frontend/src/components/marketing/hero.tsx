@@ -5,8 +5,10 @@ import { motion } from "framer-motion";
 import { Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { useAuthSession } from "@/hooks/use-auth-session";
 
 export function Hero() {
+  const { ready, authed } = useAuthSession();
   return (
     <section className="relative min-h-[92vh] overflow-hidden pt-28">
       {/* Video background — add hero-loop.mp4 per docs/MEDIA_PROMPTS.md */}
@@ -51,9 +53,15 @@ export function Hero() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.2, duration: 0.6 }}
         >
-          <Link href="/register">
-            <Button size="lg">Begin your introduction</Button>
-          </Link>
+          {ready && authed ? (
+            <Link href="/dashboard">
+              <Button size="lg">Open your atelier</Button>
+            </Link>
+          ) : (
+            <Link href="/register">
+              <Button size="lg">Begin your introduction</Button>
+            </Link>
+          )}
           <Link href="#how-it-works">
             <Button variant="secondary" size="lg" className="gap-2">
               <Play size={16} className="fill-ink" />

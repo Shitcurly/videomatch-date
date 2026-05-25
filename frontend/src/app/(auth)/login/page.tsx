@@ -68,7 +68,7 @@ function LoginForm() {
             name="email"
             type="email"
             required
-            className="mt-1 w-full rounded-xl border border-accent-soft bg-surface/80 px-4 py-3 text-ink outline-none focus:border-accent"
+            className="mt-1 w-full rounded-xl border border-accent-soft bg-input px-4 py-3 text-ink outline-none focus:border-accent"
           />
         </label>
         <label className="block">
@@ -79,7 +79,7 @@ function LoginForm() {
             name="password"
             type="password"
             required
-            className="mt-1 w-full rounded-xl border border-accent-soft bg-surface/80 px-4 py-3 text-ink outline-none focus:border-accent"
+            className="mt-1 w-full rounded-xl border border-accent-soft bg-input px-4 py-3 text-ink outline-none focus:border-accent"
           />
         </label>
         <Button type="submit" className="w-full mt-2">

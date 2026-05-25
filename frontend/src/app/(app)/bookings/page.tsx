@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Calendar, Ticket } from "lucide-react";
 import { AppShell } from "@/components/app/app-shell";
+import { BookingsPageLoading } from "@/components/bookings/bookings-page-loading";
 import { GlassPanel } from "@/components/ui/glass-panel";
 import { Button } from "@/components/ui/button";
 import { api, ApiError, type Booking } from "@/lib/api";
@@ -12,15 +13,23 @@ import { api, ApiError, type Booking } from "@/lib/api";
 function BookingsContent() {
   const searchParams = useSearchParams();
   const [bookings, setBookings] = useState<Booking[]>([]);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const confirmed = searchParams.get("confirmed") === "1";
 
   useEffect(() => {
+    setLoading(true);
+    setError(null);
     api
       .getBookings()
       .then((r) => setBookings(r.data))
-      .catch((e: ApiError) => setError(e.message));
+      .catch((e: ApiError) => setError(e.message))
+      .finally(() => setLoading(false));
   }, []);
+
+  if (loading) {
+    return <BookingsPageLoading />;
+  }
 
   return (
     <AppShell>
@@ -28,7 +37,7 @@ function BookingsContent() {
       <p className="mt-2 text-ink-muted">Your reserved salon experiences</p>
 
       {confirmed && (
-        <p className="mt-6 rounded-lg bg-sage/15 px-4 py-3 text-sm text-ink">
+        <p className="mt-6 rounded-lg bg-muted-fill px-4 py-3 text-sm text-ink">
           Booking confirmed. See you at the salon.
         </p>
       )}
@@ -96,7 +105,7 @@ function BookingsContent() {
 
 export default function BookingsPage() {
   return (
-    <Suspense fallback={<AppShell><p className="text-ink-muted">Loading…</p></AppShell>}>
+    <Suspense fallback={<BookingsPageLoading />}>
       <BookingsContent />
     </Suspense>
   );

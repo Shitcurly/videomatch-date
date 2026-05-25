@@ -24,6 +24,8 @@ php artisan serve
 # API: http://127.0.0.1:8000
 ```
 
+**After pulling backend changes**, run `php artisan migrate` again. If you see `no such table` errors but `migrate` reports nothing pending, your SQLite file is out of sync with the migration history — run `php artisan migrate:fresh --seed` (wipes local data) or apply any new repair migrations in `database/migrations/`.
+
 ### Frontend
 
 ```bash
@@ -142,3 +144,5 @@ Rooms are created automatically per occurrence. Without Daily, set `meeting_url`
 ## Media assets
 
 Generate images/videos using prompts in [`docs/MEDIA_PROMPTS.md`](docs/MEDIA_PROMPTS.md), then place files in `frontend/public/media/`.
+
+**Appearance (light / dark / system):** [`docs/THEMING.md`](docs/THEMING.md) — settings at `/settings` when logged in.

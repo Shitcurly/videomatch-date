@@ -1,5 +1,6 @@
 import { API_URL } from "@/lib/utils";
 import { clearToken, getToken } from "@/lib/auth";
+import { formatValidationSummary } from "@/lib/validation-errors";
 
 export class ApiError extends Error {
   constructor(
@@ -37,10 +38,12 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   }
 
   if (!res.ok) {
+    const errors = data.errors as Record<string, string[]> | undefined;
     const msg =
+      formatValidationSummary(errors) ??
       data.message ??
-      (data.errors ? Object.values(data.errors).flat().join(" ") : "Request failed");
-    throw new ApiError(msg, res.status, data.errors);
+      "Request failed";
+    throw new ApiError(msg, res.status, errors);
   }
 
   return data as T;

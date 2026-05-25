@@ -1,0 +1,30 @@
+"use client";
+
+import Link from "next/link";
+import { AppShell } from "@/components/app/app-shell";
+import { AppearanceSettings } from "@/components/theme/appearance-settings";
+import { GlassPanel } from "@/components/ui/glass-panel";
+
+export default function SettingsPage() {
+  return (
+    <AppShell>
+      <div className="mb-8">
+        <p className="text-sm text-ink-muted">Settings</p>
+        <h1 className="font-display mt-1 text-3xl text-ink">Preferences</h1>
+        <p className="mt-2 max-w-lg text-ink-muted">
+          Personalize how VideoMatch looks and feels on your device.
+        </p>
+      </div>
+
+      <GlassPanel className="p-6 md:p-8">
+        <AppearanceSettings />
+      </GlassPanel>
+
+      <p className="mt-8 text-center text-sm text-ink-muted">
+        <Link href="/profile" className="text-accent hover:underline">
+          Back to profile
+        </Link>
+      </p>
+    </AppShell>
+  );
+}

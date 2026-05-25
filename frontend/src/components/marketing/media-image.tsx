@@ -24,7 +24,7 @@ export function MediaImage({
       <div
         className={cn(
           aspect,
-          "rounded-2xl bg-gradient-to-br from-accent-soft/80 to-canvas flex items-center justify-center",
+          "rounded-2xl bg-gradient-to-br from-accent-soft via-rose/30 to-canvas flex items-center justify-center",
           className,
         )}
       >
@@ -34,7 +34,7 @@ export function MediaImage({
   }
 
   return (
-    <div className={cn(aspect, "relative overflow-hidden rounded-2xl bg-accent-soft/30", className)}>
+    <div className={cn(aspect, "relative overflow-hidden rounded-2xl bg-surface-tint", className)}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={src}

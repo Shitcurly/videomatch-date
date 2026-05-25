@@ -18,9 +18,9 @@ export function TapestryProgress({
           <p className="font-display mt-1 text-2xl text-ink">{percent}% complete</p>
         </div>
       </div>
-      <div className="h-2 overflow-hidden rounded-full bg-accent-soft/60">
+      <div className="h-2 overflow-hidden rounded-full bg-progress-track">
         <div
-          className="h-full rounded-full bg-accent transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
+          className="h-full rounded-full bg-progress-fill transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
           style={{ width: `${percent}%` }}
         />
       </div>
@@ -31,14 +31,14 @@ export function TapestryProgress({
             className={cn(
               "flex items-center gap-2 rounded-xl px-3 py-2 text-sm",
               section.complete
-                ? "bg-sage/15 text-ink"
-                : "bg-surface/80 text-ink-muted",
+                ? "bg-muted-fill text-ink"
+                : "bg-input text-ink-muted",
             )}
           >
             <span
               className={cn(
                 "h-2 w-2 rounded-full",
-                section.complete ? "bg-sage" : "bg-accent-soft",
+                section.complete ? "bg-rose" : "bg-accent-soft",
               )}
             />
             {section.label}
