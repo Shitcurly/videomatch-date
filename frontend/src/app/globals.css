@@ -284,9 +284,287 @@ body {
   --tw-ring-color: var(--blush-300);
 }
 
+/* ─── Premium auth experience (login / register / verify) ─── */
+.auth-experience {
+  --auth-bg: var(--canvas);
+  --auth-text: var(--ink);
+  --auth-text-muted: var(--ink-muted);
+  --auth-accent: var(--accent);
+  --auth-accent-hover: var(--accent-hover);
+  --auth-accent-deep: color-mix(in srgb, var(--accent) 78%, #1a1614);
+  --auth-rose: var(--rose);
+  --auth-surface: var(--glass-bg);
+  --auth-input: var(--input-bg);
+  --auth-border: color-mix(in srgb, var(--accent) 28%, transparent);
+  --auth-border-focus: color-mix(in srgb, var(--accent) 55%, transparent);
+  --auth-shadow-card: var(--shadow-lift);
+  --auth-shadow-cta: var(--shadow-accent);
+  --auth-primary-fg: var(--accent-fg);
+  --auth-ghost-bg: color-mix(in srgb, var(--ink) 4%, transparent);
+  --auth-ghost-hover: color-mix(in srgb, var(--ink) 8%, transparent);
+  --auth-section-bg: color-mix(in srgb, var(--accent-soft) 40%, transparent);
+  --auth-focus-ring: color-mix(in srgb, var(--accent) 22%, transparent);
+  --auth-notice-bg: color-mix(in srgb, var(--accent) 10%, transparent);
+  --auth-gradient-from: var(--ink);
+  --auth-card-rim-a: color-mix(in srgb, var(--accent) 45%, transparent);
+  --auth-card-rim-b: color-mix(in srgb, var(--rose) 18%, transparent);
+  --auth-card-rim-c: color-mix(in srgb, var(--accent) 28%, transparent);
+  --auth-card-rim-opacity: 0.55;
+  --auth-aurora-a: color-mix(in srgb, var(--accent) 35%, transparent);
+  --auth-aurora-b: color-mix(in srgb, var(--rose) 28%, transparent);
+  --auth-aurora-opacity: 0.28;
+  --auth-alert-error-bg: color-mix(in srgb, var(--danger) 12%, transparent);
+  --auth-alert-error-text: color-mix(in srgb, var(--danger) 72%, var(--ink));
+  --auth-alert-error-border: color-mix(in srgb, var(--danger) 35%, transparent);
+  --auth-alert-success-bg: color-mix(in srgb, var(--success) 12%, transparent);
+  --auth-alert-success-text: color-mix(in srgb, var(--success) 72%, var(--ink));
+  --auth-alert-success-border: color-mix(in srgb, var(--success) 35%, transparent);
+  --auth-option-bg: var(--surface);
+  color: var(--auth-text);
+  background-color: var(--auth-bg);
+  transition:
+    background-color 250ms var(--ease-premium),
+    color 250ms var(--ease-premium);
+}
+
+[data-theme="dark"] .auth-experience {
+  --auth-bg: #0a0908;
+  --auth-surface: rgba(22, 20, 18, 0.82);
+  --auth-input: rgba(12, 11, 10, 0.65);
+  --auth-border: rgba(196, 165, 116, 0.22);
+  --auth-border-focus: rgba(196, 165, 116, 0.5);
+  --auth-shadow-card: 0 24px 80px rgba(0, 0, 0, 0.5);
+  --auth-shadow-cta: 0 8px 36px rgba(196, 165, 116, 0.38);
+  --auth-primary-fg: #1a1614;
+  --auth-accent-deep: #a88b5c;
+  --auth-ghost-bg: rgba(255, 255, 255, 0.04);
+  --auth-ghost-hover: rgba(255, 255, 255, 0.08);
+  --auth-section-bg: rgba(0, 0, 0, 0.2);
+  --auth-gradient-from: #ffffff;
+  --auth-card-rim-opacity: 0.65;
+  --auth-aurora-opacity: 0.45;
+  --auth-alert-error-text: #f0b4b4;
+  --auth-alert-success-text: #b8dcc0;
+  --auth-option-bg: #1a1614;
+}
+
+[data-theme="light"] .auth-experience {
+  --auth-surface: rgba(255, 255, 255, 0.9);
+  --auth-input: rgba(255, 255, 255, 0.96);
+  --auth-section-bg: color-mix(in srgb, var(--accent-soft) 45%, transparent);
+}
+
+[data-theme="blush"] .auth-experience {
+  --auth-bg: var(--blush-50);
+  --auth-surface: color-mix(in srgb, #ffffff 72%, var(--blush-100));
+  --auth-input: color-mix(in srgb, var(--blush-50) 55%, #ffffff);
+  --auth-border: color-mix(in srgb, var(--blush-400) 28%, transparent);
+  --auth-border-focus: color-mix(in srgb, var(--blush-400) 52%, transparent);
+  --auth-section-bg: color-mix(in srgb, var(--blush-200) 30%, transparent);
+  --auth-aurora-a: color-mix(in srgb, var(--blush-300) 35%, transparent);
+  --auth-aurora-b: color-mix(in srgb, var(--blush-400) 25%, transparent);
+  --auth-aurora-opacity: 0.32;
+}
+
+/* Desktop hero — always cinematic over photography */
+.auth-hero-overlay {
+  background:
+    linear-gradient(115deg, rgba(10, 9, 8, 0.88) 0%, rgba(10, 9, 8, 0.45) 48%, rgba(10, 9, 8, 0.75) 100%),
+    linear-gradient(to top, rgba(10, 9, 8, 0.92) 0%, transparent 50%),
+    radial-gradient(ellipse 80% 60% at 20% 80%, rgba(196, 165, 116, 0.18) 0%, transparent 55%);
+}
+
+/* Mobile form backdrop — follows active theme */
+.auth-mobile-scrim {
+  background:
+    linear-gradient(115deg, color-mix(in srgb, var(--auth-bg) 92%, transparent) 0%, color-mix(in srgb, var(--auth-bg) 55%, transparent) 48%, color-mix(in srgb, var(--auth-bg) 82%, transparent) 100%),
+    linear-gradient(to top, color-mix(in srgb, var(--auth-bg) 94%, transparent) 0%, transparent 52%),
+    radial-gradient(ellipse 80% 60% at 20% 80%, color-mix(in srgb, var(--auth-accent) 16%, transparent) 0%, transparent 55%);
+}
+
+[data-theme="dark"] .auth-mobile-scrim {
+  background:
+    linear-gradient(115deg, rgba(10, 9, 8, 0.88) 0%, rgba(10, 9, 8, 0.45) 48%, rgba(10, 9, 8, 0.75) 100%),
+    linear-gradient(to top, rgba(10, 9, 8, 0.92) 0%, transparent 50%),
+    radial-gradient(ellipse 80% 60% at 20% 80%, rgba(196, 165, 116, 0.18) 0%, transparent 55%);
+}
+
+.auth-aurora-blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: var(--auth-aurora-opacity);
+  pointer-events: none;
+}
+
+.auth-aurora-blob-a {
+  width: 420px;
+  height: 420px;
+  background: radial-gradient(circle, var(--auth-aurora-a) 0%, transparent 70%);
+  animation: auth-drift-a 22s ease-in-out infinite;
+}
+
+.auth-aurora-blob-b {
+  width: 360px;
+  height: 360px;
+  background: radial-gradient(circle, var(--auth-aurora-b) 0%, transparent 70%);
+  animation: auth-drift-b 18s ease-in-out infinite;
+}
+
+@keyframes auth-drift-a {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(12%, -8%) scale(1.08);
+  }
+}
+
+@keyframes auth-drift-b {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(-10%, 12%) scale(1.05);
+  }
+}
+
+.text-gradient-auth {
+  background: linear-gradient(
+    120deg,
+    var(--auth-gradient-from) 0%,
+    var(--auth-accent) 50%,
+    var(--auth-rose) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.auth-card {
+  position: relative;
+  background: var(--auth-surface);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  border: 1px solid var(--auth-border);
+  box-shadow: var(--auth-shadow-card);
+  transition:
+    background-color 250ms var(--ease-premium),
+    border-color 250ms var(--ease-premium),
+    box-shadow 250ms var(--ease-premium);
+}
+
+.auth-card::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  background: linear-gradient(
+    135deg,
+    var(--auth-card-rim-a) 0%,
+    var(--auth-card-rim-b) 40%,
+    transparent 60%,
+    var(--auth-card-rim-c) 100%
+  );
+  opacity: var(--auth-card-rim-opacity);
+}
+
+.auth-input {
+  background: var(--auth-input);
+  border: 1px solid var(--auth-border);
+  color: var(--auth-text);
+  transition:
+    background-color 250ms var(--ease-premium),
+    border-color 250ms var(--ease-premium),
+    box-shadow 250ms var(--ease-premium),
+    color 250ms var(--ease-premium);
+}
+
+.auth-input::placeholder {
+  color: color-mix(in srgb, var(--auth-text-muted) 80%, transparent);
+}
+
+.auth-input:focus {
+  border-color: var(--auth-border-focus);
+  box-shadow: 0 0 0 3px var(--auth-focus-ring);
+  outline: none;
+}
+
+.auth-btn-primary {
+  background: linear-gradient(135deg, var(--auth-accent) 0%, var(--auth-accent-deep) 100%);
+  color: var(--auth-primary-fg);
+  box-shadow: var(--auth-shadow-cta);
+}
+
+.auth-btn-primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, var(--auth-accent-hover) 0%, var(--auth-accent) 100%);
+}
+
+.auth-btn-ghost {
+  background: var(--auth-ghost-bg);
+  border: 1px solid var(--auth-border);
+  color: var(--auth-text);
+}
+
+.auth-btn-ghost:hover:not(:disabled) {
+  border-color: var(--auth-border-focus);
+  background: var(--auth-ghost-hover);
+}
+
+.auth-link {
+  color: var(--auth-accent);
+}
+
+.auth-link:hover {
+  color: var(--auth-accent-hover);
+}
+
+.auth-alert-error {
+  background: var(--auth-alert-error-bg);
+  color: var(--auth-alert-error-text);
+  border-color: var(--auth-alert-error-border);
+}
+
+.auth-alert-success {
+  background: var(--auth-alert-success-bg);
+  color: var(--auth-alert-success-text);
+  border-color: var(--auth-alert-success-border);
+}
+
+.auth-alert-info {
+  background: var(--auth-notice-bg);
+  color: var(--auth-accent-hover);
+  border-color: var(--auth-border);
+}
+
+.auth-section {
+  background: var(--auth-section-bg);
+}
+
+.auth-notice {
+  background: var(--auth-notice-bg);
+}
+
+.auth-mobile-logo {
+  color: #ffffff !important;
+}
+
+[data-theme="light"] .auth-mobile-logo,
+[data-theme="blush"] .auth-mobile-logo {
+  color: var(--auth-text) !important;
+}
+
 /* Smooth token transitions on themed surfaces */
 :where(
   .glass-panel,
+  .auth-experience,
+  .auth-card,
+  .auth-input,
+  .auth-btn-primary,
+  .auth-btn-ghost,
   button,
   a,
   input,

@@ -4,19 +4,30 @@ import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Suspense } from "react";
-import { GlassPanel } from "@/components/ui/glass-panel";
-import { Button } from "@/components/ui/button";
+import { Lock, Mail } from "lucide-react";
+import { AuthCard } from "@/components/auth/auth-card";
+import {
+  AuthAlert,
+  AuthButton,
+  AuthDivider,
+  AuthField,
+  AuthLink,
+} from "@/components/auth/auth-primitives";
+import { SocialAuth } from "@/components/auth/social-auth";
 import { API_URL } from "@/lib/utils";
 import { setToken } from "@/lib/auth";
+import { cn } from "@/lib/utils";
 
 function LoginForm() {
   const searchParams = useSearchParams();
   const redirect = searchParams.get("redirect") ?? "/dashboard";
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
+    setBusy(true);
     const form = new FormData(e.currentTarget);
 
     try {
@@ -40,59 +51,80 @@ function LoginForm() {
       window.location.href = redirect;
     } catch {
       setError("Network error. Is the API running?");
+    } finally {
+      setBusy(false);
     }
   }
 
   return (
-    <GlassPanel className="max-w-md w-full p-8 md:p-10">
-      <h1 className="font-display text-3xl text-ink">Welcome back</h1>
-      <p className="mt-2 text-sm text-ink-muted">
-        New here?{" "}
-        <Link href="/register" className="text-accent hover:underline">
-          Create an account
-        </Link>
-      </p>
+    <AuthCard
+      title="Welcome back"
+      subtitle={
+        <>
+          Continue your curated introductions. New here?{" "}
+          <AuthLink href="/register">Create an account</AuthLink>
+        </>
+      }
+    >
+      <SocialAuth />
+      <AuthDivider />
 
-      {error && (
-        <p className="mt-4 rounded-lg bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <AuthAlert message={error} />}
 
-      <form className="mt-8 space-y-4" onSubmit={handleSubmit}>
-        <label className="block">
-          <span className="text-xs font-medium uppercase tracking-wider text-ink-muted">
-            Email
-          </span>
-          <input
-            name="email"
-            type="email"
-            required
-            className="mt-1 w-full rounded-xl border border-accent-soft bg-input px-4 py-3 text-ink outline-none focus:border-accent"
-          />
-        </label>
-        <label className="block">
-          <span className="text-xs font-medium uppercase tracking-wider text-ink-muted">
-            Password
-          </span>
-          <input
+      <form className={cn("space-y-5", error && "mt-5")} onSubmit={handleSubmit}>
+        <AuthField
+          label="Email"
+          name="email"
+          type="email"
+          required
+          autoComplete="email"
+          placeholder="you@example.com"
+          icon={<Mail size={18} />}
+        />
+        <div>
+          <AuthField
+            label="Password"
             name="password"
             type="password"
             required
-            className="mt-1 w-full rounded-xl border border-accent-soft bg-input px-4 py-3 text-ink outline-none focus:border-accent"
+            autoComplete="current-password"
+            placeholder="••••••••"
+            icon={<Lock size={18} />}
           />
-        </label>
-        <Button type="submit" className="w-full mt-2">
-          Sign in
-        </Button>
+          <div className="mt-2 text-right">
+            <AuthLink href="/forgot-password" className="text-xs">
+              Forgot password?
+            </AuthLink>
+          </div>
+        </div>
+
+        <AuthButton type="submit" disabled={busy}>
+          {busy ? "Signing in…" : "Sign in"}
+        </AuthButton>
       </form>
-    </GlassPanel>
+
+      <p className="mt-6 text-center text-xs text-[var(--auth-text-muted)]">
+        Prefer a one-time code?{" "}
+        <AuthLink href="/login/otp">Sign in with email code</AuthLink>
+      </p>
+
+      <p className="mt-4 text-center text-[10px] text-[var(--auth-text-muted)]/80">
+        Demo: <span className="font-mono text-[var(--auth-text)]">alex.demo@videomatch.test</span> /{" "}
+        <span className="font-mono text-[var(--auth-text)]">password</span>
+      </p>
+    </AuthCard>
   );
 }
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<GlassPanel className="max-w-md w-full p-10">Loading…</GlassPanel>}>
+    <Suspense
+      fallback={
+        <AuthCard title="Welcome back">
+          <p className="text-sm text-[var(--auth-text-muted)]">Loading…</p>
+        </AuthCard>
+      }
+    >
       <LoginForm />
     </Suspense>
   );
