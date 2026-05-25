@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Fraunces, Inter } from "next/font/google";
-import { APP_NAME } from "@/lib/brand";
+import { APP_NAME, LOGO_MARK_SRC } from "@/lib/brand";
 import "./globals.css";
 
 const fraunces = Fraunces({
@@ -23,6 +23,10 @@ export const metadata: Metadata = {
     title: APP_NAME,
     description: "Premium video-first connection on VideoMatch",
     images: ["/media/og-image.jpg"],
+  },
+  icons: {
+    icon: LOGO_MARK_SRC,
+    apple: LOGO_MARK_SRC,
   },
 };
 

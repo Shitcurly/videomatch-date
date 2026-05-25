@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { APP_NAME } from "@/lib/brand";
+import { Logo } from "@/components/brand/logo";
 
 const links = {
   Product: [
@@ -24,7 +25,7 @@ export function SiteFooter() {
       <div className="mx-auto max-w-6xl px-6">
         <div className="grid gap-10 md:grid-cols-4">
           <div>
-            <p className="font-display text-2xl text-ink">{APP_NAME}</p>
+            <Logo href="/" />
             <p className="mt-3 text-sm text-ink-muted leading-relaxed">
               Premium video-first connection.
               <br />

@@ -1,5 +1,4 @@
-import Link from "next/link";
-import { APP_NAME } from "@/lib/brand";
+import { Logo } from "@/components/brand/logo";
 
 export default function AuthLayout({
   children,
@@ -9,9 +8,7 @@ export default function AuthLayout({
   return (
     <div className="min-h-screen hero-gradient flex flex-col">
       <header className="p-6">
-        <Link href="/" className="font-display text-2xl text-ink">
-          {APP_NAME}
-        </Link>
+        <Logo href="/" priority />
       </header>
       <main className="flex flex-1 items-center justify-center px-6 pb-16">
         {children}
