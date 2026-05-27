@@ -1,14 +1,16 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Calendar, Ticket } from "lucide-react";
+import { Ticket } from "lucide-react";
 import { AppShell } from "@/components/app/app-shell";
 import { BookingsPageLoading } from "@/components/bookings/bookings-page-loading";
+import { BookingCard } from "@/components/bookings/booking-card";
 import { GlassPanel } from "@/components/ui/glass-panel";
 import { Button } from "@/components/ui/button";
 import { api, ApiError, type Booking } from "@/lib/api";
+import { partitionBookings } from "@/lib/bookings";
 
 function BookingsContent() {
   const searchParams = useSearchParams();
@@ -27,14 +29,18 @@ function BookingsContent() {
       .finally(() => setLoading(false));
   }, []);
 
+  const { upcoming, ended } = useMemo(() => partitionBookings(bookings), [bookings]);
+
   if (loading) {
     return <BookingsPageLoading />;
   }
 
+  const hasAny = bookings.length > 0;
+
   return (
     <AppShell>
       <h1 className="font-display text-3xl text-ink">My bookings</h1>
-      <p className="mt-2 text-ink-muted">Your reserved salon experiences</p>
+      <p className="mt-2 text-ink-muted">Upcoming salons first — past sessions below</p>
 
       {confirmed && (
         <p className="mt-6 rounded-lg bg-muted-fill px-4 py-3 text-sm text-ink">
@@ -45,60 +51,63 @@ function BookingsContent() {
         <p className="mt-6 rounded-lg bg-danger/10 px-4 py-3 text-sm text-danger">{error}</p>
       )}
 
-      <div className="mt-10 space-y-4">
-        {bookings.length === 0 && !error && (
-          <GlassPanel className="p-10 text-center">
-            <Ticket className="mx-auto text-accent" size={40} />
-            <p className="mt-4 text-ink-muted">No bookings yet</p>
-            <Link href="/salons" className="mt-6 inline-block">
-              <Button>Browse salons</Button>
-            </Link>
-          </GlassPanel>
-        )}
+      {!hasAny && !error && (
+        <GlassPanel className="mt-10 p-10 text-center">
+          <Ticket className="mx-auto text-accent" size={40} />
+          <p className="mt-4 text-ink-muted">No bookings yet</p>
+          <Link href="/salons" className="mt-6 inline-block">
+            <Button>Browse salons</Button>
+          </Link>
+        </GlassPanel>
+      )}
 
-        {bookings.map((b) => (
-          <GlassPanel key={b.id} className="p-6">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <p className="font-display text-lg text-ink">
-                  {b.salon?.title ?? "Salon"}
-                </p>
-                <p className="mt-1 flex items-center gap-2 text-sm text-ink-muted">
-                  <Calendar size={14} />
-                  {b.occurrence?.starts_at_label ?? "—"}
-                </p>
-                <p className="mt-2 text-sm">
-                  <span
-                    className={
-                      b.status === "paid"
-                        ? "text-sage font-medium"
-                        : "text-ink-muted capitalize"
-                    }
-                  >
-                    {b.status}
-                  </span>
-                  {" · "}
-                  {b.amount_formatted}
-                </p>
-              </div>
-              {b.status === "paid" && b.occurrence && (
-                <div className="flex flex-wrap gap-2">
-                  <Link href={`/salon-room/${b.occurrence.id}`}>
-                    <Button size="sm">Enter salon room</Button>
-                  </Link>
-                  {b.salon && (
-                    <Link href={`/salons/${b.salon.slug}`}>
-                      <Button variant="secondary" size="sm">
-                        Details
-                      </Button>
-                    </Link>
-                  )}
-                </div>
-              )}
+      {hasAny && (
+        <div className="mt-10 space-y-10">
+          <section>
+            <div className="flex items-baseline justify-between gap-4">
+              <h2 className="font-display text-xl text-ink">Upcoming</h2>
+              <span className="text-sm text-ink-muted">
+                {upcoming.length} {upcoming.length === 1 ? "salon" : "salons"}
+              </span>
             </div>
-          </GlassPanel>
-        ))}
-      </div>
+            {upcoming.length === 0 ? (
+              <p className="mt-4 text-sm text-ink-muted">
+                No upcoming salons. Browse salons to reserve your next seat.
+              </p>
+            ) : (
+              <div className="mt-4 space-y-4">
+                {upcoming.map((b) => (
+                  <BookingCard key={b.id} booking={b} />
+                ))}
+              </div>
+            )}
+            {upcoming.length === 0 && (
+              <Link href="/salons" className="mt-4 inline-block">
+                <Button size="sm">Browse salons</Button>
+              </Link>
+            )}
+          </section>
+
+          {ended.length > 0 && (
+            <section className="border-t border-accent-soft/60 pt-10">
+              <div className="flex items-baseline justify-between gap-4">
+                <h2 className="font-display text-xl text-ink-muted">Past salons</h2>
+                <span className="text-sm text-ink-muted">
+                  {ended.length} ended
+                </span>
+              </div>
+              <p className="mt-1 text-sm text-ink-muted">
+                Review who you met or revisit the room after the session.
+              </p>
+              <div className="mt-4 space-y-4">
+                {ended.map((b) => (
+                  <BookingCard key={b.id} booking={b} />
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+      )}
     </AppShell>
   );
 }

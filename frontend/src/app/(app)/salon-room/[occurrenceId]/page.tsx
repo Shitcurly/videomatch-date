@@ -1,14 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Heart, Users, Video } from "lucide-react";
+import { ArrowLeft, Heart, Search, Users, Video, X } from "lucide-react";
 import { AppShell } from "@/components/app/app-shell";
 import { GlassPanel } from "@/components/ui/glass-panel";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { DailyCall } from "@/components/video/daily-call";
+import { DiscoverCard } from "@/components/discover/discover-card";
 import { api, ApiError, type SalonRoom } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { getEcho, isEchoEnabled } from "@/lib/echo";
@@ -23,6 +24,9 @@ export default function SalonRoomPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [joiningVideo, setJoiningVideo] = useState(false);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<"all" | "interested" | "mutual">("all");
+  const [selectedId, setSelectedId] = useState<number | null>(null);
 
   const load = useCallback(() => {
     api
@@ -87,6 +91,26 @@ export default function SalonRoomPage() {
       setError(e instanceof ApiError ? e.message : "Failed");
     }
   }
+
+  const filteredParticipants = useMemo(() => {
+    const participants = room?.participants ?? [];
+    const q = query.trim().toLowerCase();
+    return participants
+      .filter((p) => {
+        if (filter === "mutual") return p.mutual;
+        if (filter === "interested") return p.interested_in_you;
+        return true;
+      })
+      .filter((p) => {
+        if (!q) return true;
+        const hay = `${p.first_name} ${p.headline ?? ""}`.toLowerCase();
+        return hay.includes(q);
+      });
+  }, [room?.participants, query, filter]);
+
+  const selected = selectedId
+    ? (room?.participants ?? []).find((p) => p.id === selectedId) ?? null
+    : null;
 
   if (loading) {
     return (
@@ -159,55 +183,174 @@ export default function SalonRoomPage() {
         </div>
       )}
 
-      <p className="mt-8 text-sm text-ink-muted flex items-center gap-2">
+      <div className="mt-10 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(360px,460px)]">
+        <div>
+          <p className="text-sm text-ink-muted flex items-center gap-2">
+            <Users size={16} />
+            {room.participants.length} participants in lobby
+          </p>
+
+          <GlassPanel className="mt-4 p-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="relative flex-1">
+                <Search
+                  size={16}
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted"
+                />
+                <input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search participants…"
+                  className="h-10 w-full rounded-xl border border-accent-soft/60 bg-input pl-9 pr-9 text-sm text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                />
+                {query ? (
+                  <button
+                    type="button"
+                    onClick={() => setQuery("")}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1 text-ink-muted hover:text-ink"
+                    aria-label="Clear search"
+                  >
+                    <X size={16} />
+                  </button>
+                ) : null}
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  variant={filter === "all" ? "primary" : "secondary"}
+                  onClick={() => setFilter("all")}
+                >
+                  All
+                </Button>
+                <Button
+                  size="sm"
+                  variant={filter === "interested" ? "primary" : "secondary"}
+                  onClick={() => setFilter("interested")}
+                >
+                  Interested
+                </Button>
+                <Button
+                  size="sm"
+                  variant={filter === "mutual" ? "primary" : "secondary"}
+                  onClick={() => setFilter("mutual")}
+                >
+                  Mutual
+                </Button>
+              </div>
+            </div>
+
+            <p className="mt-3 text-xs text-ink-muted">
+              Tip: click a participant to open the discover card.
+            </p>
+          </GlassPanel>
+
+          <div className="mt-6 grid gap-4 sm:grid-cols-2">
+            {filteredParticipants.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => setSelectedId(p.id)}
+                className={cn(
+                  "text-left",
+                  selectedId === p.id && "ring-2 ring-accent/40 rounded-2xl",
+                )}
+              >
+                <GlassPanel className="p-6">
+                  <div className="flex items-center gap-4">
+                    <div className="h-14 w-14 rounded-full bg-accent-soft overflow-hidden">
+                      {p.avatar_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={p.avatar_url} alt="" className="h-full w-full object-cover" />
+                      ) : (
+                        <div className="flex h-full items-center justify-center font-display text-xl text-accent">
+                          {p.first_name[0]}
+                        </div>
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-display text-lg text-ink">{p.first_name}</p>
+                      {p.headline && (
+                        <p className="text-xs text-ink-muted line-clamp-2">{p.headline}</p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap gap-2 text-xs">
+                    {p.mutual && (
+                      <span className="rounded-full bg-sage/25 px-2.5 py-1 text-sage font-medium">
+                        Mutual
+                      </span>
+                    )}
+                    {p.interested_in_you && !p.mutual && (
+                      <span className="rounded-full bg-accent-soft px-2.5 py-1 text-ink">
+                        Interested in you
+                      </span>
+                    )}
+                    {p.you_interested && !p.mutual && (
+                      <span className="rounded-full bg-muted-fill px-2.5 py-1 text-ink-muted">
+                        Interest sent
+                      </span>
+                    )}
+                  </div>
+                </GlassPanel>
+              </button>
+            ))}
+          </div>
+
+          {filteredParticipants.length === 0 && (
+            <GlassPanel className="mt-8 p-8 text-center text-ink-muted">
+              No participants match your search.
+            </GlassPanel>
+          )}
+
+          {room.participants.length === 0 && (
+            <GlassPanel className="mt-8 p-8 text-center text-ink-muted">
+              You are the first here — others will appear as they join.
+            </GlassPanel>
+          )}
+        </div>
+
+        <div className="lg:sticky lg:top-24 self-start">
+          {selected ? (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <p className="text-sm font-medium text-ink">Discover</p>
+                <Button size="sm" variant="secondary" onClick={() => setSelectedId(null)}>
+                  Close
+                </Button>
+              </div>
+              <DiscoverCard
+                profile={selected}
+                onNotNow={() => setSelectedId(null)}
+                onCurious={() => expressInterest(selected.id)}
+                disabled={selected.you_interested || room.occurrence.status === "ended"}
+              />
+              {selected.you_interested && (
+                <p className="text-xs text-ink-muted">
+                  You already expressed interest. If it becomes mutual, you’ll see it here.
+                </p>
+              )}
+            </div>
+          ) : (
+            <GlassPanel className="p-6">
+              <p className="font-display text-lg text-ink">Discover card</p>
+              <p className="mt-2 text-sm text-ink-muted">
+                Select a participant to view their intro reel, highlights, and send interest.
+              </p>
+            </GlassPanel>
+          )}
+        </div>
+      </div>
+
+      {/* Legacy footer spacing */}
+      <div className="h-6" />
+
+      {/* (kept for spacing continuity) */}
+      <p className="sr-only">
         <Users size={16} />
         {room.participants.length} participants in lobby
       </p>
-
-      <div className="mt-6 grid gap-4 sm:grid-cols-2">
-        {room.participants.map((p) => (
-          <GlassPanel key={p.id} className="p-6">
-            <div className="flex items-center gap-4">
-              <div className="h-14 w-14 rounded-full bg-accent-soft overflow-hidden">
-                {p.avatar_url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={p.avatar_url} alt="" className="h-full w-full object-cover" />
-                ) : (
-                  <div className="flex h-full items-center justify-center font-display text-xl text-accent">
-                    {p.first_name[0]}
-                  </div>
-                )}
-              </div>
-              <div>
-                <p className="font-display text-lg text-ink">{p.first_name}</p>
-                {p.headline && <p className="text-xs text-ink-muted">{p.headline}</p>}
-              </div>
-            </div>
-            {p.mutual && (
-              <p className="mt-3 text-sm text-sage font-medium">Mutual interest</p>
-            )}
-            {p.interested_in_you && !p.you_interested && (
-              <p className="mt-3 text-sm text-accent">Interested in you</p>
-            )}
-            <Button
-              className={cn("mt-4 w-full gap-2", p.you_interested && "opacity-70")}
-              variant={p.you_interested ? "secondary" : "primary"}
-              size="sm"
-              disabled={p.you_interested || room.occurrence.status === "ended"}
-              onClick={() => expressInterest(p.id)}
-            >
-              <Heart size={16} />
-              {p.you_interested ? "Interest sent" : "Open to moment"}
-            </Button>
-          </GlassPanel>
-        ))}
-      </div>
-
-      {room.participants.length === 0 && (
-        <GlassPanel className="mt-8 p-8 text-center text-ink-muted">
-          You are the first here — others will appear as they join.
-        </GlassPanel>
-      )}
     </AppShell>
   );
 }

@@ -21,14 +21,18 @@ export function DiscoverCard({
   disabled?: boolean;
 }) {
   const [reelPlaying, setReelPlaying] = useState(false);
+  const [introComplete, setIntroComplete] = useState(false);
   const avatarSrc = mediaUrl(profile.avatar_url);
 
   useEffect(() => {
     setReelPlaying(false);
+    setIntroComplete(false);
   }, [profile.id]);
   const videoSrc = mediaUrl(profile.intro_reel?.video_url ?? null);
   const externalReel = profile.intro_reel?.external_url;
   const hasReel = Boolean(videoSrc || externalReel);
+  const gated = hasReel && !introComplete;
+  const actionsDisabled = Boolean(disabled || gated);
 
   return (
     <GlassPanel className="overflow-hidden">
@@ -79,6 +83,7 @@ export function DiscoverCard({
                 controls
                 autoPlay
                 playsInline
+                onEnded={() => setIntroComplete(true)}
                 className="h-full w-full object-cover"
               />
             ) : reelPlaying && externalReel ? (
@@ -91,6 +96,7 @@ export function DiscoverCard({
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-sm font-medium text-accent hover:underline"
+                  onClick={() => setIntroComplete(true)}
                 >
                   Watch intro reel
                 </a>
@@ -129,17 +135,23 @@ export function DiscoverCard({
           </div>
         )}
 
+        {gated && (
+          <p className={cn("mt-5 text-xs text-ink-muted", (profile.bio || profile.reasons.length) && "mt-4")}>
+            Watch the intro reel to unlock interest actions.
+          </p>
+        )}
+
         <div className="mt-6 flex gap-3">
           <Button
             variant="ghost"
             className="flex-1 gap-2 text-ink-muted"
             onClick={onNotNow}
-            disabled={disabled}
+            disabled={actionsDisabled}
           >
             <X size={18} />
             Not now
           </Button>
-          <Button className="flex-1 gap-2" onClick={onCurious} disabled={disabled}>
+          <Button className="flex-1 gap-2" onClick={onCurious} disabled={actionsDisabled}>
             <Heart size={18} />
             Curious
           </Button>
