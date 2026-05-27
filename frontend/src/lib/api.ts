@@ -299,6 +299,18 @@ export type Message = {
   created_at: string;
 };
 
+export type SalonRoomParticipant = DiscoverProfile & {
+  gender: string | null;
+  ethnicity_slug: string | null;
+  appearance: Record<string, string>;
+  education: Record<string, string>;
+  personality: Record<string, string>;
+  skills: Record<string, string>;
+  you_interested: boolean;
+  interested_in_you: boolean;
+  mutual: boolean;
+};
+
 export type SalonRoom = {
   occurrence: {
     id: number;
@@ -310,10 +322,6 @@ export type SalonRoom = {
   };
   video_available: boolean;
   salon: { title: string; slug: string };
-  participants: (DiscoverProfile & {
-    you_interested: boolean;
-    interested_in_you: boolean;
-    mutual: boolean;
-  })[];
+  participants: SalonRoomParticipant[];
   your_interests: number[];
 };

@@ -3,14 +3,26 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Heart, Search, Users, Video, X } from "lucide-react";
+import { ArrowLeft, Users, Video } from "lucide-react";
 import { AppShell } from "@/components/app/app-shell";
 import { GlassPanel } from "@/components/ui/glass-panel";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { DailyCall } from "@/components/video/daily-call";
 import { DiscoverCard } from "@/components/discover/discover-card";
+import { ParticipantFilters } from "@/components/salon-room/participant-filters";
 import { api, ApiError, type SalonRoom } from "@/lib/api";
+import {
+  EMPTY_TRAIT_FILTERS,
+  ethnicityLabel,
+  filterSalonParticipants,
+  labelForTraitValue,
+  type SalonParticipantFilterState,
+} from "@/lib/salon-room-filters";
+import {
+  BODY_TYPE_OPTIONS,
+  RELIGION_OPTIONS,
+} from "@/lib/profile-field-options";
 import { cn } from "@/lib/utils";
 import { getEcho, isEchoEnabled } from "@/lib/echo";
 
@@ -24,8 +36,11 @@ export default function SalonRoomPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [joiningVideo, setJoiningVideo] = useState(false);
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<"all" | "interested" | "mutual">("all");
+  const [filterState, setFilterState] = useState<SalonParticipantFilterState>({
+    query: "",
+    interest: "all",
+    traits: { ...EMPTY_TRAIT_FILTERS },
+  });
   const [selectedId, setSelectedId] = useState<number | null>(null);
 
   const load = useCallback(() => {
@@ -94,19 +109,8 @@ export default function SalonRoomPage() {
 
   const filteredParticipants = useMemo(() => {
     const participants = room?.participants ?? [];
-    const q = query.trim().toLowerCase();
-    return participants
-      .filter((p) => {
-        if (filter === "mutual") return p.mutual;
-        if (filter === "interested") return p.interested_in_you;
-        return true;
-      })
-      .filter((p) => {
-        if (!q) return true;
-        const hay = `${p.first_name} ${p.headline ?? ""}`.toLowerCase();
-        return hay.includes(q);
-      });
-  }, [room?.participants, query, filter]);
+    return filterSalonParticipants(participants, filterState);
+  }, [room?.participants, filterState]);
 
   const selected = selectedId
     ? (room?.participants ?? []).find((p) => p.id === selectedId) ?? null
@@ -190,60 +194,12 @@ export default function SalonRoomPage() {
             {room.participants.length} participants in lobby
           </p>
 
-          <GlassPanel className="mt-4 p-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="relative flex-1">
-                <Search
-                  size={16}
-                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted"
-                />
-                <input
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search participants…"
-                  className="h-10 w-full rounded-xl border border-accent-soft/60 bg-input pl-9 pr-9 text-sm text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-                />
-                {query ? (
-                  <button
-                    type="button"
-                    onClick={() => setQuery("")}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1 text-ink-muted hover:text-ink"
-                    aria-label="Clear search"
-                  >
-                    <X size={16} />
-                  </button>
-                ) : null}
-              </div>
-
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  size="sm"
-                  variant={filter === "all" ? "primary" : "secondary"}
-                  onClick={() => setFilter("all")}
-                >
-                  All
-                </Button>
-                <Button
-                  size="sm"
-                  variant={filter === "interested" ? "primary" : "secondary"}
-                  onClick={() => setFilter("interested")}
-                >
-                  Interested
-                </Button>
-                <Button
-                  size="sm"
-                  variant={filter === "mutual" ? "primary" : "secondary"}
-                  onClick={() => setFilter("mutual")}
-                >
-                  Mutual
-                </Button>
-              </div>
-            </div>
-
-            <p className="mt-3 text-xs text-ink-muted">
-              Tip: click a participant to open the discover card.
-            </p>
-          </GlassPanel>
+          <ParticipantFilters
+            participants={room.participants}
+            state={filterState}
+            onChange={setFilterState}
+            resultCount={filteredParticipants.length}
+          />
 
           <div className="mt-6 grid gap-4 sm:grid-cols-2">
             {filteredParticipants.map((p) => (
@@ -273,6 +229,21 @@ export default function SalonRoomPage() {
                       {p.headline && (
                         <p className="text-xs text-ink-muted line-clamp-2">{p.headline}</p>
                       )}
+                      {(p.education?.religion || p.appearance?.body_type || p.ethnicity_slug) && (
+                        <p className="mt-1 text-xs text-ink-muted line-clamp-1">
+                          {[
+                            p.education?.religion
+                              ? labelForTraitValue(RELIGION_OPTIONS, p.education.religion)
+                              : null,
+                            p.appearance?.body_type
+                              ? labelForTraitValue(BODY_TYPE_OPTIONS, p.appearance.body_type)
+                              : null,
+                            p.ethnicity_slug ? ethnicityLabel(p.ethnicity_slug) : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </p>
+                      )}
                     </div>
                   </div>
 
@@ -298,9 +269,10 @@ export default function SalonRoomPage() {
             ))}
           </div>
 
-          {filteredParticipants.length === 0 && (
+          {filteredParticipants.length === 0 && room.participants.length > 0 && (
             <GlassPanel className="mt-8 p-8 text-center text-ink-muted">
-              No participants match your search.
+              No participants match your filters. Try clearing trait filters or broadening
+              your search.
             </GlassPanel>
           )}
 
@@ -343,14 +315,7 @@ export default function SalonRoomPage() {
         </div>
       </div>
 
-      {/* Legacy footer spacing */}
       <div className="h-6" />
-
-      {/* (kept for spacing continuity) */}
-      <p className="sr-only">
-        <Users size={16} />
-        {room.participants.length} participants in lobby
-      </p>
     </AppShell>
   );
 }

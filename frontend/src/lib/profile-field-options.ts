@@ -142,3 +142,22 @@ export const GENDER_OPTIONS = withPlaceholder([
   { value: "other", label: "Other" },
   { value: "prefer-not-to-say", label: "Prefer not to say" },
 ]);
+
+/** Ethnicity slugs (registration + salon filters). */
+export const ETHNICITY_OPTIONS: SelectOption[] = [
+  { value: "asian", label: "Asian" },
+  { value: "black", label: "Black / African American" },
+  { value: "hispanic", label: "Hispanic / Latino" },
+  { value: "middle-eastern", label: "Middle Eastern" },
+  { value: "native-american", label: "Native American" },
+  { value: "pacific-islander", label: "Pacific Islander" },
+  { value: "white", label: "White" },
+  { value: "mixed", label: "Mixed / Multiracial" },
+  { value: "other", label: "Other" },
+  { value: "prefer-not-to-say", label: "Prefer not to say" },
+];
+
+/** All selectable values for filter dropdowns (excludes empty placeholder). */
+export function filterDropdownOptions(options: SelectOption[]): SelectOption[] {
+  return options.filter((o) => o.value !== "");
+}

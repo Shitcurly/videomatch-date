@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Events\SalonRoomUpdated;
 use App\Http\Controllers\Controller;
-use App\Http\Resources\DiscoverProfileResource;
+use App\Http\Resources\SalonRoomParticipantResource;
 use App\Models\Booking;
 use App\Models\SalonOccurrence;
 use App\Models\SalonRoomInterest;
@@ -154,14 +154,11 @@ class SalonRoomController extends Controller
                     ->where('target_id', $user->id)
                     ->exists();
 
-                return array_merge(
-                    (new DiscoverProfileResource($p, ['In your salon']))->resolve(),
-                    [
-                        'you_interested' => $interested,
-                        'interested_in_you' => $interestedInMe,
-                        'mutual' => $interested && $interestedInMe,
-                    ]
-                );
+                return (new SalonRoomParticipantResource($p, ['In your salon'], [
+                    'you_interested' => $interested,
+                    'interested_in_you' => $interestedInMe,
+                    'mutual' => $interested && $interestedInMe,
+                ]))->resolve();
             });
 
         return [
