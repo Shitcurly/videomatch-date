@@ -1,3 +1,5 @@
+import { API_URL } from "@/lib/utils";
+
 const TOKEN_KEY = "videomatch_token";
 
 export const AUTH_CHANGED_EVENT = "videomatch-auth-changed";
@@ -25,7 +27,28 @@ export function isAuthenticated(): boolean {
   return !!getToken();
 }
 
-export function signOut(): void {
-  clearToken();
-  window.location.href = "/login";
+/** Revoke current token on the API (best-effort; ignores network/401). */
+async function revokeTokenOnServer(): Promise<void> {
+  const token = getToken();
+  if (!token) return;
+
+  await fetch(`${API_URL}/api/v1/auth/logout`, {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+  });
+}
+
+/** Sign out: invalidate token server-side, then clear local storage. */
+export async function signOut(): Promise<void> {
+  try {
+    await revokeTokenOnServer();
+  } catch {
+    /* still clear local session */
+  } finally {
+    clearToken();
+    window.location.href = "/login";
+  }
 }

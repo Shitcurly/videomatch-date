@@ -28,12 +28,10 @@ class AuthController extends Controller
             'timezone' => $data['timezone'],
         ]);
 
-        $token = $user->createToken('videomatch-web')->plainTextToken;
-
         return response()->json([
             'message' => 'Account created successfully.',
             'user' => $this->userPayload($user),
-            'token' => $token,
+            ...$this->issueToken($user),
         ], 201);
     }
 
@@ -47,18 +45,17 @@ class AuthController extends Controller
             ]);
         }
 
-        $token = $user->createToken('videomatch-web')->plainTextToken;
-
         return response()->json([
             'message' => 'Signed in successfully.',
             'user' => $this->userPayload($user),
-            'token' => $token,
+            ...$this->issueToken($user),
         ]);
     }
 
     public function logout(Request $request): JsonResponse
     {
-        $request->user()->currentAccessToken()?->delete();
+        $token = $request->user()->currentAccessToken();
+        $token?->delete();
 
         return response()->json(['message' => 'Signed out successfully.']);
     }
@@ -81,6 +78,25 @@ class AuthController extends Controller
             'country_code' => $user->country_code,
             'ethnicity_slug' => $user->ethnicity_slug,
             'timezone' => $user->timezone,
+        ];
+    }
+
+    /**
+     * @return array{token: string, expires_in: int, expires_at: string}
+     */
+    private function issueToken(User $user): array
+    {
+        $user->tokens()->delete();
+
+        $expirationMinutes = max(1, (int) config('sanctum.expiration', 60));
+        $expiresAt = now()->addMinutes($expirationMinutes);
+
+        $token = $user->createToken('videomatch-web', ['*'], $expiresAt)->plainTextToken;
+
+        return [
+            'token' => $token,
+            'expires_in' => $expirationMinutes * 60,
+            'expires_at' => $expiresAt->toIso8601String(),
         ];
     }
 }

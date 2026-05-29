@@ -143,6 +143,9 @@ export type Booking = {
 };
 
 export const api = {
+  logout: () =>
+    request<{ message: string }>("/api/v1/auth/logout", { method: "POST" }),
+
   getProfile: () => request<{ data: ProfileData }>("/api/v1/profile"),
   updateProfile: (body: Record<string, unknown>) =>
     request<{ data: ProfileData; message: string }>("/api/v1/profile", {

@@ -65,7 +65,7 @@ export function SiteHeader() {
               </Link>
               <button
                 type="button"
-                onClick={signOut}
+                onClick={() => void signOut()}
                 className="text-sm text-ink-muted hover:text-ink"
               >
                 Sign out
@@ -131,7 +131,7 @@ export function SiteHeader() {
                   className="text-left text-sm text-ink-muted hover:text-ink"
                   onClick={() => {
                     setOpen(false);
-                    signOut();
+                    void signOut();
                   }}
                 >
                   Sign out

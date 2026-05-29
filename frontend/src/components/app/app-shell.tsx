@@ -27,7 +27,7 @@ export function AppShell({
             )}
             <button
               type="button"
-              onClick={signOut}
+              onClick={() => void signOut()}
               className="text-sm text-ink-muted hover:text-ink"
             >
               Sign out
