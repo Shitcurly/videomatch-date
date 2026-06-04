@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@daily-co/daily-js": "^0.90.0",
+    "@react-oauth/google": "^0.13.5",
     "clsx": "^2.1.1",
     "framer-motion": "^12.40.0",
     "laravel-echo": "^2.3.4",

@@ -17,10 +17,12 @@ use Laravel\Sanctum\HasApiTokens;
     'first_name',
     'last_name',
     'email',
+    'google_id',
     'password',
     'country_code',
     'ethnicity_slug',
     'timezone',
+    'email_verified_at',
 ])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable

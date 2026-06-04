@@ -1,0 +1,141 @@
+"use client";
+
+import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { AuthCard } from "@/components/auth/auth-card";
+import {
+  AuthAlert,
+  AuthButton,
+  AuthSection,
+  AuthSelect,
+} from "@/components/auth/auth-primitives";
+import { API_URL } from "@/lib/utils";
+import { getToken } from "@/lib/auth";
+import { cn } from "@/lib/utils";
+
+type Country = { id: number; code: string; name: string };
+type Ethnicity = { id: number; slug: string; name: string };
+type Timezone = { id: number; iana: string; label: string; offset: string };
+
+function OnboardingForm() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const redirect = searchParams.get("redirect") ?? "/dashboard";
+  const [countries, setCountries] = useState<Country[]>([]);
+  const [ethnicities, setEthnicities] = useState<Ethnicity[]>([]);
+  const [timezones, setTimezones] = useState<Timezone[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const token = getToken();
+    if (!token) {
+      router.replace("/login");
+      return;
+    }
+
+    Promise.all([
+      fetch(`${API_URL}/api/v1/reference/countries`).then((r) => r.json()),
+      fetch(`${API_URL}/api/v1/reference/ethnicities`).then((r) => r.json()),
+      fetch(`${API_URL}/api/v1/reference/timezones`).then((r) => r.json()),
+    ])
+      .then(([c, e, t]) => {
+        setCountries(c.data ?? []);
+        setEthnicities(e.data ?? []);
+        setTimezones(t.data ?? []);
+      })
+      .catch(() => setError("Could not load form options. Is the API running?"))
+      .finally(() => setLoading(false));
+  }, [router]);
+
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError(null);
+    setBusy(true);
+    const form = new FormData(e.currentTarget);
+    const token = getToken();
+
+    try {
+      const res = await fetch(`${API_URL}/api/v1/auth/onboarding`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(Object.fromEntries(form.entries())),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const msg =
+          data.message ??
+          Object.values(data.errors ?? {}).flat().join(" ") ??
+          "Could not save your details";
+        setError(msg);
+        return;
+      }
+      window.location.href = redirect;
+    } catch {
+      setError("Network error. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <AuthCard
+      title="A few details about you"
+      subtitle="Google sign-in is connected. Choose your country, ethnicity, and timezone to finish setting up."
+    >
+      {error && <AuthAlert message={error} />}
+
+      <form className={cn("space-y-4", error && "mt-5")} onSubmit={handleSubmit}>
+        <AuthSection title="About you">
+          <AuthSelect
+            label="Country"
+            name="country_code"
+            required
+            loading={loading}
+            options={countries.map((c) => ({ value: c.code, label: c.name }))}
+          />
+          <AuthSelect
+            label="Ethnicity"
+            name="ethnicity_slug"
+            required
+            loading={loading}
+            options={ethnicities.map((e) => ({ value: e.slug, label: e.name }))}
+          />
+          <AuthSelect
+            label="Timezone"
+            name="timezone"
+            required
+            loading={loading}
+            options={timezones.map((t) => ({
+              value: t.iana,
+              label: `${t.label} (${t.offset})`,
+            }))}
+          />
+        </AuthSection>
+
+        <AuthButton type="submit" disabled={loading || busy}>
+          {busy ? "Saving…" : loading ? "Loading options…" : "Continue"}
+        </AuthButton>
+      </form>
+    </AuthCard>
+  );
+}
+
+export default function OnboardingPage() {
+  return (
+    <Suspense
+      fallback={
+        <AuthCard title="A few details about you">
+          <p className="text-sm text-[var(--auth-text-muted)]">Loading…</p>
+        </AuthCard>
+      }
+    >
+      <OnboardingForm />
+    </Suspense>
+  );
+}

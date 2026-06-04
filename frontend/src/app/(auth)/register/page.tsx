@@ -116,7 +116,7 @@ export default function RegisterPage() {
         </>
       }
     >
-      <SocialAuth />
+      <SocialAuth redirect="/profile" />
       <AuthDivider label="or register with email" />
 
       {error && <AuthAlert message={error} />}

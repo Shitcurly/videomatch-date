@@ -3,13 +3,18 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\GoogleAuthRequest;
 use App\Http\Requests\Api\V1\LoginRequest;
+use App\Http\Requests\Api\V1\OnboardingRequest;
 use App\Http\Requests\Api\V1\RegisterRequest;
 use App\Models\User;
+use App\Services\GoogleAuthService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 class AuthController extends Controller
 {
@@ -40,6 +45,12 @@ class AuthController extends Controller
         $user = User::where('email', $request->validated('email'))->first();
 
         if (! $user || ! Hash::check($request->validated('password'), $user->password)) {
+            if ($user?->google_id) {
+                throw ValidationException::withMessages([
+                    'email' => ['This account uses Google sign-in. Continue with Google instead.'],
+                ]);
+            }
+
             throw ValidationException::withMessages([
                 'email' => ['These credentials do not match our records.'],
             ]);
@@ -67,6 +78,99 @@ class AuthController extends Controller
         ]);
     }
 
+    public function googleConfig(): JsonResponse
+    {
+        $clientId = config('services.google.client_id');
+
+        return response()->json([
+            'client_id' => $clientId ? (string) $clientId : null,
+            'configured' => filled($clientId),
+        ]);
+    }
+
+    public function google(GoogleAuthRequest $request, GoogleAuthService $googleAuth): JsonResponse
+    {
+        if (! config('services.google.client_id')) {
+            return response()->json([
+                'message' => 'Google sign-in is not configured.',
+            ], 503);
+        }
+
+        try {
+            $googleUser = $googleAuth->verifyIdToken($request->validated('credential'));
+        } catch (RuntimeException $e) {
+            throw ValidationException::withMessages([
+                'credential' => [$e->getMessage()],
+            ]);
+        }
+
+        $user = User::where('google_id', $googleUser['sub'])->first();
+
+        if (! $user) {
+            $user = User::where('email', $googleUser['email'])->first();
+        }
+
+        $firstName = $googleUser['given_name'] ?? null;
+        $lastName = $googleUser['family_name'] ?? null;
+        $displayName = $googleUser['name'] ?? trim(($firstName ?? '').' '.($lastName ?? ''));
+
+        if ($user) {
+            $user->fill([
+                'google_id' => $googleUser['sub'],
+                'email_verified_at' => $user->email_verified_at ?? now(),
+            ]);
+
+            if (! $user->first_name && $firstName) {
+                $user->first_name = $firstName;
+            }
+            if (! $user->last_name && $lastName) {
+                $user->last_name = $lastName;
+            }
+            if (! $user->name && $displayName) {
+                $user->name = $displayName;
+            }
+
+            $user->save();
+        } else {
+            $user = User::create([
+                'google_id' => $googleUser['sub'],
+                'email' => $googleUser['email'],
+                'email_verified_at' => now(),
+                'name' => $displayName ?: $googleUser['email'],
+                'first_name' => $firstName,
+                'last_name' => $lastName,
+                'password' => Str::password(64),
+            ]);
+        }
+
+        $isNewUser = $user->wasRecentlyCreated;
+
+        return response()->json([
+            'message' => $isNewUser ? 'Account created with Google.' : 'Signed in with Google.',
+            'user' => $this->userPayload($user),
+            'needs_onboarding' => $this->userNeedsOnboarding($user),
+            ...$this->issueToken($user),
+        ], $isNewUser ? 201 : 200);
+    }
+
+    public function completeOnboarding(OnboardingRequest $request): JsonResponse
+    {
+        $user = $request->user();
+        $data = $request->validated();
+
+        $user->update([
+            'country_code' => strtoupper($data['country_code']),
+            'ethnicity_slug' => $data['ethnicity_slug'],
+            'timezone' => $data['timezone'],
+        ]);
+
+        return response()->json([
+            'message' => 'Profile details saved.',
+            'user' => $this->userPayload($user->fresh()),
+            'needs_onboarding' => false,
+        ]);
+    }
+
     private function userPayload(User $user): array
     {
         return [
@@ -78,7 +182,13 @@ class AuthController extends Controller
             'country_code' => $user->country_code,
             'ethnicity_slug' => $user->ethnicity_slug,
             'timezone' => $user->timezone,
+            'has_google' => (bool) $user->google_id,
         ];
+    }
+
+    private function userNeedsOnboarding(User $user): bool
+    {
+        return ! $user->country_code || ! $user->ethnicity_slug || ! $user->timezone;
     }
 
     /**

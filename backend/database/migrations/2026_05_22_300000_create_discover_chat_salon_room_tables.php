@@ -16,7 +16,8 @@ return new class extends Migration
             $table->timestamp('matched_at');
             $table->timestamps();
 
-            $table->unique(['user_one_id', 'user_two_id']);
+            // Explicit shorter index name for MySQL 64-char identifier limit.
+            $table->unique(['user_one_id', 'user_two_id'], 'matches_pair_unique');
         });
 
         Schema::create('discover_signals', function (Blueprint $table): void {
@@ -26,7 +27,8 @@ return new class extends Migration
             $table->string('action', 20); // curious, not_now
             $table->timestamps();
 
-            $table->unique(['actor_id', 'target_id']);
+            // Explicit shorter index name for MySQL 64-char identifier limit.
+            $table->unique(['actor_id', 'target_id'], 'discover_signals_actor_target_unique');
         });
 
         Schema::create('conversations', function (Blueprint $table): void {
@@ -56,7 +58,11 @@ return new class extends Migration
             $table->foreignId('target_id')->constrained('users')->cascadeOnDelete();
             $table->timestamps();
 
-            $table->unique(['salon_occurrence_id', 'actor_id', 'target_id']);
+            // Explicit shorter index name for MySQL 64-char identifier limit.
+            $table->unique(
+                ['salon_occurrence_id', 'actor_id', 'target_id'],
+                'salon_room_interest_unique'
+            );
         });
 
         Schema::table('salon_occurrences', function (Blueprint $table): void {

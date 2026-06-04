@@ -15,16 +15,25 @@ vmatch-update/
 
 ### Backend (API)
 
+**Database:** MySQL 8 (`utf8mb4`). See [`docs/DATABASE.md`](docs/DATABASE.md) for setup.
+
 ```bash
+# Optional: start MySQL via Docker
+docker compose up -d mysql
+
+# Create DB (if not using Docker auto-create)
+# mysql -u root -p -e "CREATE DATABASE videomatch CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+
 cd backend
 php ../path/to/composer.phar install   # or composer install
 cp .env.example .env
+# Edit .env: DB_HOST, DB_DATABASE, DB_USERNAME, DB_PASSWORD
 php artisan migrate --seed
 php artisan serve
 # API: http://127.0.0.1:8000
 ```
 
-**After pulling backend changes**, run `php artisan migrate` again. If you see `no such table` errors but `migrate` reports nothing pending, your SQLite file is out of sync with the migration history — run `php artisan migrate:fresh --seed` (wipes local data) or apply any new repair migrations in `database/migrations/`.
+**After pulling backend changes**, run `php artisan migrate` again. If schema is out of sync, run `php artisan migrate:fresh --seed` (wipes local data).
 
 ### Frontend
 
@@ -37,6 +46,22 @@ npm run dev
 ```
 
 Set `NEXT_PUBLIC_API_URL=http://127.0.0.1:8000` in `frontend/.env.local`.
+
+### Google sign-in
+
+1. In [Google Cloud Console](https://console.cloud.google.com/apis/credentials), create an **OAuth 2.0 Client ID** (Web application).
+2. **Authorized JavaScript origins:** `http://localhost:3000` (and your production app URL).
+3. Set the client ID in **`backend/.env`** (the login page reads it from the API automatically):
+   ```
+   GOOGLE_CLIENT_ID=your-client-id.apps.googleusercontent.com
+   ```
+   Restart `php artisan serve` after changing `.env`.
+
+   Optional: set `NEXT_PUBLIC_GOOGLE_CLIENT_ID` in `frontend/.env.local` instead (then restart `npm run dev`).
+
+4. Run `php artisan migrate` if you have not since pulling (adds `users.google_id`).
+
+**API:** `POST /api/v1/auth/google` with `{ "credential": "<Google ID token>" }` returns a Sanctum token. New Google users without country/ethnicity/timezone get `needs_onboarding: true` — complete via `PATCH /api/v1/auth/onboarding` (authenticated).
 
 ### API endpoints (authenticated)
 

@@ -1,7 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { GoogleLogin, type CredentialResponse } from "@react-oauth/google";
 import { AuthButton } from "@/components/auth/auth-primitives";
+import { useGoogleAuth } from "@/components/auth/google-auth-provider";
+import { signInWithGoogle } from "@/lib/google-auth";
 
 function GoogleIcon() {
   return (
@@ -34,29 +38,97 @@ function AppleIcon() {
   );
 }
 
-export function SocialAuth() {
-  const [notice, setNotice] = useState<string | null>(null);
+type SocialAuthProps = {
+  redirect?: string;
+};
 
-  function onSocial(provider: string) {
-    setNotice(`${provider} sign-in is coming soon. Use email for now.`);
+export function SocialAuth({ redirect = "/dashboard" }: SocialAuthProps) {
+  const router = useRouter();
+  const next = redirect;
+  const { configured, loading } = useGoogleAuth();
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function handleGoogleSuccess(response: CredentialResponse) {
+    if (!response.credential) {
+      setError("Google did not return a sign-in token.");
+      return;
+    }
+
+    setError(null);
+    setBusy(true);
+
+    try {
+      const data = await signInWithGoogle(response.credential);
+      if (data.needs_onboarding) {
+        router.push(`/onboarding?redirect=${encodeURIComponent(next)}`);
+        return;
+      }
+      window.location.href = next;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Google sign-in failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function onApple() {
+    setNotice("Apple sign-in is coming soon. Use email or Google for now.");
     setTimeout(() => setNotice(null), 4000);
   }
 
   return (
     <div className="space-y-3">
-      {notice && (
+      {(error || notice) && (
         <p className="auth-notice rounded-xl border border-[var(--auth-border)] px-3 py-2 text-center text-xs text-[var(--auth-text-muted)]">
-          {notice}
+          {error ?? notice}
         </p>
       )}
+
+      {!loading && !configured && (
+        <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-center text-xs leading-relaxed text-[var(--auth-text-muted)]">
+          Google sign-in is not configured. Add your OAuth Web client ID to{" "}
+          <code className="text-[var(--auth-text)]">backend/.env</code> as{" "}
+          <code className="text-[var(--auth-text)]">GOOGLE_CLIENT_ID</code>, then restart{" "}
+          <code className="text-[var(--auth-text)]">php artisan serve</code>. See README → Google
+          sign-in.
+        </p>
+      )}
+
       <div className="grid grid-cols-2 gap-3">
-        <AuthButton variant="ghost" type="button" onClick={() => onSocial("Google")}>
-          <span className="mr-2 inline-flex">
-            <GoogleIcon />
-          </span>
-          Google
-        </AuthButton>
-        <AuthButton variant="ghost" type="button" onClick={() => onSocial("Apple")}>
+        <div className={configured ? "col-span-2 flex justify-center" : ""}>
+          {loading ? (
+            <p className="w-full py-2 text-center text-xs text-[var(--auth-text-muted)]">
+              Loading Google sign-in…
+            </p>
+          ) : configured ? (
+            <GoogleLogin
+              onSuccess={handleGoogleSuccess}
+              onError={() => setError("Google sign-in was cancelled or failed.")}
+              theme="outline"
+              size="large"
+              text="continue_with"
+              shape="rectangular"
+              width={320}
+              locale="en"
+            />
+          ) : (
+            <AuthButton variant="ghost" type="button" className="w-full" disabled>
+              <span className="mr-2 inline-flex">
+                <GoogleIcon />
+              </span>
+              Google
+            </AuthButton>
+          )}
+        </div>
+        <AuthButton
+          variant="ghost"
+          type="button"
+          className={configured ? "col-span-2" : ""}
+          onClick={onApple}
+          disabled={busy}
+        >
           <span className="mr-2 inline-flex">
             <AppleIcon />
           </span>

@@ -1,9 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Suspense } from "react";
 import { Lock, Mail } from "lucide-react";
 import { AuthCard } from "@/components/auth/auth-card";
 import {
@@ -66,7 +65,7 @@ function LoginForm() {
         </>
       }
     >
-      <SocialAuth />
+      <SocialAuth redirect={redirect} />
       <AuthDivider />
 
       {error && <AuthAlert message={error} />}

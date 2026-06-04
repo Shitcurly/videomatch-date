@@ -28,8 +28,9 @@ return new class extends Migration
         Schema::create('salon_occurrences', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('salon_id')->constrained()->cascadeOnDelete();
-            $table->timestamp('starts_at');
-            $table->timestamp('ends_at');
+            // Use DATETIME for MySQL compatibility (avoids TIMESTAMP default issues).
+            $table->dateTime('starts_at');
+            $table->dateTime('ends_at');
             $table->unsignedSmallInteger('seats_total');
             $table->unsignedSmallInteger('seats_booked')->default(0);
             $table->string('status', 20)->default('scheduled'); // scheduled, full, cancelled
