@@ -73,6 +73,7 @@ class GoogleAuthTest extends TestCase
         $user = User::factory()->create([
             'email' => 'existing@example.com',
             'google_id' => null,
+            'uses_random_password' => false,
         ]);
 
         Http::fake([
@@ -93,5 +94,61 @@ class GoogleAuthTest extends TestCase
             ->assertJsonPath('user.id', $user->id);
 
         $this->assertSame('google-linked-456', $user->fresh()->google_id);
+        $this->assertFalse($user->fresh()->uses_random_password);
+    }
+
+    public function test_email_login_works_after_linking_google_to_existing_account(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'existing@example.com',
+            'password' => 'password',
+            'google_id' => 'google-linked-456',
+            'uses_random_password' => true,
+        ]);
+
+        $this->postJson('/api/v1/auth/login', [
+            'email' => 'existing@example.com',
+            'password' => 'password',
+        ])
+            ->assertOk()
+            ->assertJsonPath('user.id', $user->id);
+
+        $this->assertFalse($user->fresh()->uses_random_password);
+    }
+
+    public function test_google_only_user_can_set_password_and_login_with_email(): void
+    {
+        config(['services.google.client_id' => 'test-client-id.apps.googleusercontent.com']);
+
+        Http::fake([
+            'oauth2.googleapis.com/tokeninfo*' => Http::response([
+                'sub' => 'google-user-789',
+                'email' => 'googleonly@example.com',
+                'email_verified' => 'true',
+                'aud' => 'test-client-id.apps.googleusercontent.com',
+                'iss' => 'https://accounts.google.com',
+            ]),
+        ]);
+
+        $this->postJson('/api/v1/auth/google', [
+            'credential' => 'fake-id-token',
+        ])->assertCreated();
+
+        $user = User::where('email', 'googleonly@example.com')->firstOrFail();
+        $token = $user->createToken('test')->plainTextToken;
+
+        $this->withToken($token)
+            ->postJson('/api/v1/auth/password', [
+                'password' => 'new-password-123',
+                'password_confirmation' => 'new-password-123',
+            ])
+            ->assertOk();
+
+        $this->postJson('/api/v1/auth/login', [
+            'email' => 'googleonly@example.com',
+            'password' => 'new-password-123',
+        ])
+            ->assertOk()
+            ->assertJsonPath('user.email', 'googleonly@example.com');
     }
 }

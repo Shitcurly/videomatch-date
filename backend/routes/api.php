@@ -42,6 +42,7 @@ Route::prefix('v1')->group(function (): void {
             Route::post('/logout', [AuthController::class, 'logout']);
             Route::get('/me', [AuthController::class, 'me']);
             Route::patch('/onboarding', [AuthController::class, 'completeOnboarding']);
+            Route::post('/password', [AuthController::class, 'setPassword']);
         });
     });
 

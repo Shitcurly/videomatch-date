@@ -6,6 +6,7 @@ import { AuthCard } from "@/components/auth/auth-card";
 import {
   AuthAlert,
   AuthButton,
+  AuthField,
   AuthSection,
   AuthSelect,
 } from "@/components/auth/auth-primitives";
@@ -86,7 +87,7 @@ function OnboardingForm() {
   return (
     <AuthCard
       title="A few details about you"
-      subtitle="Google sign-in is connected. Choose your country, ethnicity, and timezone to finish setting up."
+      subtitle="Google sign-in is connected. Choose your country, ethnicity, and timezone. Optionally add a password so you can also sign in with email."
     >
       {error && <AuthAlert message={error} />}
 
@@ -115,6 +116,24 @@ function OnboardingForm() {
               value: t.iana,
               label: `${t.label} (${t.offset})`,
             }))}
+          />
+        </AuthSection>
+
+        <AuthSection title="Email sign-in (optional)">
+          <AuthField
+            label="Password"
+            name="password"
+            type="password"
+            minLength={8}
+            autoComplete="new-password"
+            placeholder="At least 8 characters"
+          />
+          <AuthField
+            label="Confirm password"
+            name="password_confirmation"
+            type="password"
+            minLength={8}
+            autoComplete="new-password"
           />
         </AuthSection>
 

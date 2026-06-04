@@ -12,6 +12,16 @@ class OnboardingRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if ($this->input('password') === '') {
+            $this->merge([
+                'password' => null,
+                'password_confirmation' => null,
+            ]);
+        }
+    }
+
     public function rules(): array
     {
         return [
@@ -31,6 +41,7 @@ class OnboardingRequest extends FormRequest
                 'string',
                 Rule::exists('timezones', 'iana')->where('is_active', true),
             ],
+            'password' => ['nullable', 'string', 'min:8', 'confirmed'],
         ];
     }
 

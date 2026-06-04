@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { AppShell } from "@/components/app/app-shell";
 import { AppearanceSettings } from "@/components/theme/appearance-settings";
+import { SetPasswordSettings } from "@/components/settings/set-password-settings";
 import { GlassPanel } from "@/components/ui/glass-panel";
 
 export default function SettingsPage() {
@@ -19,6 +20,8 @@ export default function SettingsPage() {
       <GlassPanel className="p-6 md:p-8">
         <AppearanceSettings />
       </GlassPanel>
+
+      <SetPasswordSettings />
 
       <p className="mt-8 text-center text-sm text-ink-muted">
         <Link href="/profile" className="text-accent hover:underline">

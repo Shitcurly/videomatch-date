@@ -19,6 +19,7 @@ use Laravel\Sanctum\HasApiTokens;
     'email',
     'google_id',
     'password',
+    'uses_random_password',
     'country_code',
     'ethnicity_slug',
     'timezone',
@@ -40,7 +41,13 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'uses_random_password' => 'boolean',
         ];
+    }
+
+    public function hasPasswordLogin(): bool
+    {
+        return ! $this->uses_random_password;
     }
 
     public function profile(): HasOne

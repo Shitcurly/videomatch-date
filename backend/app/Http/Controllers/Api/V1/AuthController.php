@@ -7,6 +7,7 @@ use App\Http\Requests\Api\V1\GoogleAuthRequest;
 use App\Http\Requests\Api\V1\LoginRequest;
 use App\Http\Requests\Api\V1\OnboardingRequest;
 use App\Http\Requests\Api\V1\RegisterRequest;
+use App\Http\Requests\Api\V1\SetPasswordRequest;
 use App\Models\User;
 use App\Services\GoogleAuthService;
 use Illuminate\Http\JsonResponse;
@@ -28,6 +29,7 @@ class AuthController extends Controller
             'last_name' => $data['last_name'],
             'email' => $data['email'],
             'password' => $data['password'],
+            'uses_random_password' => false,
             'country_code' => strtoupper($data['country_code']),
             'ethnicity_slug' => $data['ethnicity_slug'],
             'timezone' => $data['timezone'],
@@ -44,13 +46,21 @@ class AuthController extends Controller
     {
         $user = User::where('email', $request->validated('email'))->first();
 
-        if (! $user || ! Hash::check($request->validated('password'), $user->password)) {
-            if ($user?->google_id) {
+        if (! $user) {
+            throw ValidationException::withMessages([
+                'email' => ['These credentials do not match our records.'],
+            ]);
+        }
+
+        if (! $user->hasPasswordLogin()) {
+            if (Hash::check($request->validated('password'), $user->password)) {
+                $user->forceFill(['uses_random_password' => false])->save();
+            } else {
                 throw ValidationException::withMessages([
-                    'email' => ['This account uses Google sign-in. Continue with Google instead.'],
+                    'email' => ['This account does not have a password yet. Sign in with Google, or add a password in Settings.'],
                 ]);
             }
-
+        } elseif (! Hash::check($request->validated('password'), $user->password)) {
             throw ValidationException::withMessages([
                 'email' => ['These credentials do not match our records.'],
             ]);
@@ -105,9 +115,11 @@ class AuthController extends Controller
         }
 
         $user = User::where('google_id', $googleUser['sub'])->first();
+        $linkedExistingEmailAccount = false;
 
         if (! $user) {
             $user = User::where('email', $googleUser['email'])->first();
+            $linkedExistingEmailAccount = (bool) $user;
         }
 
         $firstName = $googleUser['given_name'] ?? null;
@@ -115,10 +127,16 @@ class AuthController extends Controller
         $displayName = $googleUser['name'] ?? trim(($firstName ?? '').' '.($lastName ?? ''));
 
         if ($user) {
-            $user->fill([
+            $updates = [
                 'google_id' => $googleUser['sub'],
                 'email_verified_at' => $user->email_verified_at ?? now(),
-            ]);
+            ];
+
+            if ($linkedExistingEmailAccount) {
+                $updates['uses_random_password'] = false;
+            }
+
+            $user->fill($updates);
 
             if (! $user->first_name && $firstName) {
                 $user->first_name = $firstName;
@@ -140,6 +158,7 @@ class AuthController extends Controller
                 'first_name' => $firstName,
                 'last_name' => $lastName,
                 'password' => Str::password(64),
+                'uses_random_password' => true,
             ]);
         }
 
@@ -164,10 +183,38 @@ class AuthController extends Controller
             'timezone' => $data['timezone'],
         ]);
 
+        if (! empty($data['password'])) {
+            $user->update([
+                'password' => $data['password'],
+                'uses_random_password' => false,
+            ]);
+        }
+
         return response()->json([
             'message' => 'Profile details saved.',
             'user' => $this->userPayload($user->fresh()),
             'needs_onboarding' => false,
+        ]);
+    }
+
+    public function setPassword(SetPasswordRequest $request): JsonResponse
+    {
+        $user = $request->user();
+
+        if ($user->hasPasswordLogin()) {
+            throw ValidationException::withMessages([
+                'password' => ['You already have a password. Use password reset to change it.'],
+            ]);
+        }
+
+        $user->update([
+            'password' => $request->validated('password'),
+            'uses_random_password' => false,
+        ]);
+
+        return response()->json([
+            'message' => 'Password saved. You can now sign in with email and password.',
+            'user' => $this->userPayload($user->fresh()),
         ]);
     }
 
@@ -183,6 +230,7 @@ class AuthController extends Controller
             'ethnicity_slug' => $user->ethnicity_slug,
             'timezone' => $user->timezone,
             'has_google' => (bool) $user->google_id,
+            'has_password_login' => $user->hasPasswordLogin(),
         ];
     }
 
