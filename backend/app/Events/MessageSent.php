@@ -33,7 +33,7 @@ class MessageSent implements ShouldBroadcastNow
 
     public function broadcastWith(): array
     {
-        return [
+        $payload = [
             'id' => $this->message->id,
             'conversation_id' => $this->message->conversation_id,
             'user_id' => $this->message->user_id,
@@ -41,5 +41,17 @@ class MessageSent implements ShouldBroadcastNow
             'type' => $this->message->type,
             'created_at' => $this->message->created_at->toIso8601String(),
         ];
+
+        if ($this->message->type === 'meet_link' && $this->message->relationLoaded('meetLink') && $this->message->meetLink) {
+            $payload['meet_link'] = [
+                'id' => $this->message->meetLink->id,
+                'url' => $this->message->meetLink->url,
+                'meeting_code' => $this->message->meetLink->meeting_code,
+                'expires_at' => $this->message->meetLink->expires_at?->toIso8601String(),
+                'is_active' => $this->message->meetLink->isActive(),
+            ];
+        }
+
+        return $payload;
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Events\MutualMatchCreated;
 use App\Models\Conversation;
 use App\Models\MatchModel;
 use App\Models\Message;
@@ -18,12 +19,20 @@ class MatchService
             ['source' => $source, 'matched_at' => now()]
         );
 
+        $isNewMatch = $match->wasRecentlyCreated;
+
         if (! $match->conversation) {
             Conversation::create(['match_id' => $match->id]);
             $this->seedConversationStarters($match, $userA, $userB);
         }
 
-        return $match->load('conversation');
+        $match->load('conversation');
+
+        if ($isNewMatch) {
+            broadcast(new MutualMatchCreated($match, $userA, $userB));
+        }
+
+        return $match;
     }
 
     private function seedConversationStarters(MatchModel $match, int $userA, int $userB): void

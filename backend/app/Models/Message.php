@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Message extends Model
 {
-    protected $fillable = ['conversation_id', 'user_id', 'body', 'type', 'read_at'];
+    protected $fillable = ['conversation_id', 'user_id', 'body', 'type', 'meet_link_id', 'read_at'];
 
     protected function casts(): array
     {
@@ -22,5 +22,10 @@ class Message extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function meetLink(): BelongsTo
+    {
+        return $this->belongsTo(MeetLink::class);
     }
 }

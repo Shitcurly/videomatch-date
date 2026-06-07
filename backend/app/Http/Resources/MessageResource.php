@@ -19,6 +19,10 @@ class MessageResource extends JsonResource
             'is_mine' => $this->user_id === $request->user()->id,
             'read_at' => $this->read_at?->toIso8601String(),
             'created_at' => $this->created_at->toIso8601String(),
+            'meet_link' => $this->when(
+                $this->type === 'meet_link' && $this->relationLoaded('meetLink') && $this->meetLink,
+                fn () => new MeetLinkResource($this->meetLink),
+            ),
         ];
     }
 }

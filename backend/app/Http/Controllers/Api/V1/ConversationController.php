@@ -32,7 +32,10 @@ class ConversationController extends Controller
     {
         $conversation = $this->authorizeConversation($request, $id);
 
-        $messages = $conversation->messages()->orderBy('created_at')->get();
+        $messages = $conversation->messages()
+            ->with('meetLink')
+            ->orderBy('created_at')
+            ->get();
 
         $conversation->messages()
             ->where('user_id', '!=', $request->user()->id)
@@ -100,7 +103,15 @@ class ConversationController extends Controller
         ]);
 
         $recipientId = $conversation->match->otherUserId($request->user()->id);
-        broadcast(new MessageSent($message, $recipientId));
+        $closureMessage = Message::query()
+            ->where('conversation_id', $conversation->id)
+            ->where('type', 'closure')
+            ->latest('id')
+            ->first();
+
+        if ($closureMessage) {
+            broadcast(new MessageSent($closureMessage, $recipientId));
+        }
 
         return response()->json(['message' => 'Conversation closed with kindness.']);
     }

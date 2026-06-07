@@ -120,9 +120,12 @@ Regenerate occurrences: `POST /api/v1/admin/salons/sync-occurrences`
 | GET | `/api/v1/matches` | Your matches |
 | GET | `/api/v1/conversations` | Inbox |
 | GET/POST | `/api/v1/conversations/{id}/messages` | Thread |
+| GET/POST/DELETE | `/api/v1/conversations/{id}/meet-links` | Google Meet links (mutual matches only) |
 | POST | `/api/v1/conversations/{id}/close` | Graceful closure |
 | GET | `/api/v1/salon-rooms/{occurrenceId}` | Live salon lobby (paid booking required) |
 | POST | `/api/v1/salon-rooms/{occurrenceId}/interest` | Signal interest in attendee |
+
+See [`docs/GOOGLE_MEET.md`](docs/GOOGLE_MEET.md) for Meet link flow, WebSocket events, and security.
 
 **Demo users** (password: `password`): `alex.demo@videomatch.test`, `jordan.demo@videomatch.test`, etc. — run `php artisan db:seed --class=DemoUsersSeeder`.
 

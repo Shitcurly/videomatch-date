@@ -26,6 +26,7 @@ export function useConversationChannel(
       body: string;
       type: string;
       created_at: string;
+      meet_link?: Message["meet_link"];
     }) => {
       onMessageRef.current({
         id: payload.id,
@@ -35,6 +36,7 @@ export function useConversationChannel(
         is_mine: payload.user_id === currentUserId,
         read_at: null,
         created_at: payload.created_at,
+        meet_link: payload.meet_link,
       });
     });
 

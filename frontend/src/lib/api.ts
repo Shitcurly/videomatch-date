@@ -242,6 +242,21 @@ export const api = {
     }),
   getStarters: (id: number) =>
     request<{ data: string[] }>(`/api/v1/conversations/${id}/starters`),
+  getMeetLinks: (conversationId: number) =>
+    request<{ data: MeetLink[] }>(`/api/v1/conversations/${conversationId}/meet-links`),
+  createMeetLink: (
+    conversationId: number,
+    payload: { url?: string; meeting_code?: string; expires_in_minutes?: number },
+  ) =>
+    request<{ data: MeetLink; chat_message: Message }>(
+      `/api/v1/conversations/${conversationId}/meet-links`,
+      { method: "POST", body: JSON.stringify(payload) },
+    ),
+  revokeMeetLink: (conversationId: number, linkId: number) =>
+    request<{ message: string }>(
+      `/api/v1/conversations/${conversationId}/meet-links/${linkId}`,
+      { method: "DELETE" },
+    ),
 
   getSalonRoom: (occurrenceId: number) =>
     request<{ data: SalonRoom }>(`/api/v1/salon-rooms/${occurrenceId}`),
@@ -292,6 +307,19 @@ export type Conversation = {
   unread_count: number;
 };
 
+export type MeetLink = {
+  id: number;
+  conversation_id: number;
+  url: string;
+  meeting_code: string;
+  expires_at: string | null;
+  revoked_at: string | null;
+  is_active: boolean;
+  is_mine: boolean;
+  created_by_user_id: number;
+  created_at: string;
+};
+
 export type Message = {
   id: number;
   user_id: number;
@@ -300,6 +328,7 @@ export type Message = {
   is_mine: boolean;
   read_at: string | null;
   created_at: string;
+  meet_link?: MeetLink;
 };
 
 export type SalonRoomParticipant = DiscoverProfile & {

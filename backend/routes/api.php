@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\ConversationController;
 use App\Http\Controllers\Api\V1\DiscoverController;
 use App\Http\Controllers\Api\V1\IntroReelController;
 use App\Http\Controllers\Api\V1\MatchController;
+use App\Http\Controllers\Api\V1\MeetLinkController;
 use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\ReferenceDataController;
 use App\Http\Controllers\Api\V1\SalonController;
@@ -73,6 +74,9 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/conversations/{id}/messages', [ConversationController::class, 'send']);
         Route::post('/conversations/{id}/close', [ConversationController::class, 'close']);
         Route::get('/conversations/{id}/starters', [ConversationController::class, 'starters']);
+        Route::get('/conversations/{id}/meet-links', [MeetLinkController::class, 'index']);
+        Route::post('/conversations/{id}/meet-links', [MeetLinkController::class, 'store']);
+        Route::delete('/conversations/{id}/meet-links/{linkId}', [MeetLinkController::class, 'destroy']);
 
         Route::get('/salon-rooms/{occurrenceId}', [SalonRoomController::class, 'show']);
         Route::get('/salon-rooms/{occurrenceId}/video', [SalonRoomController::class, 'videoSession']);

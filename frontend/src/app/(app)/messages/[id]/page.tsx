@@ -7,6 +7,8 @@ import { ArrowLeft, Send, Sparkles, Wifi, WifiOff } from "lucide-react";
 import { AppShell } from "@/components/app/app-shell";
 import { GlassPanel } from "@/components/ui/glass-panel";
 import { Button } from "@/components/ui/button";
+import { MeetLinkMessage } from "@/components/chat/meet-link-message";
+import { MeetLinkPanel } from "@/components/chat/meet-link-panel";
 import { api, ApiError, type Message } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { isEchoEnabled } from "@/lib/echo";
@@ -98,24 +100,40 @@ export default function ConversationPage() {
         </div>
       </div>
 
-      <GlassPanel className="flex flex-col min-h-[60vh] max-h-[70vh]">
+      <MeetLinkPanel
+        conversationId={conversationId}
+        onShared={() => {
+          api.getMessages(conversationId).then((r) => setMessages(r.data)).catch(() => {});
+        }}
+      />
+
+      <GlassPanel className="mt-4 flex flex-col min-h-[60vh] max-h-[70vh]">
         <div className="flex-1 overflow-y-auto p-4 space-y-3">
-          {messages.map((m) => (
-            <div
-              key={m.id}
-              className={cn(
-                "max-w-[85%] rounded-2xl px-4 py-2 text-sm",
-                m.type === "system"
-                  ? "mx-auto bg-accent-soft/50 text-ink-muted text-center"
-                  : m.is_mine
-                    ? "ml-auto bg-accent text-ink"
-                    : "bg-surface border border-accent-soft text-ink",
-                m.type === "closure" && "bg-sage/20 italic",
-              )}
-            >
-              {m.body}
-            </div>
-          ))}
+          {messages.map((m) =>
+            m.type === "meet_link" ? (
+              <div key={m.id} className={cn(m.is_mine ? "ml-auto" : "mr-auto")}>
+                <MeetLinkMessage message={m} />
+              </div>
+            ) : (
+              <div
+                key={m.id}
+                className={cn(
+                  "max-w-[85%] rounded-2xl px-4 py-2 text-sm",
+                  m.type === "system"
+                    ? "mx-auto bg-accent-soft/50 text-ink-muted text-center"
+                    : m.is_mine
+                      ? "ml-auto bg-accent text-ink"
+                      : "bg-surface border border-accent-soft text-ink",
+                  m.type === "closure" && "bg-sage/20 italic",
+                )}
+              >
+                {m.body}
+                {m.read_at && m.is_mine && (
+                  <p className="mt-1 text-[10px] opacity-70">Read</p>
+                )}
+              </div>
+            ),
+          )}
           <div ref={bottomRef} />
         </div>
 
