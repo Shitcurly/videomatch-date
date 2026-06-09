@@ -16,6 +16,7 @@ export default function DiscoverPage() {
   const [acting, setActing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [matchNotice, setMatchNotice] = useState<string | null>(null);
+  const [matchConversationId, setMatchConversationId] = useState<number | null>(null);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -39,10 +40,12 @@ export default function DiscoverPage() {
     if (!current) return;
     setActing(true);
     setMatchNotice(null);
+    setMatchConversationId(null);
     try {
       const res = await api.discoverAction(current.id, action);
       if (res.match?.matched) {
-        setMatchNotice("It is a match! Open your conversation.");
+        setMatchNotice("Mutual interest! View them in Matches or start chatting.");
+        setMatchConversationId(res.match.conversation_id ?? null);
       }
       setIndex((i) => i + 1);
     } catch (e) {
@@ -64,8 +67,8 @@ export default function DiscoverPage() {
             A few curated profiles — no infinite swiping.
           </p>
         </div>
-        <Link href="/messages">
-          <Button variant="secondary">Messages</Button>
+        <Link href="/matches">
+          <Button variant="secondary">Matches</Button>
         </Link>
       </div>
 
@@ -75,9 +78,22 @@ export default function DiscoverPage() {
             <Sparkles className="text-accent" size={20} />
             {matchNotice}
           </span>
-          <Link href="/messages">
-            <Button size="sm">Open chat</Button>
-          </Link>
+          <div className="flex gap-2">
+            <Link href="/matches">
+              <Button size="sm" variant="secondary">
+                Matches
+              </Button>
+            </Link>
+            {matchConversationId ? (
+              <Link href={`/messages/${matchConversationId}`}>
+                <Button size="sm">Open chat</Button>
+              </Link>
+            ) : (
+              <Link href="/messages">
+                <Button size="sm">Open chat</Button>
+              </Link>
+            )}
+          </div>
         </GlassPanel>
       )}
 

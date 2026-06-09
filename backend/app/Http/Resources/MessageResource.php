@@ -23,6 +23,17 @@ class MessageResource extends JsonResource
                 $this->type === 'meet_link' && $this->relationLoaded('meetLink') && $this->meetLink,
                 fn () => new MeetLinkResource($this->meetLink),
             ),
+            'attachment' => $this->attachmentPayload(),
+            'reactions' => $this->reactionSummary($request->user()?->id),
+            'reply_to' => $this->when(
+                (bool) $this->reply_to_message_id && $this->relationLoaded('replyTo') && $this->replyTo,
+                fn () => [
+                    'id' => $this->replyTo->id,
+                    'user_id' => $this->replyTo->user_id,
+                    'type' => $this->replyTo->type,
+                    'preview' => $this->replyTo->previewText(),
+                ],
+            ),
         ];
     }
 }

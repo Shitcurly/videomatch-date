@@ -1,7 +1,74 @@
 import type { NextConfig } from "next";
 
+const isDev = process.env.NODE_ENV !== "production";
+
+const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
+
+const reverbScheme = process.env.NEXT_PUBLIC_REVERB_SCHEME ?? "http";
+const reverbHost = process.env.NEXT_PUBLIC_REVERB_HOST ?? "localhost";
+const reverbPort = process.env.NEXT_PUBLIC_REVERB_PORT ?? "8080";
+const wsScheme = reverbScheme === "https" ? "wss" : "ws";
+const reverbHttp = `${reverbScheme}://${reverbHost}:${reverbPort}`;
+const reverbWs = `${wsScheme}://${reverbHost}:${reverbPort}`;
+
+// Hosts the app legitimately talks to. Anything outside this list is blocked
+// by the connect-src directive, which limits exfiltration via injected script.
+const connectSrc = [
+  "'self'",
+  apiUrl,
+  reverbHttp,
+  reverbWs,
+  "https://accounts.google.com",
+  ...(isDev ? ["ws://localhost:*", "ws://127.0.0.1:*"] : []),
+];
+
+const csp = [
+  "default-src 'self'",
+  // Next.js injects inline bootstrap scripts; dev/HMR additionally needs eval.
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://accounts.google.com https://apis.google.com`,
+  "style-src 'self' 'unsafe-inline'",
+  `img-src 'self' data: blob: https: ${apiUrl}`,
+  `media-src 'self' blob: https: ${apiUrl}`,
+  "font-src 'self' data:",
+  `connect-src ${connectSrc.join(" ")}`,
+  // Google Identity Services renders its button/consent inside an iframe.
+  "frame-src 'self' https://accounts.google.com",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+  ...(isDev ? [] : ["upgrade-insecure-requests"]),
+].join("; ");
+
+const securityHeaders = [
+  { key: "Content-Security-Policy", value: csp },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  {
+    key: "Permissions-Policy",
+    value: "camera=(self), microphone=(self), geolocation=(), browsing-topics=()",
+  },
+  ...(isDev
+    ? []
+    : [
+        {
+          key: "Strict-Transport-Security",
+          value: "max-age=63072000; includeSubDomains; preload",
+        },
+      ]),
+];
+
 const nextConfig: NextConfig = {
   devIndicators: false,
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: securityHeaders,
+      },
+    ];
+  },
 };
 
 export default nextConfig;

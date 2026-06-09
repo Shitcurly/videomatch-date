@@ -18,15 +18,23 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   const { auth = true, headers, ...rest } = options;
   const token = auth ? getToken() : null;
 
-  const res = await fetch(`${API_URL}${path}`, {
-    ...rest,
-    headers: {
-      Accept: "application/json",
-      ...(rest.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...headers,
-    },
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      ...rest,
+      headers: {
+        Accept: "application/json",
+        ...(rest.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...headers,
+      },
+    });
+  } catch {
+    throw new ApiError(
+      `Cannot reach the API at ${API_URL}. Is the backend running?`,
+      0,
+    );
+  }
 
   const data = await res.json().catch(() => ({}));
 
@@ -59,6 +67,20 @@ export type CompletionSection = {
   label: string;
   weight: number;
   complete: boolean;
+};
+
+export type AuthUser = {
+  id: number;
+  name: string;
+  first_name: string | null;
+  last_name: string | null;
+  email: string;
+  country_code: string | null;
+  ethnicity_slug: string | null;
+  timezone: string | null;
+  has_google: boolean;
+  has_password_login: boolean;
+  email_verified: boolean;
 };
 
 export type ProfileData = {
@@ -146,6 +168,25 @@ export const api = {
   logout: () =>
     request<{ message: string }>("/api/v1/auth/logout", { method: "POST" }),
 
+  getMe: () => request<{ user: AuthUser }>("/api/v1/auth/me"),
+  subscribePush: (payload: {
+    endpoint: string;
+    keys: { p256dh: string; auth: string };
+  }) =>
+    request<{ message: string }>("/api/v1/push/subscribe", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  unsubscribePush: (endpoint: string) =>
+    request<{ message: string }>("/api/v1/push/subscribe", {
+      method: "DELETE",
+      body: JSON.stringify({ endpoint }),
+    }),
+  resendVerificationEmail: () =>
+    request<{ message: string }>("/api/v1/auth/email/verification-notification", {
+      method: "POST",
+    }),
+
   getProfile: () => request<{ data: ProfileData }>("/api/v1/profile"),
   updateProfile: (body: Record<string, unknown>) =>
     request<{ data: ProfileData; message: string }>("/api/v1/profile", {
@@ -228,13 +269,34 @@ export const api = {
   getMatches: () => request<{ data: UserMatch[] }>("/api/v1/matches"),
 
   getConversations: () => request<{ data: Conversation[] }>("/api/v1/conversations"),
+  getConversation: (id: number) =>
+    request<{ data: ConversationDetail }>(`/api/v1/conversations/${id}`),
+  markConversationRead: (id: number) =>
+    request<{ message: string }>(`/api/v1/conversations/${id}/read`, {
+      method: "POST",
+    }),
+  sendAttachment: (id: number, file: File, caption?: string) => {
+    const form = new FormData();
+    form.append("file", file);
+    if (caption) form.append("caption", caption);
+    return request<{ data: Message }>(`/api/v1/conversations/${id}/attachments`, {
+      method: "POST",
+      body: form,
+    });
+  },
+
   getMessages: (id: number) =>
     request<{ data: Message[] }>(`/api/v1/conversations/${id}/messages`),
-  sendMessage: (id: number, body: string) =>
+  sendMessage: (id: number, body: string, replyToMessageId?: number) =>
     request<{ data: Message }>(`/api/v1/conversations/${id}/messages`, {
       method: "POST",
-      body: JSON.stringify({ body }),
+      body: JSON.stringify({ body, reply_to_message_id: replyToMessageId ?? null }),
     }),
+  reactToMessage: (id: number, messageId: number, emoji: string) =>
+    request<{ data: Message }>(
+      `/api/v1/conversations/${id}/messages/${messageId}/react`,
+      { method: "POST", body: JSON.stringify({ emoji }) },
+    ),
   closeConversation: (id: number, body?: string) =>
     request<{ message: string }>(`/api/v1/conversations/${id}/close`, {
       method: "POST",
@@ -274,6 +336,48 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ target_id }),
     }),
+
+  blockUser: (userId: number) =>
+    request<{ message: string }>("/api/v1/safety/block", {
+      method: "POST",
+      body: JSON.stringify({ user_id: userId }),
+    }),
+  unblockUser: (userId: number) =>
+    request<{ message: string }>(`/api/v1/safety/block/${userId}`, {
+      method: "DELETE",
+    }),
+  reportUser: (payload: {
+    user_id: number;
+    reason: string;
+    details?: string;
+    conversation_id?: number;
+  }) =>
+    request<{ message: string }>("/api/v1/safety/report", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  getNotifications: () =>
+    request<{ data: AppNotificationItem[]; unread_count: number }>("/api/v1/notifications"),
+  markNotificationRead: (id: string) =>
+    request<{ message: string; unread_count: number }>(`/api/v1/notifications/${id}/read`, {
+      method: "PATCH",
+    }),
+  markAllNotificationsRead: () =>
+    request<{ message: string; unread_count: number }>("/api/v1/notifications/read-all", {
+      method: "PATCH",
+    }),
+};
+
+export type AppNotificationItem = {
+  id: string;
+  type: "match" | "meet_link" | "message" | "interest";
+  title: string;
+  body: string;
+  href: string | null;
+  meta: Record<string, unknown>;
+  read_at: string | null;
+  created_at: string;
 };
 
 export type DiscoverProfile = {
@@ -302,9 +406,31 @@ export type UserMatch = {
 export type Conversation = {
   id: number;
   closed_at: string | null;
-  other_user: { id: number; first_name: string; avatar_url: string | null };
-  last_message: { body: string; type: string; created_at: string } | null;
+  match_source: "discover" | "salon" | string;
+  matched_at: string;
+  your_turn: boolean;
+  other_user: {
+    id: number;
+    first_name: string;
+    headline: string | null;
+    avatar_url: string | null;
+  };
+  last_message: {
+    body: string;
+    type: string;
+    user_id: number;
+    created_at: string;
+  } | null;
   unread_count: number;
+};
+
+export type ConversationDetail = Conversation & {
+  message_count: number;
+  other_user: DiscoverProfile;
+  conversation_health: {
+    label: string;
+    tone: "warm" | "cool" | "muted";
+  };
 };
 
 export type MeetLink = {
@@ -320,6 +446,26 @@ export type MeetLink = {
   created_at: string;
 };
 
+export type MessageAttachment = {
+  url: string;
+  mime: string | null;
+  name: string | null;
+  size: number | null;
+};
+
+export type MessageReaction = {
+  emoji: string;
+  count: number;
+  reacted: boolean;
+};
+
+export type MessageReplyContext = {
+  id: number;
+  user_id: number;
+  type: string;
+  preview: string;
+};
+
 export type Message = {
   id: number;
   user_id: number;
@@ -329,6 +475,9 @@ export type Message = {
   read_at: string | null;
   created_at: string;
   meet_link?: MeetLink;
+  attachment?: MessageAttachment | null;
+  reactions?: MessageReaction[];
+  reply_to?: MessageReplyContext | null;
 };
 
 export type SalonRoomParticipant = DiscoverProfile & {

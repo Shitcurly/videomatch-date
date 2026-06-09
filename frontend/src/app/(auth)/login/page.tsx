@@ -20,8 +20,16 @@ import { cn } from "@/lib/utils";
 function LoginForm() {
   const searchParams = useSearchParams();
   const redirect = searchParams.get("redirect") ?? "/dashboard";
+  const verified = searchParams.get("verified");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const verifiedNotice =
+    verified === "success"
+      ? "Your email is verified. You can sign in now."
+      : verified === "invalid"
+        ? "That verification link is invalid or has expired. Sign in to request a new one."
+        : null;
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -67,6 +75,20 @@ function LoginForm() {
     >
       <SocialAuth redirect={redirect} />
       <AuthDivider />
+
+      {verifiedNotice && (
+        <p
+          role="status"
+          className={cn(
+            "mb-4 rounded-xl border px-3 py-2 text-center text-xs",
+            verified === "success"
+              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700"
+              : "border-amber-500/30 bg-amber-500/10 text-amber-700",
+          )}
+        >
+          {verifiedNotice}
+        </p>
+      )}
 
       {error && <AuthAlert message={error} />}
 

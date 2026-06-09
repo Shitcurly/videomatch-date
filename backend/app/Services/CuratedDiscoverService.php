@@ -11,16 +11,22 @@ class CuratedDiscoverService
 {
     public const DAILY_LIMIT = 7;
 
+    public function __construct(
+        private SafetyService $safety,
+    ) {}
+
     public function todayFor(User $user): Collection
     {
         $actedIds = DiscoverSignal::where('actor_id', $user->id)->pluck('target_id');
         $matchedIds = $this->matchedUserIds($user->id);
+        $hiddenIds = $this->safety->hiddenUserIds($user->id);
 
         $candidates = User::query()
             ->where('id', '!=', $user->id)
             ->whereHas('profile', fn ($q) => $q->where('completion_percent', '>=', 40))
             ->whereNotIn('id', $actedIds)
             ->whereNotIn('id', $matchedIds)
+            ->whereNotIn('id', $hiddenIds)
             ->with(['profile', 'introReel'])
             ->inRandomOrder()
             ->limit(self::DAILY_LIMIT)

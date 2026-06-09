@@ -2,6 +2,9 @@
 
 namespace App\Providers;
 
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -19,6 +22,32 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        $this->configureRateLimiting();
+    }
+
+    private function configureRateLimiting(): void
+    {
+        // General authenticated/anonymous API traffic.
+        RateLimiter::for('api', function (Request $request) {
+            $key = $request->user()?->id ?: $request->ip();
+
+            return Limit::perMinute(120)->by((string) $key);
+        });
+
+        // Sensitive auth endpoints (login, register, OAuth, password) —
+        // strict per-IP limit to blunt credential stuffing / enumeration.
+        RateLimiter::for('auth', function (Request $request) {
+            return [
+                Limit::perMinute(10)->by($request->ip()),
+                Limit::perMinutes(60, 30)->by($request->ip()),
+            ];
+        });
+
+        // Write-heavy interaction endpoints (messages, interest, discover).
+        RateLimiter::for('interactions', function (Request $request) {
+            $key = $request->user()?->id ?: $request->ip();
+
+            return Limit::perMinute(60)->by((string) $key);
+        });
     }
 }

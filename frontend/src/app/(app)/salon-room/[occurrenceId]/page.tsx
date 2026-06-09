@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, Users, Video } from "lucide-react";
@@ -42,6 +42,7 @@ export default function SalonRoomPage() {
     traits: { ...EMPTY_TRAIT_FILTERS },
   });
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const currentUserIdRef = useRef<number | undefined>(undefined);
 
   const load = useCallback(() => {
     api
@@ -54,6 +55,9 @@ export default function SalonRoomPage() {
   useEffect(() => {
     if (!id) return;
     load();
+    api.getProfile().then((r) => {
+      currentUserIdRef.current = r.data.user.id;
+    }).catch(() => {});
   }, [id, load]);
 
   useEffect(() => {
@@ -62,7 +66,31 @@ export default function SalonRoomPage() {
     if (!echo) return;
 
     const channel = echo.private(`salon-room.${id}`);
-    channel.listen(".room.updated", () => load());
+    channel.listen(
+      ".room.updated",
+      (payload: {
+        actor_id: number;
+        target_id: number;
+        mutual: boolean;
+        actor_name?: string;
+      }) => {
+        load();
+
+        if (
+          payload.target_id !== currentUserIdRef.current ||
+          payload.actor_id === currentUserIdRef.current
+        ) {
+          return;
+        }
+
+        const name = payload.actor_name ?? "Someone";
+        setNotice(
+          payload.mutual
+            ? `${name} is interested — it's mutual! A conversation was opened.`
+            : `${name} is interested in you.`,
+        );
+      },
+    );
 
     return () => {
       echo.leave(`salon-room.${id}`);
@@ -174,7 +202,12 @@ export default function SalonRoomPage() {
         </div>
 
         {notice && (
-          <p className="mt-4 rounded-lg bg-muted-fill px-4 py-3 text-sm text-ink">{notice}</p>
+          <p
+            className="mt-4 rounded-lg bg-sky/15 px-4 py-3 text-sm text-ink"
+            role="alert"
+          >
+            {notice}
+          </p>
         )}
         {error && room && (
           <p className="mt-4 rounded-lg bg-danger/10 px-4 py-3 text-sm text-danger">{error}</p>

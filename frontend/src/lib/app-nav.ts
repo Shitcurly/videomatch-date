@@ -2,6 +2,7 @@
 export const APP_NAV = [
   { href: "/dashboard", label: "Atelier" },
   { href: "/discover", label: "Discover" },
+  { href: "/matches", label: "Matches" },
   { href: "/messages", label: "Messages" },
   { href: "/salons", label: "Salons" },
   { href: "/bookings", label: "Bookings" },

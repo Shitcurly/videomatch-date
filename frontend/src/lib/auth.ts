@@ -1,4 +1,5 @@
 import { API_URL } from "@/lib/utils";
+import { disconnectEcho } from "@/lib/echo";
 
 const TOKEN_KEY = "videomatch_token";
 
@@ -48,6 +49,7 @@ export async function signOut(): Promise<void> {
   } catch {
     /* still clear local session */
   } finally {
+    disconnectEcho();
     clearToken();
     window.location.href = "/login";
   }

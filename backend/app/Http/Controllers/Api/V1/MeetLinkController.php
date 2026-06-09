@@ -11,6 +11,7 @@ use App\Models\Conversation;
 use App\Models\MeetLink;
 use App\Models\Message;
 use App\Services\GoogleMeetService;
+use App\Services\InAppNotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -20,6 +21,7 @@ class MeetLinkController extends Controller
 {
     public function __construct(
         private GoogleMeetService $googleMeet,
+        private InAppNotificationService $notifications,
     ) {}
 
     public function index(Request $request, int $conversationId): JsonResponse
@@ -104,6 +106,15 @@ class MeetLinkController extends Controller
         $message->load('meetLink');
         broadcast(new MessageSent($message, $recipientId));
         broadcast(new MeetLinkShared($meetLink, $recipientId, $creatorName));
+
+        $this->notifications->sendToId(
+            $recipientId,
+            'meet_link',
+            'Google Meet link',
+            $body,
+            "/messages/{$conversation->id}",
+            ['conversation_id' => $conversation->id, 'meet_link_id' => $meetLink->id],
+        );
 
         return response()->json([
             'message' => 'Google Meet link shared.',

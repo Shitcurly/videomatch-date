@@ -18,7 +18,10 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'admin.key' => \App\Http\Middleware\EnsureAdminApiKey::class,
+            'verified.email' => \App\Http\Middleware\EnsureEmailVerified::class,
         ]);
+
+        $middleware->appendToGroup('api', \App\Http\Middleware\SecurityHeaders::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

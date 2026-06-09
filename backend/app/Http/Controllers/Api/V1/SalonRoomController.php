@@ -10,6 +10,7 @@ use App\Models\SalonOccurrence;
 use App\Models\SalonRoomInterest;
 use App\Models\User;
 use App\Services\DailyVideoService;
+use App\Services\InAppNotificationService;
 use App\Services\MatchService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -19,6 +20,7 @@ class SalonRoomController extends Controller
     public function __construct(
         private MatchService $matches,
         private DailyVideoService $daily,
+        private InAppNotificationService $notifications,
     ) {}
 
     public function show(Request $request, int $occurrenceId): JsonResponse
@@ -108,11 +110,29 @@ class SalonRoomController extends Controller
         }
 
         $occurrence = SalonOccurrence::with('salon')->findOrFail($occurrenceId);
+        $actorName = $user->first_name ?? $user->name ?? 'Someone';
+
         broadcast(new SalonRoomUpdated($occurrenceId, [
             'actor_id' => $user->id,
             'target_id' => $targetId,
             'mutual' => $mutual,
+            'actor_name' => $actorName,
         ]));
+
+        if (! $mutual) {
+            $this->notifications->sendToId(
+                $targetId,
+                'interest',
+                'Someone is interested',
+                "{$actorName} is interested in you in {$occurrence->salon->title}.",
+                "/salon-room/{$occurrenceId}",
+                [
+                    'occurrence_id' => $occurrenceId,
+                    'actor_id' => $user->id,
+                    'actor_name' => $actorName,
+                ],
+            );
+        }
 
         return response()->json([
             'message' => $mutual ? 'Mutual interest — match created!' : 'Interest noted.',

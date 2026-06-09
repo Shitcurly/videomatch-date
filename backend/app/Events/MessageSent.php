@@ -42,7 +42,29 @@ class MessageSent implements ShouldBroadcastNow
             'created_at' => $this->message->created_at->toIso8601String(),
         ];
 
-        if ($this->message->type === 'meet_link' && $this->message->relationLoaded('meetLink') && $this->message->meetLink) {
+        // loadMissing keeps this correct even when the event is processed off
+        // the queue, where eager-loaded relations are not preserved.
+        if ($this->message->type === 'meet_link') {
+            $this->message->loadMissing('meetLink');
+        }
+
+        if ($attachment = $this->message->attachmentPayload()) {
+            $payload['attachment'] = $attachment;
+        }
+
+        if ($this->message->reply_to_message_id) {
+            $this->message->loadMissing('replyTo');
+            if ($this->message->replyTo) {
+                $payload['reply_to'] = [
+                    'id' => $this->message->replyTo->id,
+                    'user_id' => $this->message->replyTo->user_id,
+                    'type' => $this->message->replyTo->type,
+                    'preview' => $this->message->replyTo->previewText(),
+                ];
+            }
+        }
+
+        if ($this->message->type === 'meet_link' && $this->message->meetLink) {
             $payload['meet_link'] = [
                 'id' => $this->message->meetLink->id,
                 'url' => $this->message->meetLink->url,

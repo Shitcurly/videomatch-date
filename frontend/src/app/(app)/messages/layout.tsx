@@ -1,0 +1,30 @@
+"use client";
+
+import { usePathname } from "next/navigation";
+import { AppShell } from "@/components/app/app-shell";
+import { MessagesInbox } from "@/components/chat/messages-inbox";
+import { MessagesProvider } from "@/providers/messages-context";
+import { cn } from "@/lib/utils";
+
+export default function MessagesLayout({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const isThread = /^\/messages\/\d+/.test(pathname);
+
+  return (
+    <AppShell>
+      <MessagesProvider>
+        <div
+          className={cn(
+            "mx-auto w-full max-w-6xl",
+            "lg:grid lg:min-h-[calc(100vh-8rem)] lg:grid-cols-[minmax(280px,300px)_minmax(0,1fr)]",
+          )}
+        >
+          <MessagesInbox className={cn(isThread && "max-lg:hidden")} />
+          <div className={cn("min-w-0 px-0 lg:px-6", !isThread && "max-lg:hidden lg:block")}>
+            {children}
+          </div>
+        </div>
+      </MessagesProvider>
+    </AppShell>
+  );
+}

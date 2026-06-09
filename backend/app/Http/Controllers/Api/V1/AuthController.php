@@ -35,10 +35,12 @@ class AuthController extends Controller
             'timezone' => $data['timezone'],
         ]);
 
+        $user->sendEmailVerificationNotification();
+
         return response()->json([
             'message' => 'Account created successfully.',
             'user' => $this->userPayload($user),
-            ...$this->issueToken($user),
+            ...$this->issueToken($user, $request),
         ], 201);
     }
 
@@ -69,7 +71,7 @@ class AuthController extends Controller
         return response()->json([
             'message' => 'Signed in successfully.',
             'user' => $this->userPayload($user),
-            ...$this->issueToken($user),
+            ...$this->issueToken($user, $request),
         ]);
     }
 
@@ -79,6 +81,13 @@ class AuthController extends Controller
         $token?->delete();
 
         return response()->json(['message' => 'Signed out successfully.']);
+    }
+
+    public function logoutAll(Request $request): JsonResponse
+    {
+        $request->user()->tokens()->delete();
+
+        return response()->json(['message' => 'Signed out of all devices.']);
     }
 
     public function me(Request $request): JsonResponse
@@ -168,7 +177,7 @@ class AuthController extends Controller
             'message' => $isNewUser ? 'Account created with Google.' : 'Signed in with Google.',
             'user' => $this->userPayload($user),
             'needs_onboarding' => $this->userNeedsOnboarding($user),
-            ...$this->issueToken($user),
+            ...$this->issueToken($user, $request),
         ], $isNewUser ? 201 : 200);
     }
 
@@ -231,6 +240,7 @@ class AuthController extends Controller
             'timezone' => $user->timezone,
             'has_google' => (bool) $user->google_id,
             'has_password_login' => $user->hasPasswordLogin(),
+            'email_verified' => $user->hasVerifiedEmail(),
         ];
     }
 
@@ -240,21 +250,53 @@ class AuthController extends Controller
     }
 
     /**
+     * Issue a per-device Sanctum token.
+     *
+     * Unlike a global token reset, this keeps other devices signed in: it only
+     * prunes expired tokens and any prior token for the same device, then mints
+     * a fresh one. Supports multi-device sessions.
+     *
      * @return array{token: string, expires_in: int, expires_at: string}
      */
-    private function issueToken(User $user): array
+    private function issueToken(User $user, ?Request $request = null): array
     {
-        $user->tokens()->delete();
+        $deviceName = $this->resolveDeviceName($request);
+
+        // Prune expired tokens (housekeeping) and any existing token for this
+        // same device so we don't accumulate stale rows per device.
+        $user->tokens()
+            ->where(function ($query) use ($deviceName): void {
+                $query->whereNotNull('expires_at')
+                    ->where('expires_at', '<', now())
+                    ->orWhere('name', $deviceName);
+            })
+            ->delete();
 
         $expirationMinutes = max(1, (int) config('sanctum.expiration', 60));
         $expiresAt = now()->addMinutes($expirationMinutes);
 
-        $token = $user->createToken('videomatch-web', ['*'], $expiresAt)->plainTextToken;
+        $token = $user->createToken($deviceName, ['*'], $expiresAt)->plainTextToken;
 
         return [
             'token' => $token,
             'expires_in' => $expirationMinutes * 60,
             'expires_at' => $expiresAt->toIso8601String(),
         ];
+    }
+
+    private function resolveDeviceName(?Request $request): string
+    {
+        $request ??= request();
+
+        $explicit = $request->input('device_name');
+        if (is_string($explicit) && trim($explicit) !== '') {
+            return Str::limit(trim($explicit), 80, '');
+        }
+
+        $userAgent = (string) $request->userAgent();
+
+        return $userAgent !== ''
+            ? Str::limit($userAgent, 80, '')
+            : 'videomatch-web';
     }
 }

@@ -1,15 +1,20 @@
 <?php
 
+use App\Http\Controllers\Api\V1\Admin\ModerationController;
 use App\Http\Controllers\Api\V1\Admin\SalonAdminController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BookingController;
 use App\Http\Controllers\Api\V1\ConversationController;
 use App\Http\Controllers\Api\V1\DiscoverController;
+use App\Http\Controllers\Api\V1\EmailVerificationController;
 use App\Http\Controllers\Api\V1\IntroReelController;
 use App\Http\Controllers\Api\V1\MatchController;
 use App\Http\Controllers\Api\V1\MeetLinkController;
+use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\ProfileController;
+use App\Http\Controllers\Api\V1\PushSubscriptionController;
 use App\Http\Controllers\Api\V1\ReferenceDataController;
+use App\Http\Controllers\Api\V1\SafetyController;
 use App\Http\Controllers\Api\V1\SalonController;
 use App\Http\Controllers\Api\V1\SalonRoomController;
 use App\Http\Controllers\Api\V1\StripeWebhookController;
@@ -35,19 +40,30 @@ Route::prefix('v1')->group(function (): void {
     });
 
     Route::prefix('auth')->group(function (): void {
-        Route::post('/register', [AuthController::class, 'register']);
-        Route::post('/login', [AuthController::class, 'login']);
+        Route::middleware('throttle:auth')->group(function (): void {
+            Route::post('/register', [AuthController::class, 'register']);
+            Route::post('/login', [AuthController::class, 'login']);
+            Route::post('/google', [AuthController::class, 'google']);
+        });
         Route::get('/google/config', [AuthController::class, 'googleConfig']);
-        Route::post('/google', [AuthController::class, 'google']);
+
+        Route::get('/email/verify/{id}/{hash}', [EmailVerificationController::class, 'verify'])
+            ->middleware('signed')
+            ->name('verification.verify');
+
         Route::middleware('auth:sanctum')->group(function (): void {
             Route::post('/logout', [AuthController::class, 'logout']);
+            Route::post('/logout-all', [AuthController::class, 'logoutAll']);
             Route::get('/me', [AuthController::class, 'me']);
             Route::patch('/onboarding', [AuthController::class, 'completeOnboarding']);
             Route::post('/password', [AuthController::class, 'setPassword']);
+            Route::post('/email/verification-notification', [EmailVerificationController::class, 'resend'])
+                ->middleware('throttle:auth')
+                ->name('verification.send');
         });
     });
 
-    Route::middleware('auth:sanctum')->group(function (): void {
+    Route::middleware(['auth:sanctum', 'throttle:api', 'verified.email'])->group(function (): void {
         Route::get('/profile', [ProfileController::class, 'show']);
         Route::patch('/profile', [ProfileController::class, 'update']);
         Route::patch('/profile/sections/{section}', [ProfileController::class, 'updateSection'])
@@ -65,13 +81,35 @@ Route::prefix('v1')->group(function (): void {
         Route::delete('/bookings/{id}', [BookingController::class, 'cancelPending']);
 
         Route::get('/discover/today', [DiscoverController::class, 'today']);
-        Route::post('/discover/{targetId}/action', [DiscoverController::class, 'action']);
+        Route::post('/discover/{targetId}/action', [DiscoverController::class, 'action'])
+            ->middleware('throttle:interactions');
 
         Route::get('/matches', [MatchController::class, 'index']);
 
+        Route::post('/safety/block', [SafetyController::class, 'block'])
+            ->middleware('throttle:interactions');
+        Route::delete('/safety/block/{userId}', [SafetyController::class, 'unblock']);
+        Route::post('/safety/report', [SafetyController::class, 'report'])
+            ->middleware('throttle:interactions');
+
+        Route::post('/push/subscribe', [PushSubscriptionController::class, 'store']);
+        Route::delete('/push/subscribe', [PushSubscriptionController::class, 'destroy']);
+
+        Route::get('/notifications', [NotificationController::class, 'index']);
+        Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount']);
+        Route::patch('/notifications/read-all', [NotificationController::class, 'markAllRead']);
+        Route::patch('/notifications/{id}/read', [NotificationController::class, 'markRead']);
+
         Route::get('/conversations', [ConversationController::class, 'index']);
+        Route::get('/conversations/{id}', [ConversationController::class, 'show']);
         Route::get('/conversations/{id}/messages', [ConversationController::class, 'messages']);
-        Route::post('/conversations/{id}/messages', [ConversationController::class, 'send']);
+        Route::post('/conversations/{id}/messages', [ConversationController::class, 'send'])
+            ->middleware('throttle:interactions');
+        Route::post('/conversations/{id}/read', [ConversationController::class, 'markRead']);
+        Route::post('/conversations/{id}/attachments', [ConversationController::class, 'sendAttachment'])
+            ->middleware('throttle:interactions');
+        Route::post('/conversations/{id}/messages/{messageId}/react', [ConversationController::class, 'react'])
+            ->middleware('throttle:interactions');
         Route::post('/conversations/{id}/close', [ConversationController::class, 'close']);
         Route::get('/conversations/{id}/starters', [ConversationController::class, 'starters']);
         Route::get('/conversations/{id}/meet-links', [MeetLinkController::class, 'index']);
@@ -80,7 +118,8 @@ Route::prefix('v1')->group(function (): void {
 
         Route::get('/salon-rooms/{occurrenceId}', [SalonRoomController::class, 'show']);
         Route::get('/salon-rooms/{occurrenceId}/video', [SalonRoomController::class, 'videoSession']);
-        Route::post('/salon-rooms/{occurrenceId}/interest', [SalonRoomController::class, 'expressInterest']);
+        Route::post('/salon-rooms/{occurrenceId}/interest', [SalonRoomController::class, 'expressInterest'])
+            ->middleware('throttle:interactions');
     });
 
     Route::prefix('admin')->middleware('admin.key')->group(function (): void {
@@ -88,5 +127,8 @@ Route::prefix('v1')->group(function (): void {
         Route::patch('/salons/{id}', [SalonAdminController::class, 'update']);
         Route::delete('/salons/{id}', [SalonAdminController::class, 'destroy']);
         Route::post('/salons/sync-occurrences', [SalonAdminController::class, 'syncOccurrences']);
+
+        Route::get('/moderation/reports', [ModerationController::class, 'index']);
+        Route::patch('/moderation/reports/{id}', [ModerationController::class, 'update']);
     });
 });

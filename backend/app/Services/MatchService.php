@@ -10,6 +10,10 @@ use App\Models\User;
 
 class MatchService
 {
+    public function __construct(
+        private InAppNotificationService $notifications,
+    ) {}
+
     public function createMatch(int $userA, int $userB, string $source = 'discover'): MatchModel
     {
         [$one, $two] = MatchModel::pairIds($userA, $userB);
@@ -30,6 +34,19 @@ class MatchService
 
         if ($isNewMatch) {
             broadcast(new MutualMatchCreated($match, $userA, $userB));
+
+            $conversationId = $match->conversation?->id;
+            $href = $conversationId ? "/messages/{$conversationId}" : '/messages';
+            $message = 'You have a mutual match — chat is now open.';
+
+            $this->notifications->sendToId($userA, 'match', 'Mutual match', $message, $href, [
+                'conversation_id' => $conversationId,
+                'match_id' => $match->id,
+            ]);
+            $this->notifications->sendToId($userB, 'match', 'Mutual match', $message, $href, [
+                'conversation_id' => $conversationId,
+                'match_id' => $match->id,
+            ]);
         }
 
         return $match;
