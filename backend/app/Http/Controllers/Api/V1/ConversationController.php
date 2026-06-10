@@ -10,6 +10,7 @@ use App\Http\Resources\ConversationDetailResource;
 use App\Http\Resources\ConversationResource;
 use App\Http\Resources\MessageResource;
 use App\Models\Conversation;
+use App\Models\ConversationPin;
 use App\Models\Message;
 use App\Services\InAppNotificationService;
 use App\Services\SafetyService;
@@ -26,8 +27,9 @@ class ConversationController extends Controller
     public function index(Request $request): JsonResponse
     {
         $userId = $request->user()->id;
+        $search = trim($request->string('q')->toString());
 
-        $conversations = Conversation::query()
+        $query = Conversation::query()
             ->whereHas('match', fn ($q) => $q->where('user_one_id', $userId)->orWhere('user_two_id', $userId))
             ->with([
                 'match.userOne.profile',
@@ -39,6 +41,20 @@ class ConversationController extends Controller
                     ->where('user_id', '!=', $userId)
                     ->whereNull('read_at'),
             ])
+            ->withExists([
+                'pins as is_pinned' => fn ($q) => $q->where('user_id', $userId),
+            ]);
+
+        if ($search !== '') {
+            $like = '%'.addcslashes($search, '%_\\').'%';
+            $query->where(function ($w) use ($like) {
+                $w->whereHas('messages', fn ($m) => $m->where('body', 'like', $like))
+                    ->orWhereHas('match.userOne', fn ($u) => $u->where('first_name', 'like', $like))
+                    ->orWhereHas('match.userTwo', fn ($u) => $u->where('first_name', 'like', $like));
+            });
+        }
+
+        $conversations = $query
             ->get()
             ->sortByDesc(fn (Conversation $c) => $this->inboxPriority($c, $userId))
             ->values();
@@ -53,6 +69,13 @@ class ConversationController extends Controller
         $conversation = $this->authorizeConversation($request, $id);
         $conversation->load(['match.userOne.profile', 'match.userTwo.profile', 'latestMessage']);
         $conversation->loadCount('messages');
+        $conversation->setAttribute(
+            'is_pinned',
+            ConversationPin::query()
+                ->where('user_id', $request->user()->id)
+                ->where('conversation_id', $conversation->id)
+                ->exists(),
+        );
 
         return response()->json([
             'data' => new ConversationDetailResource($conversation),
@@ -63,15 +86,46 @@ class ConversationController extends Controller
     {
         $conversation = $this->authorizeConversation($request, $id);
 
-        $messages = $conversation->messages()
-            ->with(['meetLink', 'reactions', 'replyTo'])
-            ->orderBy('created_at')
-            ->get();
+        $sinceId = $request->integer('since_id') ?: null;
+        $beforeId = $request->integer('before_id') ?: null;
+        $limit = min(max($request->integer('limit', 50), 1), 100);
+        $markRead = $request->boolean('mark_read', ! $sinceId && ! $beforeId);
 
-        $this->markMessagesRead($conversation, $request->user()->id);
+        $base = $conversation->messages()->with(['meetLink', 'reactions', 'replyTo']);
+
+        $hasMore = false;
+
+        if ($sinceId) {
+            $messages = (clone $base)
+                ->where('id', '>', $sinceId)
+                ->orderBy('created_at')
+                ->get();
+        } elseif ($beforeId) {
+            $messages = (clone $base)
+                ->where('id', '<', $beforeId)
+                ->orderByDesc('id')
+                ->limit($limit)
+                ->get()
+                ->reverse()
+                ->values();
+            $hasMore = $messages->count() === $limit;
+        } else {
+            $batch = (clone $base)
+                ->orderByDesc('id')
+                ->limit($limit + 1)
+                ->get();
+
+            $hasMore = $batch->count() > $limit;
+            $messages = ($hasMore ? $batch->take($limit) : $batch)->reverse()->values();
+        }
+
+        if ($markRead) {
+            $this->markMessagesRead($conversation, $request->user()->id);
+        }
 
         return response()->json([
             'data' => MessageResource::collection($messages),
+            'meta' => ['has_more' => $hasMore],
         ]);
     }
 
@@ -301,6 +355,88 @@ class ConversationController extends Controller
         return response()->json(['message' => 'Conversation closed with kindness.']);
     }
 
+    public function pin(Request $request, int $id): JsonResponse
+    {
+        $conversation = $this->authorizeConversation($request, $id);
+
+        ConversationPin::firstOrCreate([
+            'user_id' => $request->user()->id,
+            'conversation_id' => $conversation->id,
+        ]);
+
+        return response()->json(['message' => 'Conversation pinned.', 'is_pinned' => true]);
+    }
+
+    public function unpin(Request $request, int $id): JsonResponse
+    {
+        $conversation = $this->authorizeConversation($request, $id);
+
+        ConversationPin::query()
+            ->where('user_id', $request->user()->id)
+            ->where('conversation_id', $conversation->id)
+            ->delete();
+
+        return response()->json(['message' => 'Conversation unpinned.', 'is_pinned' => false]);
+    }
+
+    public function media(Request $request, int $id): JsonResponse
+    {
+        $conversation = $this->authorizeConversation($request, $id);
+
+        $messages = $conversation->messages()
+            ->with(['meetLink', 'reactions', 'replyTo'])
+            ->whereIn('type', ['image', 'voice'])
+            ->whereNotNull('attachment_path')
+            ->orderByDesc('id')
+            ->limit(60)
+            ->get()
+            ->reverse()
+            ->values();
+
+        return response()->json([
+            'data' => MessageResource::collection($messages),
+        ]);
+    }
+
+    public function suggestions(Request $request, int $id): JsonResponse
+    {
+        $conversation = $this->authorizeConversation($request, $id);
+        $userId = $request->user()->id;
+        $otherId = $conversation->match->otherUserId($userId);
+        $other = $conversation->match->user_one_id === $otherId
+            ? $conversation->match->userOne
+            : $conversation->match->userTwo;
+        $name = $other->first_name ?? 'there';
+
+        $lastMessage = $conversation->messages()
+            ->whereNotIn('type', ['system', 'closure'])
+            ->latest('id')
+            ->first();
+
+        if ($conversation->closed_at) {
+            return response()->json(['data' => []]);
+        }
+
+        if (! $lastMessage || $lastMessage->user_id === $userId) {
+            $data = [
+                "Still thinking about what {$name} shared — what's on your mind?",
+                'I would love to continue this conversation when you have a moment.',
+                'Hope your week is going well!',
+            ];
+        } else {
+            $snippet = mb_substr(trim($lastMessage->body), 0, 48);
+            $data = [
+                "That's really interesting — tell me more about that.",
+                $snippet !== ''
+                    ? "I hear you on \"{$snippet}\" — that resonates with me."
+                    : "Thanks for sharing that, {$name}.",
+                'What are you most excited about lately?',
+            ];
+        }
+
+        return response()->json(['data' => array_values(array_unique($data))]);
+    }
+
     public function starters(Request $request, int $id): JsonResponse
     {
         $conversation = $this->authorizeConversation($request, $id);
@@ -335,6 +471,10 @@ class ConversationController extends Controller
         );
 
         $priority = $conversation->last_message_at?->getTimestamp() ?? 0;
+
+        if ((bool) ($conversation->is_pinned ?? false)) {
+            $priority += 10_000_000_000_000;
+        }
 
         if ($yourTurn) {
             $priority += 100_000_000_000;

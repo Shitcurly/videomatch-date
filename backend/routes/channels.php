@@ -8,6 +8,12 @@ Broadcast::channel('user.{id}', function ($user, $id) {
     return (int) $user->id === (int) $id;
 });
 
+// App-wide presence — any authenticated user joins when the app is open.
+// Used for online indicators on Matches and in chat headers.
+Broadcast::channel('app.online', function ($user) {
+    return ['id' => $user->id, 'name' => $user->first_name ?? $user->name];
+});
+
 Broadcast::channel('conversation.{conversationId}', function ($user, $conversationId) {
     $conversation = Conversation::find($conversationId);
     if (! $conversation) {

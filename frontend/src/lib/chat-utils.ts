@@ -1,3 +1,22 @@
+export function formatMessageTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+export function minutesBetweenMessages(a: string, b: string): number {
+  return Math.abs(new Date(a).getTime() - new Date(b).getTime()) / 60_000;
+}
+
+export function shouldShowMessageTimestamp(
+  current: { created_at: string },
+  previous: { created_at: string } | null,
+): boolean {
+  if (!previous) return true;
+  return minutesBetweenMessages(current.created_at, previous.created_at) > 5;
+}
+
 export function formatChatTime(iso: string): string {
   const date = new Date(iso);
   const now = new Date();

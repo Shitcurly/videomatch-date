@@ -112,6 +112,10 @@ Route::prefix('v1')->group(function (): void {
             ->middleware('throttle:interactions');
         Route::post('/conversations/{id}/close', [ConversationController::class, 'close']);
         Route::get('/conversations/{id}/starters', [ConversationController::class, 'starters']);
+        Route::get('/conversations/{id}/suggestions', [ConversationController::class, 'suggestions']);
+        Route::get('/conversations/{id}/media', [ConversationController::class, 'media']);
+        Route::post('/conversations/{id}/pin', [ConversationController::class, 'pin']);
+        Route::delete('/conversations/{id}/pin', [ConversationController::class, 'unpin']);
         Route::get('/conversations/{id}/meet-links', [MeetLinkController::class, 'index']);
         Route::post('/conversations/{id}/meet-links', [MeetLinkController::class, 'store']);
         Route::delete('/conversations/{id}/meet-links/{linkId}', [MeetLinkController::class, 'destroy']);

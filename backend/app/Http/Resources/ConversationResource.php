@@ -30,8 +30,11 @@ class ConversationResource extends JsonResource
 
         $yourTurn = $this->isYourTurn($userId, $lastMessage);
 
+        $isPinned = (bool) ($this->is_pinned ?? false);
+
         return [
             'id' => $this->id,
+            'is_pinned' => $isPinned,
             'closed_at' => $this->closed_at?->toIso8601String(),
             'match_source' => $match->source,
             'matched_at' => $match->matched_at->toIso8601String(),
@@ -51,7 +54,7 @@ class ConversationResource extends JsonResource
                 'created_at' => $lastMessage->created_at->toIso8601String(),
             ] : null,
             'unread_count' => $unreadCount,
-            'sort_priority' => $this->sortPriority($unreadCount, $yourTurn),
+            'sort_priority' => $this->sortPriority($unreadCount, $yourTurn, $isPinned),
         ];
     }
 
@@ -83,9 +86,13 @@ class ConversationResource extends JsonResource
         };
     }
 
-    private function sortPriority(int $unreadCount, bool $yourTurn): int
+    private function sortPriority(int $unreadCount, bool $yourTurn, bool $isPinned): int
     {
         $priority = 0;
+
+        if ($isPinned) {
+            $priority += 2000;
+        }
 
         if ($unreadCount > 0) {
             $priority += 1000;

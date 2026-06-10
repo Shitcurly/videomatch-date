@@ -8,6 +8,7 @@ import { GlassPanel } from "@/components/ui/glass-panel";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { api, ApiError, type UserMatch } from "@/lib/api";
+import { usePresence } from "@/providers/presence-provider";
 import { cn } from "@/lib/utils";
 
 function formatMatchedAt(iso: string): string {
@@ -25,6 +26,7 @@ function sourceLabel(source: string): string {
 }
 
 export default function MatchesPage() {
+  const { isUserOnline } = usePresence();
   const [matches, setMatches] = useState<UserMatch[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -82,29 +84,44 @@ export default function MatchesPage() {
           </GlassPanel>
         )}
 
-        {matches.map((match) => (
+        {matches.map((match) => {
+          const online = isUserOnline(match.other_user.id);
+
+          return (
           <GlassPanel
             key={match.id}
             className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center"
           >
             <div className="flex min-w-0 flex-1 items-center gap-4">
-              <div className="h-14 w-14 shrink-0 overflow-hidden rounded-full bg-accent-soft">
-                {match.other_user.avatar_url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={match.other_user.avatar_url}
-                    alt=""
-                    className="h-full w-full object-cover"
+              <div className="relative h-14 w-14 shrink-0">
+                <div className="h-14 w-14 overflow-hidden rounded-full bg-accent-soft">
+                  {match.other_user.avatar_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={match.other_user.avatar_url}
+                      alt=""
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-full items-center justify-center font-display text-xl text-accent">
+                      {match.other_user.first_name[0]}
+                    </div>
+                  )}
+                </div>
+                {online && (
+                  <span
+                    className="absolute bottom-0 right-0 h-3.5 w-3.5 rounded-full border-2 border-surface bg-sage"
+                    title="Online now"
+                    aria-label="Online now"
                   />
-                ) : (
-                  <div className="flex h-full items-center justify-center font-display text-xl text-accent">
-                    {match.other_user.first_name[0]}
-                  </div>
                 )}
               </div>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="font-display text-lg text-ink">{match.other_user.first_name}</p>
+                  {online && (
+                    <span className="text-xs text-sage">Online</span>
+                  )}
                   <Badge
                     className={cn(
                       "text-xs",
@@ -142,7 +159,8 @@ export default function MatchesPage() {
               </Link>
             )}
           </GlassPanel>
-        ))}
+          );
+        })}
       </div>
     </AppShell>
   );

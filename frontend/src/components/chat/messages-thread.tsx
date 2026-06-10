@@ -1,24 +1,28 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
-import { ArrowLeft, ImagePlus, Reply, Send, Sparkles, Wifi, WifiOff, X } from "lucide-react";
-import { MeetLinkMessage } from "@/components/chat/meet-link-message";
-import { MeetLinkPanel } from "@/components/chat/meet-link-panel";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ConversationContextRail } from "@/components/chat/conversation-context-rail";
-import { SafetyMenu } from "@/components/chat/safety-menu";
-import { MessageReactions } from "@/components/chat/message-reactions";
-import { VoiceRecorder } from "@/components/chat/voice-recorder";
+import { ThreadHeader } from "@/components/chat/thread-header";
+import { MessageList } from "@/components/chat/message-list";
+import { ThreadComposer } from "@/components/chat/thread-composer";
+import { ThreadHeaderSkeleton, ThreadSkeleton } from "@/components/chat/chat-skeletons";
 import { GlassPanel } from "@/components/ui/glass-panel";
 import { Button } from "@/components/ui/button";
-import { useMessagesInbox } from "@/providers/messages-context";
 import { api, ApiError, type ConversationDetail, type Message } from "@/lib/api";
-import { groupMessagesByDay } from "@/lib/chat-utils";
-import { cn } from "@/lib/utils";
+import {
+  createOptimisticMessage,
+  type ClientMessage,
+  isPendingMessage,
+} from "@/lib/chat-message";
+import { clearDraft, getDraft, setDraft } from "@/lib/chat-drafts";
+import { debounce } from "@/lib/debounce";
+import { useSession } from "@/providers/session-provider";
+import { useMessagesInbox } from "@/providers/messages-context";
 import { isEchoEnabled } from "@/lib/echo";
 import { useConversationChannel } from "@/hooks/use-conversation-channel";
 import { useEchoConnection } from "@/hooks/use-echo-connection";
 import { useChatRealtime } from "@/providers/chat-realtime-provider";
+import { usePresence } from "@/providers/presence-provider";
 
 type MessagesThreadProps = {
   conversationId: number;
@@ -29,36 +33,87 @@ export function MessagesThread({
   conversationId,
   showBackOnMobile = true,
 }: MessagesThreadProps) {
-  const { refresh: refreshInbox } = useMessagesInbox();
-  const [messages, setMessages] = useState<Message[]>([]);
+  const { userId: currentUserId } = useSession();
+  const { clearUnread } = useMessagesInbox();
+  const [messages, setMessages] = useState<ClientMessage[]>([]);
   const [detail, setDetail] = useState<ConversationDetail | null>(null);
-  const [currentUserId, setCurrentUserId] = useState<number>();
+  const [loadingMessages, setLoadingMessages] = useState(true);
+  const [loadingDetail, setLoadingDetail] = useState(true);
   const [body, setBody] = useState("");
   const [starters, setStarters] = useState<string[]>([]);
+  const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [hadDraftOnLoad, setHadDraftOnLoad] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
   const [contextOpen, setContextOpen] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const listScrollRef = useRef<HTMLDivElement>(null);
+  const loadingOlderRef = useRef(false);
+  const [hasMoreOlder, setHasMoreOlder] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const seenMessageIdsRef = useRef(new Set<number>());
+  const lastMessageIdRef = useRef(0);
   const echoConnection = useEchoConnection();
   const wsConnected = echoConnection === "connected";
   const echoConfigured = isEchoEnabled();
 
-  const appendMessage = useCallback(
+  const debouncedSaveDraft = useMemo(
+    () =>
+      debounce((id: number, text: string) => {
+        setDraft(id, text);
+      }, 400),
+    [],
+  );
+
+  const debouncedMarkRead = useMemo(
+    () =>
+      debounce(() => {
+        api.markConversationRead(conversationId).catch(() => {});
+        clearUnread(conversationId);
+      }, 800),
+    [conversationId, clearUnread],
+  );
+
+  const reconcileMessage = useCallback(
     (msg: Message) => {
       setMessages((prev) => {
-        if (prev.some((m) => m.id === msg.id)) return prev;
-        return [...prev, msg];
+        const pendingIdx = prev.findIndex(
+          (m) =>
+            m.id < 0 &&
+            m.is_mine &&
+            msg.is_mine &&
+            m.body === msg.body &&
+            isPendingMessage(m),
+        );
+
+        if (pendingIdx >= 0) {
+          const oldId = prev[pendingIdx].id;
+          seenMessageIdsRef.current.delete(oldId);
+          seenMessageIdsRef.current.add(msg.id);
+          if (msg.id > lastMessageIdRef.current) {
+            lastMessageIdRef.current = msg.id;
+          }
+          const next = [...prev];
+          next[pendingIdx] = { ...msg, delivery_status: "sent" };
+          return next;
+        }
+
+        if (seenMessageIdsRef.current.has(msg.id)) return prev;
+
+        seenMessageIdsRef.current.add(msg.id);
+        if (msg.id > lastMessageIdRef.current) {
+          lastMessageIdRef.current = msg.id;
+        }
+        return [...prev, { ...msg, delivery_status: "sent" }];
       });
-      // Mark incoming messages as read so the sender sees the receipt live.
+
       if (!msg.is_mine) {
-        api.markConversationRead(conversationId).catch(() => {});
+        debouncedMarkRead();
       }
-      void refreshInbox();
     },
-    [conversationId, refreshInbox],
+    [debouncedMarkRead],
   );
 
   const handleRead = useCallback(
@@ -76,7 +131,6 @@ export function MessagesThread({
       setMessages((prev) =>
         prev.map((m) => {
           if (m.id !== messageId) return m;
-          // Preserve the viewer's own "reacted" flags (the broadcast omits them).
           const mine = new Set((m.reactions ?? []).filter((r) => r.reacted).map((r) => r.emoji));
           return {
             ...m,
@@ -88,68 +142,210 @@ export function MessagesThread({
     [],
   );
 
-  const { otherOnline, otherTyping, notifyTyping } = useConversationChannel(
+  const { isUserOnline } = usePresence();
+  const { otherTyping, notifyTyping } = useConversationChannel(
     conversationId,
     currentUserId,
-    { onMessage: appendMessage, onRead: handleRead, onReaction: handleReaction },
+    { onMessage: reconcileMessage, onRead: handleRead, onReaction: handleReaction },
   );
 
-  // Global user-channel fan-in — delivers messages even when conversation
-  // channel subscription is slow to establish or the user navigated from inbox.
-  useChatRealtime(conversationId, appendMessage);
+  const otherOnline =
+    detail?.other_user.id != null && isUserOnline(detail.other_user.id);
+
+  const presenceLabel = otherTyping
+    ? "typing…"
+    : otherOnline
+      ? "Online now"
+      : (detail?.conversation_health.label ?? "");
+
+  useChatRealtime(conversationId, reconcileMessage);
 
   async function toggleReaction(messageId: number, emoji: string) {
+    if (messageId < 0) return;
     try {
       const res = await api.reactToMessage(conversationId, messageId, emoji);
       setMessages((prev) => prev.map((m) => (m.id === messageId ? res.data : m)));
     } catch {
-      // Non-critical; ignore failures.
+      // Non-critical.
     }
   }
 
-  const loadThread = useCallback(() => {
-    api.getMessages(conversationId).then((r) => setMessages(r.data)).catch(() => {});
-    api.getConversation(conversationId).then((r) => setDetail(r.data)).catch(() => {});
-    void refreshInbox();
-  }, [conversationId, refreshInbox]);
+  const loadThreadInitial = useCallback(() => {
+    setLoadingMessages(true);
+    api
+      .getMessages(conversationId)
+      .then((r) => {
+        setMessages(r.data.map((m) => ({ ...m, delivery_status: "sent" as const })));
+        seenMessageIdsRef.current = new Set(r.data.map((m) => m.id));
+        lastMessageIdRef.current = r.data.at(-1)?.id ?? 0;
+        setHasMoreOlder(r.meta?.has_more ?? false);
+      })
+      .catch(() => setError("Could not load messages"))
+      .finally(() => setLoadingMessages(false));
+
+    setLoadingDetail(true);
+    api
+      .getConversation(conversationId)
+      .then((r) => setDetail(r.data))
+      .catch(() => setError("Could not load conversation"))
+      .finally(() => setLoadingDetail(false));
+  }, [conversationId]);
+
+  const pollNewMessages = useCallback(() => {
+    const sinceId = lastMessageIdRef.current;
+    if (!sinceId) {
+      loadThreadInitial();
+      return;
+    }
+
+    api
+      .getMessages(conversationId, { sinceId, markRead: false })
+      .then((r) => {
+        if (r.data.length === 0) return;
+        for (const m of r.data) {
+          reconcileMessage(m);
+        }
+        debouncedMarkRead();
+      })
+      .catch(() => {});
+  }, [conversationId, loadThreadInitial, reconcileMessage, debouncedMarkRead]);
+
+  const loadOlderMessages = useCallback(async () => {
+    const oldest = messages.find((m) => m.id > 0);
+    if (!oldest || loadingOlder || !hasMoreOlder) return;
+
+    loadingOlderRef.current = true;
+    setLoadingOlder(true);
+    const el = listScrollRef.current;
+    const prevHeight = el?.scrollHeight ?? 0;
+
+    try {
+      const res = await api.getMessages(conversationId, {
+        beforeId: oldest.id,
+        markRead: false,
+      });
+      setHasMoreOlder(res.meta?.has_more ?? false);
+
+      setMessages((prev) => {
+        const ids = new Set(prev.map((m) => m.id));
+        const prepend = res.data
+          .filter((m) => !ids.has(m.id))
+          .map((m) => ({ ...m, delivery_status: "sent" as const }));
+        for (const m of prepend) {
+          seenMessageIdsRef.current.add(m.id);
+        }
+        return [...prepend, ...prev];
+      });
+
+      requestAnimationFrame(() => {
+        if (el) {
+          el.scrollTop = el.scrollHeight - prevHeight;
+        }
+        loadingOlderRef.current = false;
+      });
+    } catch {
+      loadingOlderRef.current = false;
+    } finally {
+      setLoadingOlder(false);
+    }
+  }, [conversationId, messages, loadingOlder, hasMoreOlder]);
 
   useEffect(() => {
     if (!conversationId) return;
-    api
-      .getProfile()
-      .then((r) => setCurrentUserId(r.data.user.id))
-      .catch((e) => {
-        if (e instanceof ApiError && e.status === 0) {
-          setError(e.message);
-        }
-      });
-    loadThread();
+    seenMessageIdsRef.current.clear();
+    lastMessageIdRef.current = 0;
+    setHasMoreOlder(false);
+    setError(null);
+    setSuggestions([]);
+    const savedDraft = getDraft(conversationId);
+    setBody(savedDraft);
+    setHadDraftOnLoad(!!savedDraft.trim());
+    loadThreadInitial();
     api.getStarters(conversationId).then((r) => setStarters(r.data)).catch(() => {});
-  }, [conversationId, loadThread]);
+    api
+      .getSuggestions(conversationId)
+      .then((r) => setSuggestions(r.data))
+      .catch(() => {});
+
+    api.markConversationRead(conversationId).catch(() => {});
+    clearUnread(conversationId);
+  }, [conversationId, loadThreadInitial, clearUnread]);
 
   useEffect(() => {
-    if (wsConnected) return;
-    const intervalMs = echoConfigured ? 2000 : 5000;
-    const interval = setInterval(loadThread, intervalMs);
+    debouncedSaveDraft(conversationId, body);
+  }, [body, conversationId, debouncedSaveDraft]);
+
+  useEffect(() => {
+    const intervalMs = wsConnected ? 30000 : echoConfigured ? 5000 : 8000;
+    const interval = setInterval(pollNewMessages, intervalMs);
     return () => clearInterval(interval);
-  }, [conversationId, wsConnected, echoConfigured, loadThread]);
+  }, [conversationId, wsConnected, echoConfigured, pollNewMessages]);
 
   useEffect(() => {
+    if (loadingOlderRef.current) return;
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
+  const sendMessage = useCallback(
+    async (text: string, replyToId?: number) => {
+      if (!text.trim() || detail?.closed_at || !currentUserId) return;
+
+      const replyContext = replyingTo
+        ? {
+            id: replyingTo.id,
+            user_id: replyingTo.user_id,
+            type: replyingTo.type,
+            preview:
+              replyingTo.body ||
+              (replyingTo.type === "image" ? "📷 Photo" : "🎤 Voice message"),
+          }
+        : null;
+
+      const optimistic = createOptimisticMessage(text, currentUserId, replyContext);
+      seenMessageIdsRef.current.add(optimistic.id);
+      setMessages((prev) => [...prev, optimistic]);
+      setBody("");
+      const savedReply = replyingTo;
+      setReplyingTo(null);
+      setError(null);
+
+      try {
+        const res = await api.sendMessage(conversationId, text, replyToId);
+        reconcileMessage(res.data);
+        clearDraft(conversationId);
+        setHadDraftOnLoad(false);
+      } catch (e) {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === optimistic.id ? { ...m, delivery_status: "failed" } : m,
+          ),
+        );
+        setBody(text);
+        setReplyingTo(savedReply);
+        setError(e instanceof ApiError ? e.message : "Send failed");
+      }
+    },
+    [conversationId, currentUserId, detail?.closed_at, replyingTo, reconcileMessage],
+  );
+
   async function send(text?: string) {
     const msg = text ?? body.trim();
-    if (!msg || detail?.closed_at) return;
+    if (!msg) return;
     setSending(true);
     try {
-      const res = await api.sendMessage(conversationId, msg, replyingTo?.id);
-      appendMessage(res.data);
-      setBody("");
-      setReplyingTo(null);
-      api.getConversation(conversationId).then((r) => setDetail(r.data)).catch(() => {});
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Send failed");
+      await sendMessage(msg, replyingTo?.id);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function retryMessage(failed: ClientMessage) {
+    if (!failed.body) return;
+    setMessages((prev) => prev.filter((m) => m.id !== failed.id));
+    seenMessageIdsRef.current.delete(failed.id);
+    setSending(true);
+    try {
+      await sendMessage(failed.body, failed.reply_to?.id);
     } finally {
       setSending(false);
     }
@@ -165,13 +361,12 @@ export function MessagesThread({
     setUploading(true);
     try {
       const res = await api.sendAttachment(conversationId, file, body.trim() || undefined);
-      appendMessage(res.data);
+      reconcileMessage(res.data);
       setBody("");
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Could not send attachment");
     } finally {
       setUploading(false);
-      if (fileInputRef.current) fileInputRef.current.value = "";
     }
   }
 
@@ -185,354 +380,83 @@ export function MessagesThread({
     }
   }
 
-  const messageGroups = groupMessagesByDay(messages);
   const closed = !!detail?.closed_at;
-  const lastMineId = [...messages].reverse().find((m) => m.is_mine && m.type !== "system")?.id;
-
-  const readIndicator = (m: Message) =>
-    m.is_mine && m.id === lastMineId ? (
-      <p className="mt-1 text-[10px] opacity-70">{m.read_at ? "Read" : "Sent"}</p>
-    ) : null;
-
-  function renderBubble(m: Message) {
-    if (m.type === "meet_link") {
-      return <MeetLinkMessage message={m} />;
-    }
-
-    if (m.type === "image" && m.attachment) {
-      return (
-        <div
-          className={cn(
-            "max-w-[75%] overflow-hidden rounded-2xl border",
-            m.is_mine ? "border-accent/40" : "border-accent-soft",
-          )}
-        >
-          <a href={m.attachment.url} target="_blank" rel="noopener noreferrer">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={m.attachment.url}
-              alt={m.attachment.name ?? "Shared image"}
-              className="max-h-80 w-full object-cover"
-            />
-          </a>
-          {m.body && <p className="bg-surface px-3 py-2 text-sm text-ink">{m.body}</p>}
-          <div className="bg-surface px-3 pb-1">{readIndicator(m)}</div>
-        </div>
-      );
-    }
-
-    if (m.type === "voice" && m.attachment) {
-      return (
-        <div
-          className={cn(
-            "max-w-[80%] rounded-2xl border px-3 py-2",
-            m.is_mine ? "border-accent/40 bg-accent/10" : "border-accent-soft bg-surface",
-          )}
-        >
-          {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
-          <audio controls src={m.attachment.url} className="h-10 w-56 max-w-full" />
-          {m.body && <p className="mt-1 text-sm text-ink">{m.body}</p>}
-          {readIndicator(m)}
-        </div>
-      );
-    }
-
-    return (
-      <div
-        className={cn(
-          "max-w-[85%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed",
-          m.type === "system"
-            ? "mx-auto bg-accent-soft/50 text-center text-ink-muted"
-            : m.is_mine
-              ? "bg-accent text-ink shadow-[var(--shadow-accent)]"
-              : "border border-accent-soft bg-surface text-ink",
-          m.type === "closure" && "bg-sage/20 italic",
-        )}
-      >
-        {m.body}
-        {readIndicator(m)}
-      </div>
-    );
-  }
 
   return (
     <div className="flex min-h-[70vh] min-w-0 flex-1 lg:grid lg:grid-cols-[minmax(0,1fr)_300px]">
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="mb-4 flex items-center justify-between gap-3 border-b border-accent-soft/60 pb-4">
-          <div className="flex min-w-0 items-center gap-3">
-            {showBackOnMobile && (
-              <Link
-                href="/messages"
-                className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink lg:hidden"
-              >
-                <ArrowLeft size={16} />
-                Inbox
-              </Link>
-            )}
-            {detail && (
-              <button
-                type="button"
-                onClick={() => setContextOpen(true)}
-                className="flex min-w-0 items-center gap-3 text-left lg:hidden"
-              >
-                <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-accent-soft">
-                  {detail.other_user.avatar_url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={detail.other_user.avatar_url}
-                      alt=""
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-full items-center justify-center font-display text-accent">
-                      {detail.other_user.first_name[0]}
-                    </div>
-                  )}
-                </div>
-                <div className="min-w-0">
-                  <p className="truncate font-display text-lg text-ink">
-                    {detail.other_user.first_name}
-                  </p>
-                  <p className="truncate text-xs text-ink-muted">
-                    {detail.conversation_health.label}
-                  </p>
-                </div>
-              </button>
-            )}
-            {detail && (
-              <div className="hidden min-w-0 lg:block">
-                <p className="font-display text-xl text-ink">{detail.other_user.first_name}</p>
-                <p className="flex items-center gap-1.5 text-xs text-ink-muted">
-                  {otherOnline && (
-                    <span className="inline-block h-2 w-2 rounded-full bg-sage" aria-hidden />
-                  )}
-                  {otherTyping
-                    ? "typing…"
-                    : otherOnline
-                      ? "Online now"
-                      : detail.conversation_health.label}
-                </p>
-              </div>
-            )}
-          </div>
-
-          <div className="flex shrink-0 items-center gap-2">
-            <span className="flex items-center gap-1 text-xs text-ink-muted">
-              {wsConnected ? (
-                <Wifi size={14} className="text-sage" />
-              ) : (
-                <WifiOff size={14} />
-              )}
-              {wsConnected
-                ? "Live"
-                : echoConnection === "connecting"
-                  ? "Connecting…"
-                  : echoConfigured
-                    ? "Polling"
-                    : "Polling"}
-            </span>
-            {!closed && (
-              <Button variant="ghost" size="sm" onClick={closeKindly}>
-                Close kindly
-              </Button>
-            )}
-            {detail && (
-              <SafetyMenu
-                userId={detail.other_user.id}
-                userName={detail.other_user.first_name}
-                conversationId={conversationId}
-                onBlocked={() => {
-                  window.location.href = "/messages";
-                }}
-              />
-            )}
-          </div>
-        </div>
-
-        {!closed && (
-          <MeetLinkPanel
+        {loadingDetail && !detail ? (
+          <ThreadHeaderSkeleton />
+        ) : (
+          <ThreadHeader
+            detail={detail}
             conversationId={conversationId}
-            onShared={loadThread}
+            presenceLabel={presenceLabel}
+            otherOnline={otherOnline}
+            wsConnected={wsConnected}
+            echoConnection={echoConnection}
+            closed={closed}
+            showBackOnMobile={showBackOnMobile}
+            onOpenContext={() => setContextOpen(true)}
+            onCloseKindly={() => void closeKindly()}
+            onBlocked={() => {
+              window.location.href = "/messages";
+            }}
           />
         )}
 
         <GlassPanel className="mt-4 flex min-h-0 flex-1 flex-col lg:max-h-[calc(100vh-14rem)]">
-          <div className="flex-1 space-y-4 overflow-y-auto p-4">
-            {messageGroups.map((group) => (
-              <div key={group.label}>
-                <p className="mb-3 text-center text-[11px] font-medium uppercase tracking-[0.12em] text-ink-muted">
-                  {group.label}
-                </p>
-                <div className="space-y-3">
-                  {group.messages.map((m) => {
-                    if (m.type === "system") {
-                      return (
-                        <div key={m.id} className="flex flex-col items-center">
-                          {renderBubble(m)}
-                        </div>
-                      );
-                    }
-
-                    return (
-                      <div
-                        key={m.id}
-                        className={cn(
-                          "group flex flex-col",
-                          m.is_mine ? "items-end" : "items-start",
-                        )}
-                      >
-                        {m.reply_to && (
-                          <div
-                            className={cn(
-                              "mb-1 max-w-[80%] border-l-2 pl-2 text-xs text-ink-muted",
-                              m.is_mine ? "border-accent" : "border-accent-soft",
-                            )}
-                          >
-                            <span className="line-clamp-1">↩ {m.reply_to.preview}</span>
-                          </div>
-                        )}
-                        <div
-                          className={cn(
-                            "flex items-center gap-1",
-                            m.is_mine && "flex-row-reverse",
-                          )}
-                        >
-                          {renderBubble(m)}
-                          {!closed && (
-                            <button
-                              type="button"
-                              onClick={() => setReplyingTo(m)}
-                              aria-label="Reply"
-                              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-muted opacity-0 transition-opacity hover:bg-accent-soft/40 hover:text-ink group-hover:opacity-100"
-                            >
-                              <Reply size={14} />
-                            </button>
-                          )}
-                        </div>
-                        <MessageReactions
-                          reactions={m.reactions ?? []}
-                          onToggle={(emoji) => void toggleReaction(m.id, emoji)}
-                          align={m.is_mine ? "end" : "start"}
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-            {otherTyping && !closed && (
-              <div className="mr-auto flex max-w-[60%] items-center gap-1 rounded-2xl border border-accent-soft bg-surface px-4 py-3">
-                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-ink-muted [animation-delay:-0.3s]" />
-                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-ink-muted [animation-delay:-0.15s]" />
-                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-ink-muted" />
-              </div>
-            )}
-            <div ref={bottomRef} />
-          </div>
-
-          {!closed && starters.length > 0 && messages.length <= 2 && (
-            <div className="border-t border-accent-soft px-4 py-3">
-              <p className="mb-2 flex items-center gap-1 text-xs text-ink-muted">
-                <Sparkles size={12} />
-                Conversation starters
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {starters.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => send(s)}
-                    className="rounded-full bg-accent-soft/60 px-3 py-1 text-xs text-ink hover:bg-accent-soft"
-                  >
-                    {s.length > 48 ? `${s.slice(0, 48)}…` : s}
-                  </button>
-                ))}
-              </div>
-            </div>
+          {loadingMessages ? (
+            <ThreadSkeleton />
+          ) : (
+            <MessageList
+              messages={messages}
+              closed={closed}
+              otherTyping={otherTyping}
+              loadingOlder={loadingOlder}
+              hasMoreOlder={hasMoreOlder}
+              bottomRef={bottomRef}
+              scrollRef={listScrollRef}
+              onReply={setReplyingTo}
+              onToggleReaction={(id, emoji) => void toggleReaction(id, emoji)}
+              onRetryMessage={(m) => void retryMessage(m as ClientMessage)}
+              onLoadOlder={() => void loadOlderMessages()}
+            />
           )}
-
-          {error && <p className="px-4 text-sm text-danger">{error}</p>}
 
           {closed ? (
             <p className="border-t border-accent-soft px-4 py-4 text-center text-sm text-ink-muted">
               This conversation has been closed.
             </p>
           ) : (
-            <div className="border-t border-accent-soft">
-              {replyingTo && (
-                <div className="flex items-center gap-2 px-4 pt-3">
-                  <div className="min-w-0 flex-1 border-l-2 border-accent pl-2">
-                    <p className="text-[11px] font-medium text-accent">
-                      Replying to {replyingTo.is_mine ? "yourself" : detail?.other_user.first_name}
-                    </p>
-                    <p className="line-clamp-1 text-xs text-ink-muted">
-                      {replyingTo.reply_to?.preview ??
-                        (replyingTo.type === "image"
-                          ? "📷 Photo"
-                          : replyingTo.type === "voice"
-                            ? "🎤 Voice message"
-                            : replyingTo.body)}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setReplyingTo(null)}
-                    aria-label="Cancel reply"
-                    className="flex h-7 w-7 items-center justify-center rounded-full text-ink-muted hover:bg-accent-soft/40 hover:text-ink"
-                  >
-                    <X size={14} />
-                  </button>
-                </div>
-              )}
-              <form
-                className="flex gap-2 p-4"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  send();
-                }}
-              >
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/jpeg,image/png,image/gif,image/webp,audio/*"
-                  className="hidden"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) void uploadAttachment(file);
-                  }}
-                />
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={uploading || sending}
-                  aria-label="Attach image"
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-accent-soft text-ink-muted transition-colors hover:bg-accent-soft/40 hover:text-ink disabled:opacity-50"
-                >
-                  <ImagePlus size={18} />
-                </button>
-                <VoiceRecorder
-                  onRecorded={(file) => void uploadAttachment(file)}
-                  disabled={uploading || sending}
-                />
-                <input
-                  value={body}
-                  onChange={(e) => {
-                    setBody(e.target.value);
-                    notifyTyping();
-                  }}
-                  placeholder={uploading ? "Sending…" : "Write something thoughtful…"}
-                  className="flex-1 rounded-xl border border-accent-soft bg-canvas px-4 py-2.5 text-sm outline-none focus:border-accent"
-                />
-                <Button type="submit" size="sm" disabled={sending || uploading} className="gap-1">
-                  <Send size={16} />
-                </Button>
-              </form>
-            </div>
+            <ThreadComposer
+              body={body}
+              onBodyChange={setBody}
+              onTyping={notifyTyping}
+              onSend={() => void send()}
+              onSendStarter={(s) => void send(s)}
+              onUpload={(file) => void uploadAttachment(file)}
+              replyingTo={replyingTo}
+              onCancelReply={() => setReplyingTo(null)}
+              otherUserName={detail?.other_user.first_name}
+              starters={starters}
+              suggestions={suggestions}
+              hasDraft={hadDraftOnLoad && !!body.trim()}
+              messageCount={messages.length}
+              sending={sending}
+              uploading={uploading}
+              error={error}
+            />
           )}
         </GlassPanel>
       </div>
 
-      <ConversationContextRail detail={detail} className="hidden lg:flex" />
+      <ConversationContextRail
+        detail={detail}
+        conversationId={conversationId}
+        className="hidden lg:flex"
+        onMeetShared={loadThreadInitial}
+      />
 
       {contextOpen && detail && (
         <div className="fixed inset-0 z-50 lg:hidden">
@@ -543,7 +467,12 @@ export function MessagesThread({
             onClick={() => setContextOpen(false)}
           />
           <div className="absolute inset-x-0 bottom-0 max-h-[85vh] overflow-y-auto rounded-t-3xl bg-surface p-4 shadow-[var(--shadow-lift)]">
-            <ConversationContextRail detail={detail} className="border-0 p-0" />
+            <ConversationContextRail
+              detail={detail}
+              conversationId={conversationId}
+              className="border-0 p-0"
+              onMeetShared={loadThreadInitial}
+            />
             <Button
               variant="secondary"
               className="mt-4 w-full"

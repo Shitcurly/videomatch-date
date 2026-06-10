@@ -22,7 +22,9 @@ export function useConversationChannel(
   const handlersRef = useRef(handlers);
   handlersRef.current = handlers;
 
-  const [otherOnline, setOtherOnline] = useState(false);
+  const currentUserIdRef = useRef(currentUserId);
+  currentUserIdRef.current = currentUserId;
+
   const [otherTyping, setOtherTyping] = useState(false);
 
   const whisperChannelRef = useRef<WhisperChannel | null>(null);
@@ -55,7 +57,7 @@ export function useConversationChannel(
           user_id: payload.user_id,
           body: payload.body,
           type: payload.type,
-          is_mine: payload.user_id === currentUserId,
+          is_mine: payload.user_id === currentUserIdRef.current,
           read_at: null,
           created_at: payload.created_at,
           meet_link: payload.meet_link,
@@ -81,36 +83,26 @@ export function useConversationChannel(
     );
 
     channel.listenForWhisper("typing", (e: { user_id: number }) => {
-      if (e.user_id === currentUserId) return;
+      if (e.user_id === currentUserIdRef.current) return;
       setOtherTyping(true);
       if (otherTypingTimeout.current) clearTimeout(otherTypingTimeout.current);
       otherTypingTimeout.current = setTimeout(() => setOtherTyping(false), 2500);
     });
 
-    const presence = echo.join(`online.${conversationId}`);
-    presence
-      .here((users: { id: number }[]) => {
-        setOtherOnline(users.some((u) => u.id !== currentUserId));
-      })
-      .joining((u: { id: number }) => {
-        if (u.id !== currentUserId) setOtherOnline(true);
-      })
-      .leaving((u: { id: number }) => {
-        if (u.id !== currentUserId) setOtherOnline(false);
-      });
+    channel.error(() => {
+      whisperChannelRef.current = null;
+    });
 
     return () => {
       if (otherTypingTimeout.current) clearTimeout(otherTypingTimeout.current);
       whisperChannelRef.current = null;
       echo.leave(`conversation.${conversationId}`);
-      echo.leave(`online.${conversationId}`);
     };
-  }, [conversationId, currentUserId]);
+  }, [conversationId]);
 
   const notifyTyping = useCallback(() => {
     const channel = whisperChannelRef.current;
     if (!channel || currentUserId == null) return;
-    // Throttle whisper traffic to at most once every 1.5s.
     if (whisperCooldown.current) return;
     channel.whisper("typing", { user_id: currentUserId });
     whisperCooldown.current = setTimeout(() => {
@@ -118,5 +110,5 @@ export function useConversationChannel(
     }, 1500);
   }, [currentUserId]);
 
-  return { otherOnline, otherTyping, notifyTyping };
+  return { otherTyping, notifyTyping };
 }

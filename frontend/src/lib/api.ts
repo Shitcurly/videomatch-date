@@ -268,7 +268,12 @@ export const api = {
 
   getMatches: () => request<{ data: UserMatch[] }>("/api/v1/matches"),
 
-  getConversations: () => request<{ data: Conversation[] }>("/api/v1/conversations"),
+  getConversations: (opts?: { q?: string }) => {
+    const q = new URLSearchParams();
+    if (opts?.q?.trim()) q.set("q", opts.q.trim());
+    const query = q.toString() ? `?${q.toString()}` : "";
+    return request<{ data: Conversation[] }>(`/api/v1/conversations${query}`);
+  },
   getConversation: (id: number) =>
     request<{ data: ConversationDetail }>(`/api/v1/conversations/${id}`),
   markConversationRead: (id: number) =>
@@ -285,8 +290,25 @@ export const api = {
     });
   },
 
-  getMessages: (id: number) =>
-    request<{ data: Message[] }>(`/api/v1/conversations/${id}/messages`),
+  getMessages: (
+    id: number,
+    opts?: {
+      sinceId?: number;
+      beforeId?: number;
+      limit?: number;
+      markRead?: boolean;
+    },
+  ) => {
+    const q = new URLSearchParams();
+    if (opts?.sinceId) q.set("since_id", String(opts.sinceId));
+    if (opts?.beforeId) q.set("before_id", String(opts.beforeId));
+    if (opts?.limit) q.set("limit", String(opts.limit));
+    if (opts?.markRead === false) q.set("mark_read", "0");
+    const query = q.toString() ? `?${q.toString()}` : "";
+    return request<{ data: Message[]; meta?: { has_more: boolean } }>(
+      `/api/v1/conversations/${id}/messages${query}`,
+    );
+  },
   sendMessage: (id: number, body: string, replyToMessageId?: number) =>
     request<{ data: Message }>(`/api/v1/conversations/${id}/messages`, {
       method: "POST",
@@ -304,6 +326,18 @@ export const api = {
     }),
   getStarters: (id: number) =>
     request<{ data: string[] }>(`/api/v1/conversations/${id}/starters`),
+  getSuggestions: (id: number) =>
+    request<{ data: string[] }>(`/api/v1/conversations/${id}/suggestions`),
+  getConversationMedia: (id: number) =>
+    request<{ data: Message[] }>(`/api/v1/conversations/${id}/media`),
+  pinConversation: (id: number) =>
+    request<{ message: string; is_pinned: boolean }>(`/api/v1/conversations/${id}/pin`, {
+      method: "POST",
+    }),
+  unpinConversation: (id: number) =>
+    request<{ message: string; is_pinned: boolean }>(`/api/v1/conversations/${id}/pin`, {
+      method: "DELETE",
+    }),
   getMeetLinks: (conversationId: number) =>
     request<{ data: MeetLink[] }>(`/api/v1/conversations/${conversationId}/meet-links`),
   createMeetLink: (
@@ -405,6 +439,7 @@ export type UserMatch = {
 
 export type Conversation = {
   id: number;
+  is_pinned?: boolean;
   closed_at: string | null;
   match_source: "discover" | "salon" | string;
   matched_at: string;

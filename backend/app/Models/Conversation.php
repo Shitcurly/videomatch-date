@@ -33,4 +33,9 @@ class Conversation extends Model
     {
         return $this->hasOne(Message::class)->latestOfMany();
     }
+
+    public function pins(): HasMany
+    {
+        return $this->hasMany(ConversationPin::class);
+    }
 }
