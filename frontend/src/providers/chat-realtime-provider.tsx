@@ -8,7 +8,8 @@ import {
   useRef,
   type ReactNode,
 } from "react";
-import { getEcho, isEchoEnabled } from "@/lib/echo";
+import { isEchoEnabled } from "@/lib/echo";
+import { subscribePrivateChannel } from "@/lib/echo-subscriptions";
 import {
   dispatchChatMessage,
   messageFromBroadcast,
@@ -59,23 +60,18 @@ export function ChatRealtimeProvider({
   useEffect(() => {
     if (!userId || !isEchoEnabled()) return;
 
-    const echo = getEcho();
-    if (!echo) return;
+    return subscribePrivateChannel(
+      `user.${userId}`,
+      "message.sent",
+      (payload) => {
+        const data = payload as MessageSentPayload;
+        dispatchChatMessage(data);
 
-    const channel = echo.private(`user.${userId}`);
-
-    channel.listen(".message.sent", (payload: MessageSentPayload) => {
-      dispatchChatMessage(payload);
-
-      const message = messageFromBroadcast(payload, userIdRef.current);
-      const handlers = handlersRef.current.get(payload.conversation_id);
-      handlers?.forEach((handler) => handler(message));
-    });
-
-    return () => {
-      // NotificationProvider owns user-channel lifecycle; only detach our listener.
-      channel.stopListening(".message.sent");
-    };
+        const message = messageFromBroadcast(data, userIdRef.current);
+        const handlers = handlersRef.current.get(data.conversation_id);
+        handlers?.forEach((handler) => handler(message));
+      },
+    );
   }, [userId]);
 
   return (

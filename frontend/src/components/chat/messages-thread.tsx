@@ -1,16 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ConversationContextRail } from "@/components/chat/conversation-context-rail";
+import { DrawerPanel } from "@/components/chat/drawer-panel";
+import { MeetLinkPanel } from "@/components/chat/meet-link-panel";
+import { ProfilePeek } from "@/components/chat/profile-peek";
 import { ThreadHeader } from "@/components/chat/thread-header";
 import { MessageList } from "@/components/chat/message-list";
 import { ThreadComposer } from "@/components/chat/thread-composer";
 import { ThreadHeaderSkeleton, ThreadSkeleton } from "@/components/chat/chat-skeletons";
 import { GlassPanel } from "@/components/ui/glass-panel";
-import { Button } from "@/components/ui/button";
 import { api, ApiError, type ConversationDetail, type Message } from "@/lib/api";
 import {
   createOptimisticMessage,
+  mergeThreadMessages,
+  syncThreadMessageRefs,
   type ClientMessage,
   isPendingMessage,
 } from "@/lib/chat-message";
@@ -18,7 +21,14 @@ import { clearDraft, getDraft, setDraft } from "@/lib/chat-drafts";
 import { debounce } from "@/lib/debounce";
 import { useSession } from "@/providers/session-provider";
 import { useMessagesInbox } from "@/providers/messages-context";
-import { isEchoEnabled } from "@/lib/echo";
+import {
+  CHAT_MESSAGE_EVENT,
+  dispatchChatMessage,
+  messageFromBroadcast,
+  messageToSentPayload,
+  type MessageSentPayload,
+} from "@/lib/chat-realtime";
+import { ECHO_RECONNECTED_EVENT, isEchoEnabled } from "@/lib/echo";
 import { useConversationChannel } from "@/hooks/use-conversation-channel";
 import { useEchoConnection } from "@/hooks/use-echo-connection";
 import { useChatRealtime } from "@/providers/chat-realtime-provider";
@@ -42,19 +52,26 @@ export function MessagesThread({
   const [body, setBody] = useState("");
   const [starters, setStarters] = useState<string[]>([]);
   const [suggestions, setSuggestions] = useState<string[]>([]);
-  const [hadDraftOnLoad, setHadDraftOnLoad] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
-  const [contextOpen, setContextOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [videoOpen, setVideoOpen] = useState(false);
+  const [editingMessageId, setEditingMessageId] = useState<number | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const listScrollRef = useRef<HTMLDivElement>(null);
   const loadingOlderRef = useRef(false);
   const [hasMoreOlder, setHasMoreOlder] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const seenMessageIdsRef = useRef(new Set<number>());
+  const seenClientIdsRef = useRef(new Set<string>());
   const lastMessageIdRef = useRef(0);
+  const pollInFlightRef = useRef(false);
+  const pollBackoffUntilRef = useRef(0);
+  const loadGenerationRef = useRef(0);
+  const initialLoadDoneRef = useRef(false);
   const echoConnection = useEchoConnection();
   const wsConnected = echoConnection === "connected";
   const echoConfigured = isEchoEnabled();
@@ -70,7 +87,14 @@ export function MessagesThread({
   const debouncedMarkRead = useMemo(
     () =>
       debounce(() => {
-        api.markConversationRead(conversationId).catch(() => {});
+        if (Date.now() < pollBackoffUntilRef.current) return;
+        api
+          .markConversationRead(conversationId)
+          .catch((e) => {
+            if (e instanceof ApiError && e.status === 429) {
+              pollBackoffUntilRef.current = Date.now() + 30_000;
+            }
+          });
         clearUnread(conversationId);
       }, 800),
     [conversationId, clearUnread],
@@ -78,15 +102,42 @@ export function MessagesThread({
 
   const reconcileMessage = useCallback(
     (msg: Message) => {
+      const isNew = !seenMessageIdsRef.current.has(msg.id);
+
+      if (msg.client_message_id) {
+        if (seenClientIdsRef.current.has(msg.client_message_id)) {
+          if (seenMessageIdsRef.current.has(msg.id)) {
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === msg.id
+                  ? { ...m, ...msg, delivery_status: "sent" as const }
+                  : m,
+              ),
+            );
+            return;
+          }
+        } else {
+          seenClientIdsRef.current.add(msg.client_message_id);
+        }
+      }
+
       setMessages((prev) => {
-        const pendingIdx = prev.findIndex(
-          (m) =>
-            m.id < 0 &&
-            m.is_mine &&
-            msg.is_mine &&
-            m.body === msg.body &&
-            isPendingMessage(m),
-        );
+        const clientId = msg.client_message_id;
+        const pendingIdx =
+          clientId != null
+            ? prev.findIndex(
+                (m) =>
+                  isPendingMessage(m) &&
+                  m.client_message_id === clientId,
+              )
+            : prev.findIndex(
+                (m) =>
+                  m.id < 0 &&
+                  m.is_mine &&
+                  msg.is_mine &&
+                  m.body === msg.body &&
+                  isPendingMessage(m),
+              );
 
         if (pendingIdx >= 0) {
           const oldId = prev[pendingIdx].id;
@@ -109,7 +160,7 @@ export function MessagesThread({
         return [...prev, { ...msg, delivery_status: "sent" }];
       });
 
-      if (!msg.is_mine) {
+      if (!msg.is_mine && isNew) {
         debouncedMarkRead();
       }
     },
@@ -124,6 +175,29 @@ export function MessagesThread({
       );
     },
     [currentUserId],
+  );
+
+  const handleMessageUpdated = useCallback(
+    (payload: {
+      id: number;
+      body: string;
+      edited_at: string | null;
+      deleted_at: string | null;
+    }) => {
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === payload.id
+            ? {
+                ...m,
+                body: payload.body,
+                edited_at: payload.edited_at,
+                deleted_at: payload.deleted_at,
+              }
+            : m,
+        ),
+      );
+    },
+    [],
   );
 
   const handleReaction = useCallback(
@@ -146,7 +220,12 @@ export function MessagesThread({
   const { otherTyping, notifyTyping } = useConversationChannel(
     conversationId,
     currentUserId,
-    { onMessage: reconcileMessage, onRead: handleRead, onReaction: handleReaction },
+    {
+      onMessage: reconcileMessage,
+      onRead: handleRead,
+      onReaction: handleReaction,
+      onUpdated: handleMessageUpdated,
+    },
   );
 
   const otherOnline =
@@ -155,10 +234,51 @@ export function MessagesThread({
   const presenceLabel = otherTyping
     ? "typing…"
     : otherOnline
-      ? "Online now"
-      : (detail?.conversation_health.label ?? "");
+      ? "Online"
+      : null;
 
   useChatRealtime(conversationId, reconcileMessage);
+
+  useEffect(() => {
+    const onChatMessage = (event: Event) => {
+      const payload = (event as CustomEvent<MessageSentPayload>).detail;
+      if (!payload || payload.conversation_id !== conversationId) return;
+      reconcileMessage(messageFromBroadcast(payload, currentUserId));
+    };
+
+    window.addEventListener(CHAT_MESSAGE_EVENT, onChatMessage);
+    return () => window.removeEventListener(CHAT_MESSAGE_EVENT, onChatMessage);
+  }, [conversationId, currentUserId, reconcileMessage]);
+
+  async function saveEdit(messageId: number, body: string) {
+    if (messageId < 0) return;
+    setSavingEdit(true);
+    setError(null);
+    try {
+      const res = await api.updateMessage(conversationId, messageId, body);
+      setMessages((prev) =>
+        prev.map((m) => (m.id === messageId ? { ...res.data, delivery_status: "sent" } : m)),
+      );
+      setEditingMessageId(null);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Could not save edit");
+    } finally {
+      setSavingEdit(false);
+    }
+  }
+
+  async function removeMessage(message: Message) {
+    if (message.id < 0) return;
+    setError(null);
+    try {
+      const res = await api.deleteMessage(conversationId, message.id);
+      setMessages((prev) =>
+        prev.map((m) => (m.id === message.id ? { ...res.data, delivery_status: "sent" } : m)),
+      );
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Could not delete message");
+    }
+  }
 
   async function toggleReaction(messageId: number, emoji: string) {
     if (messageId < 0) return;
@@ -171,17 +291,31 @@ export function MessagesThread({
   }
 
   const loadThreadInitial = useCallback(() => {
+    const generation = ++loadGenerationRef.current;
     setLoadingMessages(true);
     api
       .getMessages(conversationId)
       .then((r) => {
-        setMessages(r.data.map((m) => ({ ...m, delivery_status: "sent" as const })));
-        seenMessageIdsRef.current = new Set(r.data.map((m) => m.id));
-        lastMessageIdRef.current = r.data.at(-1)?.id ?? 0;
+        if (generation !== loadGenerationRef.current) return;
+
+        setMessages((prev) => {
+          const merged = mergeThreadMessages(r.data, prev);
+          syncThreadMessageRefs(merged, {
+            seenMessageIds: seenMessageIdsRef.current,
+            seenClientIds: seenClientIdsRef.current,
+            lastMessageId: lastMessageIdRef,
+          });
+          return merged;
+        });
         setHasMoreOlder(r.meta?.has_more ?? false);
+        initialLoadDoneRef.current = true;
       })
       .catch(() => setError("Could not load messages"))
-      .finally(() => setLoadingMessages(false));
+      .finally(() => {
+        if (generation === loadGenerationRef.current) {
+          setLoadingMessages(false);
+        }
+      });
 
     setLoadingDetail(true);
     api
@@ -192,23 +326,36 @@ export function MessagesThread({
   }, [conversationId]);
 
   const pollNewMessages = useCallback(() => {
-    const sinceId = lastMessageIdRef.current;
-    if (!sinceId) {
-      loadThreadInitial();
-      return;
-    }
+    if (pollInFlightRef.current) return;
+    if (Date.now() < pollBackoffUntilRef.current) return;
 
+    if (!initialLoadDoneRef.current) return;
+
+    const sinceId = lastMessageIdRef.current;
+    if (!sinceId) return;
+
+    pollInFlightRef.current = true;
     api
       .getMessages(conversationId, { sinceId, markRead: false })
       .then((r) => {
         if (r.data.length === 0) return;
+        let hasNewInbound = false;
         for (const m of r.data) {
+          const isNew = !seenMessageIdsRef.current.has(m.id);
           reconcileMessage(m);
+          if (isNew && !m.is_mine) hasNewInbound = true;
         }
-        debouncedMarkRead();
+        if (hasNewInbound) debouncedMarkRead();
       })
-      .catch(() => {});
-  }, [conversationId, loadThreadInitial, reconcileMessage, debouncedMarkRead]);
+      .catch((e) => {
+        if (e instanceof ApiError && e.status === 429) {
+          pollBackoffUntilRef.current = Date.now() + 30_000;
+        }
+      })
+      .finally(() => {
+        pollInFlightRef.current = false;
+      });
+  }, [conversationId, reconcileMessage, debouncedMarkRead]);
 
   const loadOlderMessages = useCallback(async () => {
     const oldest = messages.find((m) => m.id > 0);
@@ -253,13 +400,18 @@ export function MessagesThread({
   useEffect(() => {
     if (!conversationId) return;
     seenMessageIdsRef.current.clear();
+    seenClientIdsRef.current.clear();
     lastMessageIdRef.current = 0;
+    pollBackoffUntilRef.current = 0;
+    pollInFlightRef.current = false;
+    initialLoadDoneRef.current = false;
+    loadGenerationRef.current += 1;
     setHasMoreOlder(false);
     setError(null);
     setSuggestions([]);
+    setEditingMessageId(null);
     const savedDraft = getDraft(conversationId);
     setBody(savedDraft);
-    setHadDraftOnLoad(!!savedDraft.trim());
     loadThreadInitial();
     api.getStarters(conversationId).then((r) => setStarters(r.data)).catch(() => {});
     api
@@ -276,10 +428,27 @@ export function MessagesThread({
   }, [body, conversationId, debouncedSaveDraft]);
 
   useEffect(() => {
-    const intervalMs = wsConnected ? 30000 : echoConfigured ? 5000 : 8000;
+    const intervalMs = wsConnected ? 30_000 : echoConfigured ? 5_000 : 8_000;
     const interval = setInterval(pollNewMessages, intervalMs);
     return () => clearInterval(interval);
   }, [conversationId, wsConnected, echoConfigured, pollNewMessages]);
+
+  useEffect(() => {
+    function syncMissedMessages() {
+      void pollNewMessages();
+    }
+
+    window.addEventListener(ECHO_RECONNECTED_EVENT, syncMissedMessages);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        syncMissedMessages();
+      }
+    });
+
+    return () => {
+      window.removeEventListener(ECHO_RECONNECTED_EVENT, syncMissedMessages);
+    };
+  }, [pollNewMessages]);
 
   useEffect(() => {
     if (loadingOlderRef.current) return;
@@ -290,30 +459,39 @@ export function MessagesThread({
     async (text: string, replyToId?: number) => {
       if (!text.trim() || detail?.closed_at || !currentUserId) return;
 
-      const replyContext = replyingTo
+      const safeReply =
+        replyingTo && !replyingTo.is_mine ? replyingTo : null;
+      const replyContext = safeReply
         ? {
-            id: replyingTo.id,
-            user_id: replyingTo.user_id,
-            type: replyingTo.type,
+            id: safeReply.id,
+            user_id: safeReply.user_id,
+            type: safeReply.type,
             preview:
-              replyingTo.body ||
-              (replyingTo.type === "image" ? "📷 Photo" : "🎤 Voice message"),
+              safeReply.body ||
+              (safeReply.type === "image" ? "📷 Photo" : "🎤 Voice message"),
           }
         : null;
 
-      const optimistic = createOptimisticMessage(text, currentUserId, replyContext);
+      const optimistic = createOptimisticMessage(
+        text,
+        currentUserId,
+        replyContext,
+      );
       seenMessageIdsRef.current.add(optimistic.id);
       setMessages((prev) => [...prev, optimistic]);
       setBody("");
-      const savedReply = replyingTo;
+      const savedReply = safeReply;
       setReplyingTo(null);
       setError(null);
 
       try {
-        const res = await api.sendMessage(conversationId, text, replyToId);
+        const res = await api.sendMessage(conversationId, text, {
+          replyToMessageId: safeReply?.id ?? replyToId,
+          clientMessageId: optimistic.client_message_id ?? undefined,
+        });
         reconcileMessage(res.data);
+        dispatchChatMessage(messageToSentPayload(res.data, conversationId));
         clearDraft(conversationId);
-        setHadDraftOnLoad(false);
       } catch (e) {
         setMessages((prev) =>
           prev.map((m) =>
@@ -333,7 +511,10 @@ export function MessagesThread({
     if (!msg) return;
     setSending(true);
     try {
-      await sendMessage(msg, replyingTo?.id);
+      await sendMessage(
+        msg,
+        replyingTo && !replyingTo.is_mine ? replyingTo.id : undefined,
+      );
     } finally {
       setSending(false);
     }
@@ -383,7 +564,7 @@ export function MessagesThread({
   const closed = !!detail?.closed_at;
 
   return (
-    <div className="flex min-h-[70vh] min-w-0 flex-1 lg:grid lg:grid-cols-[minmax(0,1fr)_300px]">
+    <div className="flex min-h-[70vh] min-w-0 flex-1 flex-col">
       <div className="flex min-w-0 flex-1 flex-col">
         {loadingDetail && !detail ? (
           <ThreadHeaderSkeleton />
@@ -392,12 +573,10 @@ export function MessagesThread({
             detail={detail}
             conversationId={conversationId}
             presenceLabel={presenceLabel}
-            otherOnline={otherOnline}
-            wsConnected={wsConnected}
-            echoConnection={echoConnection}
             closed={closed}
             showBackOnMobile={showBackOnMobile}
-            onOpenContext={() => setContextOpen(true)}
+            onOpenContext={() => setProfileOpen(true)}
+            onVideoChat={() => setVideoOpen(true)}
             onCloseKindly={() => void closeKindly()}
             onBlocked={() => {
               window.location.href = "/messages";
@@ -421,6 +600,12 @@ export function MessagesThread({
               onToggleReaction={(id, emoji) => void toggleReaction(id, emoji)}
               onRetryMessage={(m) => void retryMessage(m as ClientMessage)}
               onLoadOlder={() => void loadOlderMessages()}
+              editingMessageId={editingMessageId}
+              savingEdit={savingEdit}
+              onStartEdit={(m) => setEditingMessageId(m.id)}
+              onSaveEdit={(id, body) => void saveEdit(id, body)}
+              onCancelEdit={() => setEditingMessageId(null)}
+              onDeleteMessage={(m) => void removeMessage(m)}
             />
           )}
 
@@ -436,12 +621,12 @@ export function MessagesThread({
               onSend={() => void send()}
               onSendStarter={(s) => void send(s)}
               onUpload={(file) => void uploadAttachment(file)}
+              onVideoChat={() => setVideoOpen(true)}
               replyingTo={replyingTo}
               onCancelReply={() => setReplyingTo(null)}
               otherUserName={detail?.other_user.first_name}
               starters={starters}
               suggestions={suggestions}
-              hasDraft={hadDraftOnLoad && !!body.trim()}
               messageCount={messages.length}
               sending={sending}
               uploading={uploading}
@@ -451,37 +636,31 @@ export function MessagesThread({
         </GlassPanel>
       </div>
 
-      <ConversationContextRail
-        detail={detail}
-        conversationId={conversationId}
-        className="hidden lg:flex"
-        onMeetShared={loadThreadInitial}
-      />
+      {detail && (
+        <>
+          <DrawerPanel
+            open={profileOpen}
+            title={`${detail.other_user.first_name}'s profile`}
+            onClose={() => setProfileOpen(false)}
+          >
+            <ProfilePeek detail={detail} conversationId={conversationId} />
+          </DrawerPanel>
 
-      {contextOpen && detail && (
-        <div className="fixed inset-0 z-50 lg:hidden">
-          <button
-            type="button"
-            className="absolute inset-0 bg-[var(--overlay-ink)]"
-            aria-label="Close profile"
-            onClick={() => setContextOpen(false)}
-          />
-          <div className="absolute inset-x-0 bottom-0 max-h-[85vh] overflow-y-auto rounded-t-3xl bg-surface p-4 shadow-[var(--shadow-lift)]">
-            <ConversationContextRail
-              detail={detail}
+          <DrawerPanel
+            open={videoOpen}
+            title="Video chat"
+            onClose={() => setVideoOpen(false)}
+          >
+            <MeetLinkPanel
               conversationId={conversationId}
-              className="border-0 p-0"
-              onMeetShared={loadThreadInitial}
+              disabled={closed}
+              onShared={() => {
+                void loadThreadInitial();
+                setVideoOpen(false);
+              }}
             />
-            <Button
-              variant="secondary"
-              className="mt-4 w-full"
-              onClick={() => setContextOpen(false)}
-            >
-              Close
-            </Button>
-          </div>
-        </div>
+          </DrawerPanel>
+        </>
       )}
     </div>
   );

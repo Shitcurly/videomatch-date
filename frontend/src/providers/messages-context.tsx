@@ -64,10 +64,20 @@ function patchConversations(
     window.location.pathname === `/messages/${payload.conversation_id}`;
 
   const current = prev[idx];
+  const preview = previewFromPayload(payload);
+
+  if (
+    current.last_message?.created_at === payload.created_at &&
+    current.last_message?.user_id === payload.user_id &&
+    current.last_message?.body === preview
+  ) {
+    return prev;
+  }
+
   const updated: Conversation = {
     ...current,
     last_message: {
-      body: previewFromPayload(payload),
+      body: preview,
       type: payload.type,
       user_id: payload.user_id,
       created_at: payload.created_at,

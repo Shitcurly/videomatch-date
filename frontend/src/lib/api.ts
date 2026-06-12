@@ -309,11 +309,29 @@ export const api = {
       `/api/v1/conversations/${id}/messages${query}`,
     );
   },
-  sendMessage: (id: number, body: string, replyToMessageId?: number) =>
+  sendMessage: (
+    id: number,
+    body: string,
+    opts?: { replyToMessageId?: number; clientMessageId?: string },
+  ) =>
     request<{ data: Message }>(`/api/v1/conversations/${id}/messages`, {
       method: "POST",
-      body: JSON.stringify({ body, reply_to_message_id: replyToMessageId ?? null }),
+      body: JSON.stringify({
+        body,
+        reply_to_message_id: opts?.replyToMessageId ?? null,
+        client_message_id: opts?.clientMessageId ?? null,
+      }),
     }),
+  updateMessage: (conversationId: number, messageId: number, body: string) =>
+    request<{ data: Message }>(
+      `/api/v1/conversations/${conversationId}/messages/${messageId}`,
+      { method: "PATCH", body: JSON.stringify({ body }) },
+    ),
+  deleteMessage: (conversationId: number, messageId: number) =>
+    request<{ data: Message }>(
+      `/api/v1/conversations/${conversationId}/messages/${messageId}`,
+      { method: "DELETE" },
+    ),
   reactToMessage: (id: number, messageId: number, emoji: string) =>
     request<{ data: Message }>(
       `/api/v1/conversations/${id}/messages/${messageId}/react`,
@@ -503,11 +521,14 @@ export type MessageReplyContext = {
 
 export type Message = {
   id: number;
+  client_message_id?: string | null;
   user_id: number;
   body: string;
   type: string;
   is_mine: boolean;
   read_at: string | null;
+  edited_at?: string | null;
+  deleted_at?: string | null;
   created_at: string;
   meet_link?: MeetLink;
   attachment?: MessageAttachment | null;

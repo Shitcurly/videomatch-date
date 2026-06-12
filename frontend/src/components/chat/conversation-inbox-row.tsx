@@ -2,11 +2,10 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { Pin, PinOff } from "lucide-react";
+import { InboxRowPin } from "@/components/chat/inbox-row-pin";
 import type { Conversation } from "@/lib/api";
-import { formatChatTime, matchSourceLabel } from "@/lib/chat-utils";
+import { formatChatTime } from "@/lib/chat-utils";
 import { cn } from "@/lib/utils";
-import { Badge } from "@/components/ui/badge";
 
 type ConversationInboxRowProps = {
   conversation: Conversation;
@@ -30,11 +29,21 @@ export function ConversationInboxRow({
   const previewPrefix =
     conversation.last_message?.user_id !== conversation.other_user.id ? "You: " : "";
 
+  const showYourTurn =
+    conversation.your_turn &&
+    !conversation.closed_at &&
+    conversation.unread_count === 0;
+
   const previewText = typing
     ? "typing…"
-    : `${previewPrefix}${conversation.last_message?.body ?? "Say hello"}`;
+    : showYourTurn
+      ? "Your turn"
+      : `${previewPrefix}${conversation.last_message?.body ?? "Say hello"}`;
 
-  const revealPin = offsetX < -48;
+  function handleTogglePin() {
+    onTogglePin(conversation.id, !conversation.is_pinned);
+    setOffsetX(0);
+  }
 
   function handleTouchStart(e: React.TouchEvent) {
     touchStartX.current = e.touches[0].clientX;
@@ -60,23 +69,20 @@ export function ConversationInboxRow({
     <div className="relative mb-1 overflow-hidden rounded-2xl">
       <div
         className={cn(
-          "absolute inset-y-0 right-0 flex w-[88px] items-center justify-center",
+          "absolute inset-y-0 right-0 flex w-[88px] items-center justify-center lg:hidden",
           conversation.is_pinned ? "bg-ink-muted/20" : "bg-accent/20",
         )}
       >
-        <button
-          type="button"
-          onClick={() => onTogglePin(conversation.id, !conversation.is_pinned)}
-          className="flex h-11 w-11 items-center justify-center rounded-full text-ink"
-          aria-label={conversation.is_pinned ? "Unpin conversation" : "Pin conversation"}
-        >
-          {conversation.is_pinned ? <PinOff size={18} /> : <Pin size={18} />}
-        </button>
+        <InboxRowPin
+          variant="swipe"
+          pinned={!!conversation.is_pinned}
+          onToggle={handleTogglePin}
+        />
       </div>
 
       <div
         style={{ transform: `translateX(${offsetX}px)` }}
-        className="relative transition-transform duration-150 ease-out"
+        className="relative bg-surface transition-transform duration-150 ease-out"
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
@@ -84,7 +90,7 @@ export function ConversationInboxRow({
         <Link
           href={`/messages/${conversation.id}`}
           className={cn(
-            "block bg-surface px-3 py-3 transition-colors",
+            "group/row block px-3 py-3 transition-colors",
             isActive ? "bg-accent-soft/70" : "hover:bg-accent-soft/35",
             conversation.closed_at && "opacity-75",
           )}
@@ -105,76 +111,58 @@ export function ConversationInboxRow({
                   </div>
                 )}
               </div>
-              {online && (
+              {(typing || online) && (
                 <span
-                  className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-surface bg-sage"
-                  aria-label="Online now"
+                  className="absolute -right-0.5 -bottom-0.5 h-3 w-3 rounded-full border-2 border-surface bg-sage"
+                  aria-label={typing ? "Typing" : "Online now"}
                 />
               )}
-              {!online && conversation.unread_count > 0 && (
-                <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-surface bg-accent" />
+              {!typing && conversation.unread_count > 0 && (
+                <span
+                  className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-medium text-ink"
+                  aria-label={`${conversation.unread_count} unread`}
+                >
+                  {conversation.unread_count > 9 ? "9+" : conversation.unread_count}
+                </span>
               )}
             </div>
 
             <div className="min-w-0 flex-1">
-              <div className="flex items-start justify-between gap-2">
-                <p className="truncate font-medium text-ink">
-                  {conversation.is_pinned && (
-                    <Pin size={12} className="mr-1 inline text-accent" aria-hidden />
+              <div className="flex items-center justify-between gap-2">
+                <p
+                  className={cn(
+                    "min-w-0 truncate text-ink",
+                    conversation.unread_count > 0 ? "font-semibold" : "font-medium",
                   )}
+                >
                   {conversation.other_user.first_name}
-                  {online && (
-                    <span className="ml-1.5 text-xs font-normal text-sage">· Online</span>
-                  )}
                 </p>
-                <div className="flex shrink-0 items-center gap-1">
+                <div className="flex shrink-0 items-center gap-1.5">
                   {conversation.last_message && !typing && (
-                    <span className="text-xs text-ink-muted">
+                    <span className="text-xs tabular-nums text-ink-muted">
                       {formatChatTime(conversation.last_message.created_at)}
                     </span>
                   )}
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      onTogglePin(conversation.id, !conversation.is_pinned);
-                    }}
-                    className={cn(
-                      "hidden h-8 w-8 items-center justify-center rounded-full text-ink-muted hover:bg-accent-soft/50 hover:text-ink lg:flex",
-                      revealPin && "max-lg:flex",
-                    )}
-                    aria-label={conversation.is_pinned ? "Unpin" : "Pin"}
-                  >
-                    {conversation.is_pinned ? <PinOff size={14} /> : <Pin size={14} />}
-                  </button>
+                  <InboxRowPin
+                    variant="inline"
+                    pinned={!!conversation.is_pinned}
+                    onToggle={handleTogglePin}
+                  />
                 </div>
               </div>
 
               <p
                 className={cn(
                   "mt-0.5 line-clamp-1 text-xs",
-                  typing ? "text-accent" : "text-ink-muted",
+                  typing || showYourTurn
+                    ? "text-accent"
+                    : conversation.unread_count > 0
+                      ? "font-medium text-ink"
+                      : "text-ink-muted",
                 )}
               >
                 {previewText}
               </p>
-
-              <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                {conversation.your_turn && !conversation.closed_at && (
-                  <Badge className="bg-sky/25 px-2 py-0.5 text-[10px] text-ink">
-                    Your turn
-                  </Badge>
-                )}
-                {conversation.unread_count > 0 && (
-                  <Badge className="bg-accent px-2 py-0.5 text-[10px] text-ink">
-                    {conversation.unread_count} new
-                  </Badge>
-                )}
-                <span className="text-[10px] text-ink-muted">
-                  {matchSourceLabel(conversation.match_source)}
-                </span>
-              </div>
             </div>
           </div>
         </Link>

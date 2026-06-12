@@ -35,6 +35,7 @@ class MessageSent implements ShouldBroadcastNow
     {
         $payload = [
             'id' => $this->message->id,
+            'client_message_id' => $this->message->client_message_id,
             'conversation_id' => $this->message->conversation_id,
             'user_id' => $this->message->user_id,
             'body' => $this->message->body,

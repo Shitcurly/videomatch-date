@@ -108,6 +108,10 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/conversations/{id}/read', [ConversationController::class, 'markRead']);
         Route::post('/conversations/{id}/attachments', [ConversationController::class, 'sendAttachment'])
             ->middleware('throttle:interactions');
+        Route::patch('/conversations/{id}/messages/{messageId}', [ConversationController::class, 'updateMessage'])
+            ->middleware('throttle:interactions');
+        Route::delete('/conversations/{id}/messages/{messageId}', [ConversationController::class, 'deleteMessage'])
+            ->middleware('throttle:interactions');
         Route::post('/conversations/{id}/messages/{messageId}/react', [ConversationController::class, 'react'])
             ->middleware('throttle:interactions');
         Route::post('/conversations/{id}/close', [ConversationController::class, 'close']);

@@ -1,12 +1,22 @@
 "use client";
 
 import Echo from "laravel-echo";
-import Pusher, { type ChannelAuthorizationData } from "pusher-js";
+import Pusher from "pusher-js";
 import { API_URL } from "@/lib/utils";
 import { getToken, isAuthenticated } from "@/lib/auth";
 
+const ECHO_GLOBAL_KEY = "__videomatchEcho";
+
+type ChannelAuthPayload = {
+  auth: string;
+  channel_data?: string;
+};
+
 let echoInstance: Echo<"reverb"> | null = null;
-let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+
+export const ECHO_RECONNECTED_EVENT = "videomatch:echo-reconnected";
+export const ECHO_DISCONNECT_EVENT = "videomatch:echo-disconnect";
+export const ECHO_FLUSH_PENDING_EVENT = "videomatch:echo-flush-pending";
 
 export type EchoConnectionState = "unavailable" | "connecting" | "connected" | "disconnected";
 
@@ -17,6 +27,17 @@ function setConnectionState(state: EchoConnectionState) {
   if (connectionState === state) return;
   connectionState = state;
   connectionListeners.forEach((listener) => listener(state));
+}
+
+function syncConnectionStateFromPusher(pusher: Pusher): void {
+  const current = pusher.connection.state;
+  if (current === "connected") {
+    setConnectionState("connected");
+  } else if (current === "connecting") {
+    setConnectionState("connecting");
+  } else if (current === "unavailable" || current === "failed") {
+    setConnectionState("disconnected");
+  }
 }
 
 export function getEchoConnectionState(): EchoConnectionState {
@@ -35,38 +56,42 @@ export function isEchoEnabled(): boolean {
   return !!process.env.NEXT_PUBLIC_REVERB_APP_KEY;
 }
 
-function scheduleReconnect() {
-  if (reconnectTimer || !isAuthenticated() || !isEchoEnabled()) return;
+function getStoredEcho(): Echo<"reverb"> | null {
+  if (typeof window === "undefined") return null;
+  return (window as unknown as Record<string, Echo<"reverb"> | undefined>)[ECHO_GLOBAL_KEY] ?? null;
+}
 
-  reconnectTimer = setTimeout(() => {
-    reconnectTimer = null;
-    if (!echoInstance || !isAuthenticated()) return;
-    echoInstance.connector.pusher.connect();
-  }, 3000);
+function storeEcho(instance: Echo<"reverb"> | null): void {
+  if (typeof window === "undefined") return;
+  (window as unknown as Record<string, Echo<"reverb"> | undefined>)[ECHO_GLOBAL_KEY] =
+    instance ?? undefined;
 }
 
 function bindConnectionHandlers(pusher: Pusher) {
-  pusher.connection.bind("connecting", () => setConnectionState("connecting"));
-  pusher.connection.bind("connected", () => setConnectionState("connected"));
-  pusher.connection.bind("unavailable", () => {
-    setConnectionState("disconnected");
-    scheduleReconnect();
-  });
-  pusher.connection.bind("failed", () => {
-    setConnectionState("disconnected");
-    scheduleReconnect();
-  });
-  pusher.connection.bind("disconnected", () => {
-    setConnectionState("disconnected");
-    scheduleReconnect();
-  });
-
-  const current = pusher.connection.state;
-  if (current === "connected") {
-    setConnectionState("connected");
-  } else if (current === "connecting") {
-    setConnectionState("connecting");
+  if ((pusher as unknown as { __videomatchBound?: boolean }).__videomatchBound) {
+    syncConnectionStateFromPusher(pusher);
+    return;
   }
+  (pusher as unknown as { __videomatchBound?: boolean }).__videomatchBound = true;
+
+  let hasConnectedBefore = false;
+
+  pusher.connection.bind("connecting", () => setConnectionState("connecting"));
+  pusher.connection.bind("connected", () => {
+    setConnectionState("connected");
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent(ECHO_FLUSH_PENDING_EVENT));
+    }
+    if (typeof window !== "undefined" && hasConnectedBefore) {
+      window.dispatchEvent(new CustomEvent(ECHO_RECONNECTED_EVENT));
+    }
+    hasConnectedBefore = true;
+  });
+  pusher.connection.bind("unavailable", () => setConnectionState("disconnected"));
+  pusher.connection.bind("failed", () => setConnectionState("disconnected"));
+  pusher.connection.bind("disconnected", () => setConnectionState("disconnected"));
+
+  syncConnectionStateFromPusher(pusher);
 }
 
 function createEcho(): Echo<"reverb"> {
@@ -83,12 +108,13 @@ function createEcho(): Echo<"reverb"> {
     wsPort: Number(process.env.NEXT_PUBLIC_REVERB_PORT ?? 8080),
     wssPort: Number(process.env.NEXT_PUBLIC_REVERB_PORT ?? 8080),
     forceTLS: isTls,
-    enabledTransports: ["ws", "wss"],
-    // Fresh Bearer token on every channel auth — fixes stale subscriptions.
+    enabledTransports: isTls ? ["wss", "ws"] : ["ws"],
+    cluster: "",
+    disableStats: true,
     authorizer: (channel: { name: string }) => ({
       authorize: (
         socketId: string,
-        callback: (error: Error | null, data: ChannelAuthorizationData | null) => void,
+        callback: (error: Error | null, data: ChannelAuthPayload | null) => void,
       ) => {
         fetch(`${API_URL}/broadcasting/auth`, {
           method: "POST",
@@ -104,7 +130,7 @@ function createEcho(): Echo<"reverb"> {
         })
           .then((res) => {
             if (!res.ok) throw new Error(`Channel auth failed (${res.status})`);
-            return res.json() as Promise<ChannelAuthorizationData>;
+            return res.json() as Promise<ChannelAuthPayload>;
           })
           .then((data) => callback(null, data))
           .catch((err: Error) => callback(err, null));
@@ -124,20 +150,25 @@ export function getEcho(): Echo<"reverb"> | null {
     setConnectionState("unavailable");
     return null;
   }
+  if (!isAuthenticated()) {
+    setConnectionState("disconnected");
+    return null;
+  }
 
   if (!echoInstance) {
+    echoInstance = getStoredEcho();
+  }
+  if (!echoInstance) {
     echoInstance = createEcho();
+    storeEcho(echoInstance);
+  } else {
+    bindConnectionHandlers(echoInstance.connector.pusher);
   }
 
   return echoInstance;
 }
 
 export function refreshEchoAuth(): void {
-  if (reconnectTimer) {
-    clearTimeout(reconnectTimer);
-    reconnectTimer = null;
-  }
-
   if (!echoInstance) {
     getEcho();
     return;
@@ -149,13 +180,13 @@ export function refreshEchoAuth(): void {
 }
 
 export function disconnectEcho(): void {
-  if (reconnectTimer) {
-    clearTimeout(reconnectTimer);
-    reconnectTimer = null;
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(ECHO_DISCONNECT_EVENT));
   }
   if (echoInstance) {
     echoInstance.disconnect();
     echoInstance = null;
   }
+  storeEcho(null);
   setConnectionState(isEchoEnabled() ? "disconnected" : "unavailable");
 }

@@ -1,18 +1,37 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getEcho, isEchoEnabled } from "@/lib/echo";
+import { getEcho, isEchoEnabled, subscribeEchoConnection } from "@/lib/echo";
+import type { Channel } from "laravel-echo";
 import type { Message } from "@/lib/api";
+import {
+  dispatchChatMessage,
+  type MessageSentPayload,
+} from "@/lib/chat-realtime";
 
 type WhisperChannel = {
   whisper: (event: string, data: unknown) => void;
+};
+
+type ListenAllChannel = Channel & {
+  listenToAll: (callback: (eventName: string, payload: unknown) => void) => void;
 };
 
 type ConversationHandlers = {
   onMessage: (msg: Message) => void;
   onRead?: (readerId: number, readAt: string) => void;
   onReaction?: (messageId: number, reactions: Message["reactions"]) => void;
+  onUpdated?: (payload: {
+    id: number;
+    body: string;
+    edited_at: string | null;
+    deleted_at: string | null;
+  }) => void;
 };
+
+function normalizeEvent(eventName: string): string {
+  return eventName.replace(/^\./, "");
+}
 
 export function useConversationChannel(
   conversationId: number,
@@ -30,73 +49,101 @@ export function useConversationChannel(
   const whisperChannelRef = useRef<WhisperChannel | null>(null);
   const whisperCooldown = useRef<ReturnType<typeof setTimeout> | null>(null);
   const otherTypingTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const channelRef = useRef<Channel | null>(null);
 
   useEffect(() => {
     if (!conversationId || !isEchoEnabled()) return;
 
-    const echo = getEcho();
-    if (!echo) return;
+    let active = true;
+    const channelName = `conversation.${conversationId}`;
 
-    const channel = echo.private(`conversation.${conversationId}`);
-    whisperChannelRef.current = channel as unknown as WhisperChannel;
+    const routeEvent = (eventName: string, payload: unknown) => {
+      switch (normalizeEvent(eventName)) {
+        case "message.sent": {
+          const data = payload as MessageSentPayload;
+          dispatchChatMessage({
+            ...data,
+            conversation_id: data.conversation_id ?? conversationId,
+          });
+          handlersRef.current.onMessage({
+            id: data.id,
+            client_message_id: data.client_message_id ?? null,
+            user_id: data.user_id,
+            body: data.body,
+            type: data.type,
+            is_mine: data.user_id === currentUserIdRef.current,
+            read_at: null,
+            created_at: data.created_at,
+            meet_link: data.meet_link,
+            attachment: data.attachment,
+            reply_to: data.reply_to,
+            reactions: [],
+          });
+          break;
+        }
+        case "message.reaction": {
+          const data = payload as {
+            message_id: number;
+            reactions: Message["reactions"];
+          };
+          handlersRef.current.onReaction?.(data.message_id, data.reactions);
+          break;
+        }
+        case "messages.read": {
+          const data = payload as { reader_id: number; read_at: string };
+          handlersRef.current.onRead?.(data.reader_id, data.read_at);
+          break;
+        }
+        case "message.updated": {
+          const data = payload as {
+            id: number;
+            body: string;
+            edited_at: string | null;
+            deleted_at: string | null;
+          };
+          handlersRef.current.onUpdated?.(data);
+          break;
+        }
+        default:
+          break;
+      }
+    };
 
-    channel.listen(
-      ".message.sent",
-      (payload: {
-        id: number;
-        user_id: number;
-        body: string;
-        type: string;
-        created_at: string;
-        meet_link?: Message["meet_link"];
-        attachment?: Message["attachment"];
-        reply_to?: Message["reply_to"];
-      }) => {
-        handlersRef.current.onMessage({
-          id: payload.id,
-          user_id: payload.user_id,
-          body: payload.body,
-          type: payload.type,
-          is_mine: payload.user_id === currentUserIdRef.current,
-          read_at: null,
-          created_at: payload.created_at,
-          meet_link: payload.meet_link,
-          attachment: payload.attachment,
-          reply_to: payload.reply_to,
-          reactions: [],
-        });
-      },
-    );
+    const bindChannel = () => {
+      const echo = getEcho();
+      if (!echo || !active || channelRef.current) return;
 
-    channel.listen(
-      ".message.reaction",
-      (payload: { message_id: number; reactions: Message["reactions"] }) => {
-        handlersRef.current.onReaction?.(payload.message_id, payload.reactions);
-      },
-    );
+      const channel = echo.private(channelName);
+      channelRef.current = channel;
+      whisperChannelRef.current = channel as unknown as WhisperChannel;
 
-    channel.listen(
-      ".messages.read",
-      (payload: { reader_id: number; read_at: string }) => {
-        handlersRef.current.onRead?.(payload.reader_id, payload.read_at);
-      },
-    );
+      (channel as ListenAllChannel).listenToAll((eventName, payload) => {
+        routeEvent(eventName, payload);
+      });
 
-    channel.listenForWhisper("typing", (e: { user_id: number }) => {
-      if (e.user_id === currentUserIdRef.current) return;
-      setOtherTyping(true);
-      if (otherTypingTimeout.current) clearTimeout(otherTypingTimeout.current);
-      otherTypingTimeout.current = setTimeout(() => setOtherTyping(false), 2500);
-    });
+      channel.listenForWhisper("typing", (e: { user_id: number }) => {
+        if (e.user_id === currentUserIdRef.current) return;
+        setOtherTyping(true);
+        if (otherTypingTimeout.current) clearTimeout(otherTypingTimeout.current);
+        otherTypingTimeout.current = setTimeout(() => setOtherTyping(false), 2500);
+      });
+    };
 
-    channel.error(() => {
-      whisperChannelRef.current = null;
+    bindChannel();
+
+    const unsubConnection = subscribeEchoConnection((state) => {
+      if (active && state === "connected") {
+        bindChannel();
+      }
     });
 
     return () => {
+      active = false;
+      unsubConnection();
       if (otherTypingTimeout.current) clearTimeout(otherTypingTimeout.current);
       whisperChannelRef.current = null;
-      echo.leave(`conversation.${conversationId}`);
+      channelRef.current = null;
+      getEcho()?.leave(channelName);
     };
   }, [conversationId]);
 

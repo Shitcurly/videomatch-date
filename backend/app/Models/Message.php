@@ -11,12 +11,15 @@ class Message extends Model
 {
     protected $fillable = [
         'conversation_id',
+        'client_message_id',
         'reply_to_message_id',
         'user_id',
         'body',
         'type',
         'meet_link_id',
         'read_at',
+        'edited_at',
+        'deleted_at',
         'attachment_path',
         'attachment_mime',
         'attachment_name',
@@ -25,7 +28,40 @@ class Message extends Model
 
     protected function casts(): array
     {
-        return ['read_at' => 'datetime'];
+        return [
+            'read_at' => 'datetime',
+            'edited_at' => 'datetime',
+            'deleted_at' => 'datetime',
+        ];
+    }
+
+    public function isDeleted(): bool
+    {
+        return $this->deleted_at !== null;
+    }
+
+    public function isEditableBy(int $userId): bool
+    {
+        if ($this->user_id !== $userId || $this->isDeleted()) {
+            return false;
+        }
+
+        if ($this->type !== 'text' || trim((string) $this->body) === '') {
+            return false;
+        }
+
+        $window = (int) config('videomatch.message_edit_window_minutes', 15);
+
+        return $this->created_at->gte(now()->subMinutes($window));
+    }
+
+    public function isDeletableBy(int $userId): bool
+    {
+        if ($this->user_id !== $userId || $this->isDeleted()) {
+            return false;
+        }
+
+        return in_array($this->type, ['text', 'image', 'voice'], true);
     }
 
     public function conversation(): BelongsTo

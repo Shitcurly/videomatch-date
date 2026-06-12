@@ -1,10 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Flag, MoreVertical, ShieldX } from "lucide-react";
+import { Flag, HeartHandshake, MoreVertical, ShieldX } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 
 const REPORT_REASONS: { value: string; label: string }[] = [
   { value: "harassment", label: "Harassment or bullying" },
@@ -20,11 +19,15 @@ export function SafetyMenu({
   userId,
   userName,
   conversationId,
+  showCloseKindly = false,
+  onCloseKindly,
   onBlocked,
 }: {
   userId: number;
   userName: string;
   conversationId?: number;
+  showCloseKindly?: boolean;
+  onCloseKindly?: () => void;
   onBlocked?: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -94,8 +97,8 @@ export function SafetyMenu({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="rounded-full p-2 text-ink-muted transition-colors hover:bg-accent-soft/50 hover:text-ink"
-        aria-label="Safety options"
+        className="flex h-11 w-11 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-accent-soft/50 hover:text-ink"
+        aria-label="More options"
         aria-expanded={open}
       >
         <MoreVertical size={18} />
@@ -105,6 +108,19 @@ export function SafetyMenu({
         <div className="absolute right-0 top-full z-50 mt-2 w-72 overflow-hidden rounded-2xl border border-accent-soft bg-surface/98 p-2 shadow-[var(--shadow-lift)] backdrop-blur-md">
           {!reporting ? (
             <>
+              {showCloseKindly && onCloseKindly && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    onCloseKindly();
+                  }}
+                  className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm text-ink hover:bg-accent-soft/40"
+                >
+                  <HeartHandshake size={15} className="text-ink-muted" />
+                  Close kindly
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setReporting(true)}

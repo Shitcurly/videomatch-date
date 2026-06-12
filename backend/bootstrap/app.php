@@ -16,6 +16,8 @@ return Application::configure(basePath: dirname(__DIR__))
         ['middleware' => ['auth:sanctum']],
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->redirectGuestsTo(fn () => null);
+
         $middleware->alias([
             'admin.key' => \App\Http\Middleware\EnsureAdminApiKey::class,
             'verified.email' => \App\Http\Middleware\EnsureEmailVerified::class,

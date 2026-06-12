@@ -27,7 +27,9 @@ export function AppNavLinks({
           onClick={onNavigate}
           className={cn(
             "text-sm transition-colors",
-            pathname === item.href || pathname.startsWith(item.href + "/")
+            pathname === item.href ||
+              pathname.startsWith(item.href + "/") ||
+              (item.href === "/messages" && pathname === "/matches")
               ? "font-medium text-ink"
               : "text-ink-muted hover:text-ink",
             linkClassName,

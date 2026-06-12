@@ -13,13 +13,19 @@ export function nextTempMessageId(): number {
   return tempIdCounter;
 }
 
+export function createClientMessageId(): string {
+  return crypto.randomUUID();
+}
+
 export function createOptimisticMessage(
   body: string,
   userId: number,
   replyTo?: MessageReplyContext | null,
+  clientMessageId?: string,
 ): ClientMessage {
   return {
     id: nextTempMessageId(),
+    client_message_id: clientMessageId ?? createClientMessageId(),
     user_id: userId,
     body,
     type: "text",
@@ -38,4 +44,63 @@ export function isPendingMessage(m: Message): boolean {
 
 export function isFailedMessage(m: Message): boolean {
   return (m as ClientMessage).delivery_status === "failed";
+}
+
+/** Merge API history with live thread state — keeps WS/pending rows a stale fetch would drop. */
+export function mergeThreadMessages(
+  server: Message[],
+  local: ClientMessage[],
+): ClientMessage[] {
+  const confirmed = new Map<number, ClientMessage>();
+
+  for (const m of server) {
+    confirmed.set(m.id, { ...m, delivery_status: "sent" });
+  }
+
+  for (const m of local) {
+    if (m.id > 0 && !confirmed.has(m.id)) {
+      confirmed.set(m.id, {
+        ...m,
+        delivery_status: m.delivery_status ?? "sent",
+      });
+    }
+  }
+
+  const serverClientIds = new Set(
+    server.map((m) => m.client_message_id).filter((id): id is string => !!id),
+  );
+
+  const pending = local.filter(
+    (m) =>
+      m.id < 0 &&
+      (!m.client_message_id || !serverClientIds.has(m.client_message_id)),
+  );
+
+  const sorted = [...confirmed.values()].sort((a, b) => a.id - b.id);
+  return [...sorted, ...pending];
+}
+
+export function syncThreadMessageRefs(
+  messages: ClientMessage[],
+  refs: {
+    seenMessageIds: Set<number>;
+    seenClientIds: Set<string>;
+    lastMessageId: { current: number };
+  },
+): void {
+  refs.seenMessageIds.clear();
+  refs.seenClientIds.clear();
+  let maxId = 0;
+
+  for (const m of messages) {
+    if (m.id > 0) {
+      refs.seenMessageIds.add(m.id);
+      if (m.id > maxId) maxId = m.id;
+    }
+    if (m.client_message_id) {
+      refs.seenClientIds.add(m.client_message_id);
+    }
+  }
+
+  refs.lastMessageId.current = maxId;
 }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Events\MessageReactionUpdated;
 use App\Events\MessagesRead;
 use App\Events\MessageSent;
+use App\Events\MessageUpdated;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ConversationDetailResource;
 use App\Http\Resources\ConversationResource;
@@ -173,14 +174,36 @@ class ConversationController extends Controller
         $data = $request->validate([
             'body' => ['required', 'string', 'max:2000'],
             'reply_to_message_id' => ['nullable', 'integer'],
+            'client_message_id' => ['nullable', 'uuid'],
         ]);
+
+        $userId = $request->user()->id;
+
+        if (! empty($data['client_message_id'])) {
+            $existing = $conversation->messages()
+                ->where('client_message_id', $data['client_message_id'])
+                ->where('user_id', $userId)
+                ->with(['meetLink', 'reactions', 'replyTo'])
+                ->first();
+
+            if ($existing) {
+                return response()->json([
+                    'data' => new MessageResource($existing),
+                ]);
+            }
+        }
 
         $message = Message::create([
             'conversation_id' => $conversation->id,
-            'user_id' => $request->user()->id,
+            'client_message_id' => $data['client_message_id'] ?? null,
+            'user_id' => $userId,
             'body' => $data['body'],
             'type' => 'text',
-            'reply_to_message_id' => $this->resolveReplyTo($conversation, $data['reply_to_message_id'] ?? null),
+            'reply_to_message_id' => $this->resolveReplyTo(
+                $conversation,
+                $data['reply_to_message_id'] ?? null,
+                $userId,
+            ),
         ]);
 
         $conversation->update(['last_message_at' => now()]);
@@ -218,7 +241,7 @@ class ConversationController extends Controller
             ], 403);
         }
 
-        $request->validate([
+        $data = $request->validate([
             'file' => [
                 'required',
                 'file',
@@ -226,7 +249,24 @@ class ConversationController extends Controller
                 'max:16384',
             ],
             'caption' => ['nullable', 'string', 'max:2000'],
+            'client_message_id' => ['nullable', 'uuid'],
         ]);
+
+        $userId = $request->user()->id;
+
+        if (! empty($data['client_message_id'])) {
+            $existing = $conversation->messages()
+                ->where('client_message_id', $data['client_message_id'])
+                ->where('user_id', $userId)
+                ->with(['meetLink', 'reactions', 'replyTo'])
+                ->first();
+
+            if ($existing) {
+                return response()->json([
+                    'data' => new MessageResource($existing),
+                ]);
+            }
+        }
 
         $file = $request->file('file');
         $isAudio = str_starts_with((string) $file->getClientMimeType(), 'audio/')
@@ -237,7 +277,8 @@ class ConversationController extends Controller
 
         $message = Message::create([
             'conversation_id' => $conversation->id,
-            'user_id' => $request->user()->id,
+            'client_message_id' => $data['client_message_id'] ?? null,
+            'user_id' => $userId,
             'body' => $request->input('caption') ?: '',
             'type' => $type,
             'attachment_path' => $path,
@@ -262,6 +303,59 @@ class ConversationController extends Controller
         return response()->json([
             'data' => new MessageResource($message),
         ], 201);
+    }
+
+    public function updateMessage(Request $request, int $id, int $messageId): JsonResponse
+    {
+        $conversation = $this->authorizeConversation($request, $id);
+
+        if ($conversation->closed_at) {
+            return response()->json(['message' => 'This conversation is closed.'], 422);
+        }
+
+        $data = $request->validate([
+            'body' => ['required', 'string', 'max:2000'],
+        ]);
+
+        $message = $conversation->messages()->whereKey($messageId)->firstOrFail();
+
+        if (! $message->isEditableBy($request->user()->id)) {
+            return response()->json(['message' => 'This message can no longer be edited.'], 403);
+        }
+
+        $message->update([
+            'body' => $data['body'],
+            'edited_at' => now(),
+        ]);
+
+        broadcast(new MessageUpdated($message->fresh()));
+
+        return response()->json([
+            'data' => new MessageResource($message->fresh()->load(['reactions', 'replyTo', 'meetLink'])),
+        ]);
+    }
+
+    public function deleteMessage(Request $request, int $id, int $messageId): JsonResponse
+    {
+        $conversation = $this->authorizeConversation($request, $id);
+
+        if ($conversation->closed_at) {
+            return response()->json(['message' => 'This conversation is closed.'], 422);
+        }
+
+        $message = $conversation->messages()->whereKey($messageId)->firstOrFail();
+
+        if (! $message->isDeletableBy($request->user()->id)) {
+            return response()->json(['message' => 'This message cannot be deleted.'], 403);
+        }
+
+        $message->update(['deleted_at' => now()]);
+
+        broadcast(new MessageUpdated($message->fresh()));
+
+        return response()->json([
+            'data' => new MessageResource($message->fresh()->load(['reactions', 'replyTo', 'meetLink'])),
+        ]);
     }
 
     public function react(Request $request, int $id, int $messageId): JsonResponse
@@ -295,15 +389,19 @@ class ConversationController extends Controller
         ]);
     }
 
-    private function resolveReplyTo(Conversation $conversation, ?int $replyToId): ?int
+    private function resolveReplyTo(Conversation $conversation, ?int $replyToId, int $userId): ?int
     {
         if (! $replyToId) {
             return null;
         }
 
-        $belongs = $conversation->messages()->whereKey($replyToId)->exists();
+        $target = $conversation->messages()->whereKey($replyToId)->first();
 
-        return $belongs ? $replyToId : null;
+        if (! $target || $target->user_id === $userId) {
+            return null;
+        }
+
+        return $replyToId;
     }
 
     public function close(Request $request, int $id): JsonResponse

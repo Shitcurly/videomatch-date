@@ -13,8 +13,10 @@ import { registerServiceWorker } from "@/lib/push";
 import { ChatRealtimeProvider } from "@/providers/chat-realtime-provider";
 import { PresenceProvider } from "@/providers/presence-provider";
 import { SessionProvider, useSession } from "@/providers/session-provider";
-import { AUTH_CHANGED_EVENT } from "@/lib/auth";
-import { getEcho, refreshEchoAuth } from "@/lib/echo";
+import { AUTH_CHANGED_EVENT, isAuthenticated } from "@/lib/auth";
+import { disconnectEcho, getEcho, refreshEchoAuth } from "@/lib/echo";
+import { flushPendingListeners } from "@/lib/echo-subscriptions";
+import { useInboxSearchHotkey } from "@/hooks/use-inbox-search-hotkey";
 
 function AppShellInner({
   children,
@@ -24,19 +26,39 @@ function AppShellInner({
   completionPercent?: number;
 }) {
   const { userId } = useSession();
+  useInboxSearchHotkey();
 
   useEffect(() => {
     void registerServiceWorker();
-    getEcho();
   }, []);
 
   useEffect(() => {
-    const onAuthChange = () => {
-      refreshEchoAuth();
+    if (userId && isAuthenticated()) {
       getEcho();
+    }
+  }, [userId]);
+
+  useEffect(() => {
+    const onAuthChange = () => {
+      if (isAuthenticated()) {
+        refreshEchoAuth();
+        getEcho();
+      } else {
+        disconnectEcho();
+      }
     };
     window.addEventListener(AUTH_CHANGED_EVENT, onAuthChange);
     return () => window.removeEventListener(AUTH_CHANGED_EVENT, onAuthChange);
+  }, []);
+
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState !== "visible" || !isAuthenticated()) return;
+      getEcho();
+      flushPendingListeners();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
   }, []);
 
   return (

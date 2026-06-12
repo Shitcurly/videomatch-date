@@ -13,11 +13,14 @@ class MessageResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'client_message_id' => $this->client_message_id,
             'user_id' => $this->user_id,
-            'body' => $this->body,
+            'body' => $this->deleted_at ? '' : $this->body,
             'type' => $this->type,
             'is_mine' => $this->user_id === $request->user()->id,
             'read_at' => $this->read_at?->toIso8601String(),
+            'edited_at' => $this->edited_at?->toIso8601String(),
+            'deleted_at' => $this->deleted_at?->toIso8601String(),
             'created_at' => $this->created_at->toIso8601String(),
             'meet_link' => $this->when(
                 $this->type === 'meet_link' && $this->relationLoaded('meetLink') && $this->meetLink,

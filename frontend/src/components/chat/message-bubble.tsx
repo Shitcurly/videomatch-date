@@ -1,9 +1,11 @@
 "use client";
 
 import { MeetLinkMessage } from "@/components/chat/meet-link-message";
+import { MessageDeliveryTicks } from "@/components/chat/message-delivery-ticks";
 import { cn } from "@/lib/utils";
 import type { Message } from "@/lib/api";
 import { isFailedMessage, isPendingMessage } from "@/lib/chat-message";
+import { isMessageDeleted } from "@/lib/message-actions";
 
 type MessageBubbleProps = {
   message: Message;
@@ -11,12 +13,21 @@ type MessageBubbleProps = {
   onRetry?: () => void;
 };
 
-function deliveryLabel(m: Message): string | null {
-  if (!m.is_mine) return null;
-  if (isFailedMessage(m)) return null;
-  if (isPendingMessage(m)) return "Sending…";
-  if (m.read_at) return "Read";
-  return "Sent";
+function ReplyQuote({ message }: { message: Message }) {
+  if (!message.reply_to) return null;
+
+  return (
+    <div
+      className={cn(
+        "mb-2 max-w-full border-l-2 pl-2 text-xs leading-snug",
+        message.is_mine
+          ? "border-ink/30 text-ink/75"
+          : "border-accent text-ink-muted",
+      )}
+    >
+      <span className="line-clamp-2">↩ {message.reply_to.preview}</span>
+    </div>
+  );
 }
 
 export function MessageBubble({
@@ -26,29 +37,42 @@ export function MessageBubble({
 }: MessageBubbleProps) {
   const pending = isPendingMessage(m);
   const failed = isFailedMessage(m);
+  const deleted = isMessageDeleted(m);
 
   const receipt =
     showReceipt && m.is_mine ? (
-      <p className="mt-1 text-xs opacity-70">
+      <div className="mt-1 flex items-center justify-end gap-1">
         {failed ? (
           <button
             type="button"
             onClick={onRetry}
-            className="text-danger underline hover:no-underline"
+            className="text-xs text-danger underline hover:no-underline"
           >
             Failed · Tap to retry
           </button>
         ) : (
-          deliveryLabel(m)
+          <MessageDeliveryTicks
+            pending={pending}
+            read={!!m.read_at}
+            failed={failed}
+            size={12}
+            className="shrink-0"
+          />
         )}
-      </p>
+      </div>
     ) : null;
 
   const pendingStyle = pending ? "opacity-70" : "";
   const failedStyle = failed ? "ring-1 ring-danger/50" : "";
 
   if (m.type === "meet_link") {
-    return <MeetLinkMessage message={m} />;
+    return (
+      <div className="max-w-sm">
+        <ReplyQuote message={m} />
+        <MeetLinkMessage message={m} />
+        {receipt}
+      </div>
+    );
   }
 
   if (m.type === "image" && m.attachment) {
@@ -61,6 +85,11 @@ export function MessageBubble({
           failedStyle,
         )}
       >
+        {m.reply_to && (
+          <div className="bg-surface px-3 pt-2">
+            <ReplyQuote message={m} />
+          </div>
+        )}
         <a href={m.attachment.url} target="_blank" rel="noopener noreferrer">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -69,8 +98,10 @@ export function MessageBubble({
             className="max-h-80 w-full object-cover"
           />
         </a>
-        {m.body && <p className="bg-surface px-3 py-2 text-sm text-ink">{m.body}</p>}
-        <div className="bg-surface px-3 pb-1">{receipt}</div>
+        <div className="bg-surface px-3 py-2">
+          {m.body && <p className="text-sm text-ink">{m.body}</p>}
+          {receipt}
+        </div>
       </div>
     );
   }
@@ -85,10 +116,24 @@ export function MessageBubble({
           failedStyle,
         )}
       >
+        <ReplyQuote message={m} />
         {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
         <audio controls src={m.attachment.url} className="h-10 w-56 max-w-full" />
         {m.body && <p className="mt-1 text-sm text-ink">{m.body}</p>}
         {receipt}
+      </div>
+    );
+  }
+
+  if (deleted) {
+    return (
+      <div
+        className={cn(
+          "max-w-[min(85%,42rem)] rounded-2xl px-4 py-2.5 text-sm italic text-ink-muted",
+          m.is_mine ? "bg-accent/20" : "border border-accent-soft bg-surface/80",
+        )}
+      >
+        Message deleted
       </div>
     );
   }
@@ -107,7 +152,11 @@ export function MessageBubble({
         failedStyle,
       )}
     >
+      <ReplyQuote message={m} />
       {m.body}
+      {m.edited_at && (
+        <span className="mt-1 block text-[10px] opacity-60">Edited</span>
+      )}
       {receipt}
     </div>
   );

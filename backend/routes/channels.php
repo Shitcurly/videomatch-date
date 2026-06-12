@@ -21,7 +21,13 @@ Broadcast::channel('conversation.{conversationId}', function ($user, $conversati
     }
 
     $match = $conversation->match;
-    return $match && ($match->user_one_id === $user->id || $match->user_two_id === $user->id);
+    if (! $match) {
+        return false;
+    }
+
+    $userId = (int) $user->id;
+
+    return $match->user_one_id === $userId || $match->user_two_id === $userId;
 });
 
 // Presence channel for a single conversation — used for online status.

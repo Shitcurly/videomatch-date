@@ -1,8 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
-import { ImagePlus, Send, Sparkles, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Send, X } from "lucide-react";
+import { ComposerAttachMenu } from "@/components/chat/composer-attach-menu";
+import {
+  applyEmojiAutocomplete,
+  detectEmojiQuery,
+  EmojiAutocomplete,
+} from "@/components/chat/emoji-autocomplete";
 import { VoiceRecorder } from "@/components/chat/voice-recorder";
+import { searchEmojiShortcodes } from "@/lib/emoji-search";
 import { Button } from "@/components/ui/button";
 import type { Message } from "@/lib/api";
 
@@ -13,12 +20,12 @@ type ThreadComposerProps = {
   onSend: () => void;
   onSendStarter: (text: string) => void;
   onUpload: (file: File) => void;
+  onVideoChat: () => void;
   replyingTo: Message | null;
   onCancelReply: () => void;
   otherUserName?: string;
   starters: string[];
   suggestions: string[];
-  hasDraft: boolean;
   messageCount: number;
   sending: boolean;
   uploading: boolean;
@@ -35,12 +42,12 @@ export function ThreadComposer({
   onSend,
   onSendStarter,
   onUpload,
+  onVideoChat,
   replyingTo,
   onCancelReply,
   otherUserName,
   starters,
   suggestions,
-  hasDraft,
   messageCount,
   sending,
   uploading,
@@ -48,6 +55,8 @@ export function ThreadComposer({
 }: ThreadComposerProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const [voiceMode, setVoiceMode] = useState(false);
+  const [caret, setCaret] = useState(0);
 
   const resizeTextarea = useCallback(() => {
     const el = textareaRef.current;
@@ -61,44 +70,44 @@ export function ThreadComposer({
     resizeTextarea();
   }, [body, resizeTextarea]);
 
+  const applyEmojiPick = useCallback(
+    (native: string, start: number, end: number) => {
+      const { value, caret: nextCaret } = applyEmojiAutocomplete(
+        body,
+        native,
+        start,
+        end,
+      );
+      onBodyChange(value);
+      requestAnimationFrame(() => {
+        const el = textareaRef.current;
+        if (!el) return;
+        el.focus();
+        el.setSelectionRange(nextCaret, nextCaret);
+        setCaret(nextCaret);
+      });
+    },
+    [body, onBodyChange],
+  );
+
+  const suggestionChips = messageCount <= 2 ? starters : suggestions;
+  const useSendOnTap = messageCount <= 2;
+
   return (
     <>
-      {starters.length > 0 && messageCount <= 2 && (
-        <div className="border-t border-accent-soft px-4 py-3">
-          <p className="mb-2 flex items-center gap-1 text-xs text-ink-muted">
-            <Sparkles size={12} />
-            Conversation starters
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {starters.map((s) => (
+      {suggestionChips.length > 0 && !body.trim() && (
+        <div className="border-t border-accent-soft px-4 py-2.5">
+          <div className="flex flex-wrap gap-1.5">
+            {suggestionChips.map((s) => (
               <button
                 key={s}
                 type="button"
-                onClick={() => onSendStarter(s)}
+                onClick={() =>
+                  useSendOnTap ? onSendStarter(s) : onBodyChange(s)
+                }
                 className="rounded-full bg-accent-soft/60 px-3 py-1 text-xs text-ink hover:bg-accent-soft"
               >
-                {s.length > 48 ? `${s.slice(0, 48)}…` : s}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {suggestions.length > 0 && messageCount > 2 && !body.trim() && (
-        <div className="border-t border-accent-soft px-4 py-3">
-          <p className="mb-2 flex items-center gap-1 text-xs text-ink-muted">
-            <Sparkles size={12} />
-            Smart replies
-          </p>
-          <div className="flex flex-col gap-1.5">
-            {suggestions.map((s) => (
-              <button
-                key={s}
-                type="button"
-                onClick={() => onBodyChange(s)}
-                className="rounded-xl border border-accent-soft bg-canvas px-3 py-2 text-left text-xs text-ink hover:border-accent hover:bg-accent-soft/30"
-              >
-                {s.length > 72 ? `${s.slice(0, 72)}…` : s}
+                {s.length > 56 ? `${s.slice(0, 56)}…` : s}
               </button>
             ))}
           </div>
@@ -108,11 +117,11 @@ export function ThreadComposer({
       {error && <p className="px-4 text-sm text-danger">{error}</p>}
 
       <div className="border-t border-accent-soft">
-        {replyingTo && (
+        {replyingTo && !replyingTo.is_mine && (
           <div className="flex items-center gap-2 px-4 pt-3">
             <div className="min-w-0 flex-1 border-l-2 border-accent pl-2">
               <p className="text-[11px] font-medium text-accent">
-                Replying to {replyingTo.is_mine ? "yourself" : otherUserName}
+                Replying to {otherUserName}
               </p>
               <p className="line-clamp-1 text-xs text-ink-muted">
                 {replyingTo.reply_to?.preview ??
@@ -130,6 +139,26 @@ export function ThreadComposer({
               className="flex h-11 w-11 items-center justify-center rounded-full text-ink-muted hover:bg-accent-soft/40 hover:text-ink"
             >
               <X size={14} />
+            </button>
+          </div>
+        )}
+
+        {voiceMode && (
+          <div className="flex items-center justify-between gap-2 px-4 pt-3">
+            <p className="text-xs text-ink-muted">Tap mic to record a voice message</p>
+            <VoiceRecorder
+              onRecorded={(file) => {
+                onUpload(file);
+                setVoiceMode(false);
+              }}
+              disabled={uploading || sending}
+            />
+            <button
+              type="button"
+              onClick={() => setVoiceMode(false)}
+              className="text-xs text-ink-muted hover:text-ink"
+            >
+              Cancel
             </button>
           </div>
         )}
@@ -152,43 +181,69 @@ export function ThreadComposer({
               e.target.value = "";
             }}
           />
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
+          <ComposerAttachMenu
             disabled={uploading || sending}
-            aria-label="Attach image or file"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-accent-soft text-ink-muted transition-colors hover:bg-accent-soft/40 hover:text-ink disabled:opacity-50"
-          >
-            <ImagePlus size={18} />
-          </button>
-          <VoiceRecorder
-            onRecorded={onUpload}
-            disabled={uploading || sending}
+            onPickPhoto={() => fileInputRef.current?.click()}
+            onStartVoice={() => setVoiceMode(true)}
+            onVideoChat={onVideoChat}
           />
-          <textarea
-            ref={textareaRef}
-            value={body}
-            rows={1}
-            onChange={(e) => {
-              onBodyChange(e.target.value);
-              onTyping();
-              resizeTextarea();
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                onSend();
-              }
-            }}
-            placeholder={
-              uploading
-                ? "Sending…"
-                : hasDraft
-                  ? "Draft restored — edit and send"
-                  : "Write something thoughtful…"
-            }
-            className="max-h-[8.5rem] min-h-[2.75rem] flex-1 resize-none rounded-xl border border-accent-soft bg-canvas px-4 py-2.5 text-sm leading-relaxed outline-none focus:border-accent"
-          />
+          <div className="relative min-w-0 flex-1">
+            <EmojiAutocomplete
+              text={body}
+              caret={caret}
+              onPick={applyEmojiPick}
+            />
+            <textarea
+              ref={textareaRef}
+              value={body}
+              rows={1}
+              onChange={(e) => {
+                onBodyChange(e.target.value);
+                setCaret(e.target.selectionStart);
+                onTyping();
+                resizeTextarea();
+              }}
+              onSelect={(e) => {
+                setCaret(e.currentTarget.selectionStart);
+              }}
+              onKeyDown={(e) => {
+                const el = e.currentTarget;
+                const pos = el.selectionStart;
+                const detected = detectEmojiQuery(body, pos);
+                const suggestions = detected
+                  ? searchEmojiShortcodes(detected.query)
+                  : [];
+
+                if (suggestions.length > 0 && detected) {
+                  if (e.key === "Tab") {
+                    e.preventDefault();
+                    applyEmojiPick(
+                      suggestions[0].native,
+                      detected.start,
+                      pos,
+                    );
+                    return;
+                  }
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    applyEmojiPick(
+                      suggestions[0].native,
+                      detected.start,
+                      pos,
+                    );
+                    return;
+                  }
+                }
+
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  onSend();
+                }
+              }}
+              placeholder={uploading ? "Sending…" : "Message…"}
+              className="max-h-[8.5rem] min-h-[2.75rem] w-full resize-none rounded-xl border border-accent-soft bg-canvas px-4 py-2.5 text-sm leading-relaxed outline-none focus:border-accent"
+            />
+          </div>
           <Button
             type="submit"
             size="sm"

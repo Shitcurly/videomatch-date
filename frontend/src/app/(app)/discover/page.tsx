@@ -67,8 +67,8 @@ export default function DiscoverPage() {
             A few curated profiles — no infinite swiping.
           </p>
         </div>
-        <Link href="/matches">
-          <Button variant="secondary">Matches</Button>
+        <Link href="/messages">
+          <Button variant="secondary">Messages</Button>
         </Link>
       </div>
 
@@ -79,9 +79,9 @@ export default function DiscoverPage() {
             {matchNotice}
           </span>
           <div className="flex gap-2">
-            <Link href="/matches">
+            <Link href="/messages">
               <Button size="sm" variant="secondary">
-                Matches
+                Messages
               </Button>
             </Link>
             {matchConversationId ? (

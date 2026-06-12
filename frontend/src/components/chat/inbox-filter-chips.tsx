@@ -2,14 +2,12 @@
 
 import { cn } from "@/lib/utils";
 
-export type InboxFilter = "all" | "pinned" | "unread" | "your_turn" | "closed";
+export type InboxFilter = "all" | "unread" | "archived";
 
 const FILTERS: { id: InboxFilter; label: string }[] = [
   { id: "all", label: "All" },
-  { id: "pinned", label: "Pinned" },
   { id: "unread", label: "Unread" },
-  { id: "your_turn", label: "Your turn" },
-  { id: "closed", label: "Closed" },
+  { id: "archived", label: "Archived" },
 ];
 
 export function InboxFilterChips({

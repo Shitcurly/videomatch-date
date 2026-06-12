@@ -1,8 +1,10 @@
 "use client";
 
-import { useCallback, useRef } from "react";
-import { Reply } from "lucide-react";
+import { useCallback, useRef, useState } from "react";
+import { MessageActionBar } from "@/components/chat/message-action-bar";
+import { MessageActionSheet } from "@/components/chat/message-action-sheet";
 import { MessageBubble } from "@/components/chat/message-bubble";
+import { MessageEditForm } from "@/components/chat/message-edit-form";
 import { MessageReactions } from "@/components/chat/message-reactions";
 import {
   formatMessageTime,
@@ -24,6 +26,12 @@ type MessageListProps = {
   onToggleReaction: (messageId: number, emoji: string) => void;
   onRetryMessage: (message: Message) => void;
   onLoadOlder: () => void;
+  editingMessageId?: number | null;
+  savingEdit?: boolean;
+  onStartEdit?: (message: Message) => void;
+  onSaveEdit?: (messageId: number, body: string) => void;
+  onCancelEdit?: () => void;
+  onDeleteMessage?: (message: Message) => void;
 };
 
 export function MessageList({
@@ -38,10 +46,35 @@ export function MessageList({
   onToggleReaction,
   onRetryMessage,
   onLoadOlder,
+  editingMessageId,
+  savingEdit,
+  onStartEdit,
+  onSaveEdit,
+  onCancelEdit,
+  onDeleteMessage,
 }: MessageListProps) {
   const internalScrollRef = useRef<HTMLDivElement>(null);
   const containerRef = scrollRef ?? internalScrollRef;
   const messageGroups = groupMessagesByDay(messages);
+  const [actionMessage, setActionMessage] = useState<Message | null>(null);
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearLongPress = useCallback(() => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  }, []);
+
+  const startLongPress = useCallback(
+    (message: Message) => {
+      clearLongPress();
+      longPressTimerRef.current = setTimeout(() => {
+        setActionMessage(message);
+      }, 450);
+    },
+    [clearLongPress],
+  );
 
   const handleScroll = useCallback(() => {
     const el = containerRef.current;
@@ -60,24 +93,13 @@ export function MessageList({
       aria-live="polite"
       aria-relevant="additions"
     >
-      {hasMoreOlder && (
-        <div className="flex justify-center">
-          <button
-            type="button"
-            onClick={onLoadOlder}
-            disabled={loadingOlder}
-            className="text-xs text-ink-muted hover:text-ink disabled:opacity-50"
-          >
-            {loadingOlder ? "Loading earlier messages…" : "Load earlier messages"}
-          </button>
-        </div>
+      {loadingOlder && (
+        <p className="text-center text-xs text-ink-muted">Loading earlier messages…</p>
       )}
 
       {messageGroups.map((group) => (
         <div key={group.label}>
-          <p className="mb-3 text-center text-[11px] font-medium uppercase tracking-[0.12em] text-ink-muted">
-            {group.label}
-          </p>
+          <p className="mb-3 text-center text-xs text-ink-muted">{group.label}</p>
           <div className="space-y-3">
             {group.messages.map((m, index) => {
               const previous = index > 0 ? group.messages[index - 1] : null;
@@ -103,8 +125,7 @@ export function MessageList({
                     <time
                       dateTime={m.created_at}
                       className={cn(
-                        "mb-1 text-xs text-ink-muted",
-                        "max-lg:block lg:hidden lg:group-hover:block",
+                        "mb-1 hidden text-xs text-ink-muted lg:block lg:opacity-0 lg:group-hover:opacity-100",
                         m.is_mine ? "mr-1" : "ml-1",
                       )}
                     >
@@ -112,44 +133,58 @@ export function MessageList({
                     </time>
                   )}
 
-                  {m.reply_to && (
-                    <div
-                      className={cn(
-                        "mb-1 max-w-[80%] border-l-2 pl-2 text-xs text-ink-muted",
-                        m.is_mine ? "border-accent" : "border-accent-soft",
-                      )}
-                    >
-                      <span className="line-clamp-1">↩ {m.reply_to.preview}</span>
-                    </div>
-                  )}
                   <div
                     className={cn(
                       "flex items-center gap-1",
                       m.is_mine && "flex-row-reverse",
                     )}
+                    onTouchStart={() => !closed && startLongPress(m)}
+                    onTouchEnd={clearLongPress}
+                    onTouchMove={clearLongPress}
+                    onContextMenu={(e) => {
+                      if (
+                        !closed &&
+                        window.matchMedia("(max-width: 1023px)").matches
+                      ) {
+                        e.preventDefault();
+                        setActionMessage(m);
+                      }
+                    }}
                   >
-                    <MessageBubble
-                      message={m}
-                      showReceipt={m.is_mine && m.type !== "system"}
-                      onRetry={() => onRetryMessage(m)}
-                    />
-                    {!closed && (
-                      <button
-                        type="button"
-                        onClick={() => onReply(m)}
-                        aria-label="Reply"
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-muted transition-opacity hover:bg-accent-soft/40 hover:text-ink max-lg:opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100"
-                      >
-                        <Reply size={14} />
-                      </button>
+                    {editingMessageId === m.id ? (
+                      <MessageEditForm
+                        initialBody={m.body}
+                        saving={savingEdit}
+                        onSave={(body) => onSaveEdit?.(m.id, body)}
+                        onCancel={() => onCancelEdit?.()}
+                      />
+                    ) : (
+                      <MessageBubble
+                        message={m}
+                        showReceipt
+                        onRetry={() => onRetryMessage(m)}
+                      />
+                    )}
+                    {editingMessageId !== m.id && (
+                      <MessageActionBar
+                        message={m}
+                        closed={closed}
+                        onReply={() => onReply(m)}
+                        onReact={(emoji) => onToggleReaction(m.id, emoji)}
+                        onEdit={() => onStartEdit?.(m)}
+                        onDelete={() => onDeleteMessage?.(m)}
+                        className="hidden opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 lg:flex"
+                      />
                     )}
                   </div>
-                  <MessageReactions
-                    reactions={m.reactions ?? []}
-                    onToggle={(emoji) => onToggleReaction(m.id, emoji)}
-                    align={m.is_mine ? "end" : "start"}
-                    interactive={!m.is_mine}
-                  />
+                  {!m.deleted_at && (
+                    <MessageReactions
+                      reactions={m.reactions ?? []}
+                      onToggle={(emoji) => onToggleReaction(m.id, emoji)}
+                      align={m.is_mine ? "end" : "start"}
+                      interactive={!closed}
+                    />
+                  )}
                 </div>
               );
             })}
@@ -162,12 +197,23 @@ export function MessageList({
           className="mr-auto flex max-w-[60%] items-center gap-1 rounded-2xl border border-accent-soft bg-surface px-4 py-3"
           aria-label="Typing"
         >
-          <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-ink-muted [animation-delay:-0.3s]" />
-          <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-ink-muted [animation-delay:-0.15s]" />
-          <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-ink-muted" />
+          <span className="h-1.5 w-1.5 motion-reduce:animate-none animate-bounce rounded-full bg-ink-muted [animation-delay:-0.3s]" />
+          <span className="h-1.5 w-1.5 motion-reduce:animate-none animate-bounce rounded-full bg-ink-muted [animation-delay:-0.15s]" />
+          <span className="h-1.5 w-1.5 motion-reduce:animate-none animate-bounce rounded-full bg-ink-muted" />
         </div>
       )}
       <div ref={bottomRef} />
+
+      {actionMessage && (
+        <MessageActionSheet
+          message={actionMessage}
+          onClose={() => setActionMessage(null)}
+          onReply={() => onReply(actionMessage)}
+          onReact={(emoji) => onToggleReaction(actionMessage.id, emoji)}
+          onEdit={() => onStartEdit?.(actionMessage)}
+          onDelete={() => onDeleteMessage?.(actionMessage)}
+        />
+      )}
     </div>
   );
 }

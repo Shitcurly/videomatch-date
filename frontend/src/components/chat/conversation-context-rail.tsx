@@ -12,12 +12,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { GlassPanel } from "@/components/ui/glass-panel";
 
-const healthToneClass = {
-  warm: "bg-sage/20 text-ink border-sage/30",
-  cool: "bg-sky/20 text-ink border-sky/30",
-  muted: "bg-muted-fill text-ink-muted border-accent-soft",
-} as const;
-
 type ContextTab = "profile" | "media" | "video";
 
 const TABS: { id: ContextTab; label: string; icon: typeof User }[] = [
@@ -57,7 +51,7 @@ export function ConversationContextRail({
     );
   }
 
-  const { other_user: profile, conversation_health: health } = detail;
+  const { other_user: profile } = detail;
   const reel = profile.intro_reel;
   const convId = conversationId ?? detail.id;
 
@@ -116,39 +110,9 @@ export function ConversationContextRail({
               </Badge>
             </div>
 
-            <div className="mt-5 space-y-3 border-t border-accent-soft/60 pt-4 text-sm">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-ink-muted">Matched</span>
-                <span className="text-ink">{formatMatchedDate(detail.matched_at)}</span>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-ink-muted">Messages</span>
-                <span className="text-ink">{detail.message_count}</span>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-ink-muted">Profile</span>
-                <span className="text-ink">{profile.completion_percent}% complete</span>
-              </div>
-            </div>
-          </GlassPanel>
-
-          <GlassPanel className="p-4">
-            <p className="text-xs font-medium uppercase tracking-[0.15em] text-ink-muted">
-              Conversation health
+            <p className="mt-4 text-sm text-ink-muted">
+              Matched {formatMatchedDate(detail.matched_at)}
             </p>
-            <p
-              className={cn(
-                "mt-2 inline-flex rounded-full border px-3 py-1 text-sm font-medium",
-                healthToneClass[health.tone],
-              )}
-            >
-              {health.label}
-            </p>
-            {detail.your_turn && !detail.closed_at && (
-              <p className="mt-3 text-xs leading-relaxed text-ink-muted">
-                A thoughtful reply keeps momentum going — no pressure to be perfect.
-              </p>
-            )}
           </GlassPanel>
 
           {profile.bio && (

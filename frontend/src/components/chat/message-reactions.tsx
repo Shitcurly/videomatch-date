@@ -2,17 +2,9 @@
 
 import { useState } from "react";
 import { SmilePlus } from "lucide-react";
+import { EmojiPickerPopover } from "@/components/chat/emoji-picker-popover";
 import type { MessageReaction } from "@/lib/api";
 import { cn } from "@/lib/utils";
-
-const QUICK_EMOJIS = ["❤️", "😂", "👍", "😮", "😢", "🔥"];
-
-const EXPANDED_EMOJIS = [
-  "❤️", "😂", "👍", "😮", "😢", "🔥",
-  "🙏", "👏", "🎉", "💯", "✨", "😍",
-  "🤔", "😅", "🥰", "💕", "👀", "🙌",
-  "😊", "🤗", "💪", "⭐", "🌹", "☕",
-];
 
 export function MessageReactions({
   reactions,
@@ -64,64 +56,21 @@ export function MessageReactions({
       )}
 
       {interactive && (
-        <div className="relative">
+        <div className="relative lg:hidden">
           <button
             type="button"
             onClick={() => setPickerOpen((v) => !v)}
             aria-label="Add reaction"
-            className="flex h-11 w-11 items-center justify-center rounded-full text-ink-muted transition-opacity hover:bg-accent-soft/40 hover:text-ink max-lg:opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100"
+            className="flex h-8 w-8 items-center justify-center rounded-full text-ink-muted hover:bg-accent-soft/40 hover:text-ink"
           >
             <SmilePlus size={14} />
           </button>
-
-          {pickerOpen && (
-            <>
-              <button
-                type="button"
-                aria-hidden
-                tabIndex={-1}
-                className="fixed inset-0 z-40 cursor-default"
-                onClick={() => setPickerOpen(false)}
-              />
-              <div
-                className={cn(
-                  "absolute bottom-full z-50 mb-1 rounded-2xl border border-accent-soft bg-surface p-2 shadow-[var(--shadow-lift)]",
-                  align === "end" ? "right-0" : "left-0",
-                )}
-              >
-                <div className="mb-1 flex gap-1 border-b border-accent-soft/60 pb-1">
-                  {QUICK_EMOJIS.map((emoji) => (
-                    <button
-                      key={`quick-${emoji}`}
-                      type="button"
-                      onClick={() => {
-                        onToggle(emoji);
-                        setPickerOpen(false);
-                      }}
-                      className="flex h-8 w-8 items-center justify-center rounded-full text-base hover:bg-accent-soft/50"
-                    >
-                      {emoji}
-                    </button>
-                  ))}
-                </div>
-                <div className="grid grid-cols-6 gap-0.5">
-                  {EXPANDED_EMOJIS.map((emoji) => (
-                    <button
-                      key={emoji}
-                      type="button"
-                      onClick={() => {
-                        onToggle(emoji);
-                        setPickerOpen(false);
-                      }}
-                      className="flex h-8 w-8 items-center justify-center rounded-lg text-base hover:bg-accent-soft/50"
-                    >
-                      {emoji}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </>
-          )}
+          <EmojiPickerPopover
+            open={pickerOpen}
+            onClose={() => setPickerOpen(false)}
+            onSelect={onToggle}
+            align={align === "end" ? "end" : "start"}
+          />
         </div>
       )}
     </div>

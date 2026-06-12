@@ -10,7 +10,8 @@ import {
   type ReactNode,
 } from "react";
 import { api } from "@/lib/api";
-import { getEcho, isEchoEnabled } from "@/lib/echo";
+import { isEchoEnabled } from "@/lib/echo";
+import { subscribePrivateChannel } from "@/lib/echo-subscriptions";
 import {
   shouldShowToast,
   type InboxNotification,
@@ -117,30 +118,23 @@ export function NotificationProvider({
   useEffect(() => {
     if (!userId || !isEchoEnabled()) return;
 
-    const echo = getEcho();
-    if (!echo) return;
-
-    const channel = echo.private(`user.${userId}`);
-
-    channel.listen(
-      ".notification.created",
-      (payload: {
-        id: string;
-        type: InboxNotification["type"];
-        title: string;
-        body: string;
-        href?: string | null;
-        meta?: Record<string, unknown>;
-        created_at: string;
-        unread_count: number;
-      }) => {
-        upsertInbox(toInboxNotification(payload), payload.unread_count);
+    return subscribePrivateChannel(
+      `user.${userId}`,
+      "notification.created",
+      (payload) => {
+        const data = payload as {
+          id: string;
+          type: InboxNotification["type"];
+          title: string;
+          body: string;
+          href?: string | null;
+          meta?: Record<string, unknown>;
+          created_at: string;
+          unread_count: number;
+        };
+        upsertInbox(toInboxNotification(data), data.unread_count);
       },
     );
-
-    return () => {
-      echo.leave(`user.${userId}`);
-    };
   }, [userId, upsertInbox]);
 
   const markRead = useCallback(async (id: string) => {
