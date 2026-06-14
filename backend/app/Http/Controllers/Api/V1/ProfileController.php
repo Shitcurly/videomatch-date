@@ -91,7 +91,10 @@ class ProfileController extends Controller
         }
 
         $path = $request->file('avatar')->store('avatars/'.$user->id, 'public');
-        $profile->update(['avatar_path' => $path]);
+        $profile->update([
+            'avatar_path' => $path,
+            'avatar_review_status' => 'pending',
+        ]);
         $this->completion->sync($profile, $user->introReel);
 
         $user->refresh()->load(['profile', 'introReel']);

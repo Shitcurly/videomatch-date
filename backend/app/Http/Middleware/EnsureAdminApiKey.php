@@ -12,7 +12,7 @@ class EnsureAdminApiKey
     {
         $key = config('videomatch.admin_api_key');
 
-        if (empty($key) || $request->header('X-Admin-Key') !== $key) {
+        if (empty($key) || ! hash_equals($key, (string) $request->header('X-Admin-Key', ''))) {
             return response()->json(['message' => 'Unauthorized.'], 403);
         }
 

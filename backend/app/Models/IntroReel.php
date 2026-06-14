@@ -16,6 +16,7 @@ class IntroReel extends Model
         'duration_seconds',
         'status',
         'status_message',
+        'moderation_status',
     ];
 
     protected function casts(): array

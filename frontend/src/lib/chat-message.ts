@@ -102,5 +102,5 @@ export function syncThreadMessageRefs(
     }
   }
 
-  refs.lastMessageId.current = maxId;
+  refs.lastMessageId.current = Math.max(refs.lastMessageId.current, maxId);
 }

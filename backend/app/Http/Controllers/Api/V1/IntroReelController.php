@@ -44,6 +44,7 @@ class IntroReelController extends Controller
                 'source' => 'upload',
                 'file_path' => $path,
                 'status' => 'ready',
+                'moderation_status' => 'pending',
                 'status_message' => null,
             ]);
         } else {
@@ -54,6 +55,7 @@ class IntroReelController extends Controller
                 'source' => $source,
                 'external_url' => $url,
                 'status' => 'ready',
+                'moderation_status' => 'pending',
             ]);
         }
 

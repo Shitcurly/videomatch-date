@@ -2,7 +2,10 @@
 
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { ThreadOptionsMenu } from "@/components/chat/thread-options-menu";
+import {
+  ThreadOptionsMenu,
+  type BlockStatus,
+} from "@/components/chat/thread-options-menu";
 import type { ConversationDetail } from "@/lib/api";
 
 type ThreadHeaderProps = {
@@ -15,6 +18,9 @@ type ThreadHeaderProps = {
   onVideoChat: () => void;
   onCloseKindly: () => void;
   onBlocked: () => void;
+  onUnblocked?: () => void;
+  blockStatus?: BlockStatus | null;
+  onBlockStatusChange?: (status: BlockStatus) => void;
 };
 
 export function ThreadHeader({
@@ -27,6 +33,9 @@ export function ThreadHeader({
   onVideoChat,
   onCloseKindly,
   onBlocked,
+  onUnblocked,
+  blockStatus,
+  onBlockStatusChange,
 }: ThreadHeaderProps) {
   const avatar = detail ? (
     <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-accent-soft">
@@ -84,12 +93,15 @@ export function ThreadHeader({
           userId={detail.other_user.id}
           userName={detail.other_user.first_name}
           conversationId={conversationId}
+          blockStatus={blockStatus}
           showCloseKindly={!closed}
           showVideoChat={!closed}
           onViewProfile={onOpenContext}
           onVideoChat={onVideoChat}
           onCloseKindly={onCloseKindly}
           onBlocked={onBlocked}
+          onUnblocked={onUnblocked}
+          onBlockStatusChange={onBlockStatusChange}
         />
       )}
     </div>

@@ -102,4 +102,61 @@ class SafetyTest extends TestCase
         $this->postJson('/api/v1/safety/block', ['user_id' => $alice->id])
             ->assertStatus(422);
     }
+
+    public function test_user_can_unblock_someone_they_blocked(): void
+    {
+        $alice = User::factory()->create();
+        $bob = User::factory()->create();
+
+        Sanctum::actingAs($alice);
+        $this->postJson('/api/v1/safety/block', ['user_id' => $bob->id])->assertOk();
+
+        $this->deleteJson("/api/v1/safety/block/{$bob->id}")
+            ->assertOk()
+            ->assertJsonPath('message', 'User unblocked.');
+
+        $this->assertDatabaseMissing('user_blocks', [
+            'blocker_id' => $alice->id,
+            'blocked_id' => $bob->id,
+        ]);
+    }
+
+    public function test_block_status_reflects_who_blocked_whom(): void
+    {
+        $alice = User::factory()->create();
+        $bob = User::factory()->create();
+
+        Sanctum::actingAs($alice);
+        $this->postJson('/api/v1/safety/block', ['user_id' => $bob->id])->assertOk();
+
+        $this->getJson("/api/v1/safety/block/{$bob->id}/status")
+            ->assertOk()
+            ->assertJsonPath('blocked_by_me', true)
+            ->assertJsonPath('has_blocked_me', false);
+
+        Sanctum::actingAs($bob);
+        $this->getJson("/api/v1/safety/block/{$alice->id}/status")
+            ->assertOk()
+            ->assertJsonPath('blocked_by_me', false)
+            ->assertJsonPath('has_blocked_me', true);
+    }
+
+    public function test_blocked_users_list_only_includes_users_i_blocked(): void
+    {
+        $alice = User::factory()->create();
+        $bob = User::factory()->create();
+        $carol = User::factory()->create();
+
+        Sanctum::actingAs($alice);
+        $this->postJson('/api/v1/safety/block', ['user_id' => $bob->id])->assertOk();
+
+        Sanctum::actingAs($carol);
+        $this->postJson('/api/v1/safety/block', ['user_id' => $alice->id])->assertOk();
+
+        Sanctum::actingAs($alice);
+        $this->getJson('/api/v1/safety/blocks')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.user_id', $bob->id);
+    }
 }

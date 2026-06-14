@@ -47,6 +47,7 @@ import {
   formatValidationSummary,
 } from "@/lib/validation-errors";
 import { cn } from "@/lib/utils";
+import { BlockedUsersPanel } from "@/components/safety/blocked-users-panel";
 
 type SectionFieldConfig = {
   key: string;
@@ -498,6 +499,8 @@ export default function ProfilePage() {
             </GlassPanel>
           );
         })}
+
+        <BlockedUsersPanel />
       </div>
     </AppShell>
   );

@@ -27,6 +27,22 @@ class SafetyService
             ->delete();
     }
 
+    public function blockedByMe(User $blocker, int $blockedId): bool
+    {
+        return UserBlock::query()
+            ->where('blocker_id', $blocker->id)
+            ->where('blocked_id', $blockedId)
+            ->exists();
+    }
+
+    public function hasBlockedMe(int $blockerId, User $user): bool
+    {
+        return UserBlock::query()
+            ->where('blocker_id', $blockerId)
+            ->where('blocked_id', $user->id)
+            ->exists();
+    }
+
     /**
      * True if either user has blocked the other (block is bidirectional in effect).
      */
@@ -75,12 +91,24 @@ class SafetyService
                 'reason' => $reason,
                 'details' => $details,
                 'status' => 'open',
+                'priority' => $this->priorityForReason($reason),
             ]);
+
+            app(ModerationCaseService::class)->createFromReport($report);
 
             // Reporting implies the reporter no longer wants contact.
             $this->block($reporter, $reportedId);
 
             return $report;
         });
+    }
+
+    private function priorityForReason(string $reason): string
+    {
+        return match ($reason) {
+            'harassment', 'underage', 'threats' => 'P0',
+            'scam', 'fake_profile' => 'P1',
+            default => 'P2',
+        };
     }
 }

@@ -19,6 +19,7 @@ class DatabaseSeeder extends Seeder
             ReferenceDataSeeder::class,
             SalonSeeder::class,
             DemoUsersSeeder::class,
+            AdminSeeder::class,
         ]);
     }
 }

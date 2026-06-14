@@ -7,6 +7,7 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -25,6 +26,9 @@ use NotificationChannels\WebPush\HasPushSubscriptions;
     'ethnicity_slug',
     'timezone',
     'email_verified_at',
+    'status',
+    'suspended_until',
+    'status_reason',
 ])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail
@@ -43,6 +47,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'uses_random_password' => 'boolean',
+            'suspended_until' => 'datetime',
         ];
     }
 
@@ -59,5 +64,30 @@ class User extends Authenticatable implements MustVerifyEmail
     public function introReel(): HasOne
     {
         return $this->hasOne(IntroReel::class);
+    }
+
+    public function appeals(): HasMany
+    {
+        return $this->hasMany(AccountAppeal::class);
+    }
+
+    public function loginEvents(): HasMany
+    {
+        return $this->hasMany(UserLoginEvent::class);
+    }
+
+    public function bookings(): HasMany
+    {
+        return $this->hasMany(Booking::class);
+    }
+
+    public function isShadowbanned(): bool
+    {
+        return ($this->status ?? 'active') === 'shadowbanned';
+    }
+
+    public function isDiscoverRestricted(): bool
+    {
+        return in_array($this->status ?? 'active', ['shadowbanned', 'suspended', 'banned'], true);
     }
 }

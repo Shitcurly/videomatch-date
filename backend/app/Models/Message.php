@@ -24,6 +24,7 @@ class Message extends Model
         'attachment_mime',
         'attachment_name',
         'attachment_size',
+        'attachment_review_status',
     ];
 
     protected function casts(): array

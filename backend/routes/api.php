@@ -1,7 +1,19 @@
 <?php
 
+use App\Http\Controllers\Api\V1\Admin\AdminAiModerationController;
+use App\Http\Controllers\Api\V1\Admin\AdminAuditController;
+use App\Http\Controllers\Api\V1\Admin\AdminAuthController;
+use App\Http\Controllers\Api\V1\Admin\AdminBillingController;
+use App\Http\Controllers\Api\V1\Admin\AdminDashboardController;
+use App\Http\Controllers\Api\V1\Admin\AdminFraudController;
+use App\Http\Controllers\Api\V1\Admin\AdminSupportTicketController;
+use App\Http\Controllers\Api\V1\Admin\AdminUserController;
+use App\Http\Controllers\Api\V1\Admin\AppealController as AdminAppealController;
+use App\Http\Controllers\Api\V1\Admin\MediaReviewController;
+use App\Http\Controllers\Api\V1\Admin\ModerationCaseController;
 use App\Http\Controllers\Api\V1\Admin\ModerationController;
 use App\Http\Controllers\Api\V1\Admin\SalonAdminController;
+use App\Http\Controllers\Api\V1\AppealController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BookingController;
 use App\Http\Controllers\Api\V1\ConversationController;
@@ -18,6 +30,7 @@ use App\Http\Controllers\Api\V1\SafetyController;
 use App\Http\Controllers\Api\V1\SalonController;
 use App\Http\Controllers\Api\V1\SalonRoomController;
 use App\Http\Controllers\Api\V1\StripeWebhookController;
+use App\Http\Controllers\Api\V1\SupportTicketController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function (): void {
@@ -63,7 +76,12 @@ Route::prefix('v1')->group(function (): void {
         });
     });
 
+    Route::post('/appeals/submit', [AppealController::class, 'submit'])
+        ->middleware('throttle:auth');
+
     Route::middleware(['auth:sanctum', 'throttle:api', 'verified.email'])->group(function (): void {
+        Route::get('/appeals', [AppealController::class, 'show']);
+        Route::post('/appeals', [AppealController::class, 'store']);
         Route::get('/profile', [ProfileController::class, 'show']);
         Route::patch('/profile', [ProfileController::class, 'update']);
         Route::patch('/profile/sections/{section}', [ProfileController::class, 'updateSection'])
@@ -86,11 +104,18 @@ Route::prefix('v1')->group(function (): void {
 
         Route::get('/matches', [MatchController::class, 'index']);
 
+        Route::get('/safety/blocks', [SafetyController::class, 'index']);
+        Route::get('/safety/block/{userId}/status', [SafetyController::class, 'status']);
         Route::post('/safety/block', [SafetyController::class, 'block'])
             ->middleware('throttle:interactions');
         Route::delete('/safety/block/{userId}', [SafetyController::class, 'unblock']);
         Route::post('/safety/report', [SafetyController::class, 'report'])
             ->middleware('throttle:interactions');
+
+        Route::post('/support/tickets', [SupportTicketController::class, 'store'])
+            ->middleware('throttle:interactions');
+        Route::get('/support/tickets', [SupportTicketController::class, 'index']);
+        Route::get('/support/tickets/{id}', [SupportTicketController::class, 'show']);
 
         Route::post('/push/subscribe', [PushSubscriptionController::class, 'store']);
         Route::delete('/push/subscribe', [PushSubscriptionController::class, 'destroy']);
@@ -130,13 +155,106 @@ Route::prefix('v1')->group(function (): void {
             ->middleware('throttle:interactions');
     });
 
-    Route::prefix('admin')->middleware('admin.key')->group(function (): void {
-        Route::post('/salons', [SalonAdminController::class, 'store']);
-        Route::patch('/salons/{id}', [SalonAdminController::class, 'update']);
-        Route::delete('/salons/{id}', [SalonAdminController::class, 'destroy']);
-        Route::post('/salons/sync-occurrences', [SalonAdminController::class, 'syncOccurrences']);
+    Route::prefix('admin')->group(function (): void {
+        Route::post('/auth/login', [AdminAuthController::class, 'login'])
+            ->middleware('throttle:auth');
+        Route::post('/auth/mfa', [AdminAuthController::class, 'verifyMfa'])
+            ->middleware('throttle:auth');
 
-        Route::get('/moderation/reports', [ModerationController::class, 'index']);
-        Route::patch('/moderation/reports/{id}', [ModerationController::class, 'update']);
+        Route::middleware('admin.user')->group(function (): void {
+            Route::post('/auth/logout', [AdminAuthController::class, 'logout']);
+            Route::get('/auth/me', [AdminAuthController::class, 'me']);
+            Route::get('/auth/mfa/setup', [AdminAuthController::class, 'mfaSetup']);
+            Route::post('/auth/mfa/enable', [AdminAuthController::class, 'enableMfa']);
+            Route::post('/auth/mfa/disable', [AdminAuthController::class, 'disableMfa']);
+
+            Route::get('/dashboard/overview', [AdminDashboardController::class, 'overview'])
+                ->middleware('admin.permission:dashboard.view');
+
+            Route::get('/users', [AdminUserController::class, 'index'])
+                ->middleware('admin.permission:users.view');
+            Route::get('/users/{id}', [AdminUserController::class, 'show'])
+                ->middleware('admin.permission:users.view');
+            Route::patch('/users/{id}/status', [AdminUserController::class, 'updateStatus'])
+                ->middleware('admin.permission:users.moderate');
+
+            Route::get('/audit/logs', [AdminAuditController::class, 'index'])
+                ->middleware('admin.permission:audit.view');
+        });
+
+        Route::middleware('admin.access')->group(function (): void {
+            Route::get('/salons', [SalonAdminController::class, 'index'])
+                ->middleware('admin.permission:salons.view');
+            Route::get('/salons/{id}', [SalonAdminController::class, 'show'])
+                ->middleware('admin.permission:salons.view');
+            Route::post('/salons', [SalonAdminController::class, 'store'])
+                ->middleware('admin.permission:salons.update');
+            Route::patch('/salons/{id}', [SalonAdminController::class, 'update'])
+                ->middleware('admin.permission:salons.update');
+            Route::delete('/salons/{id}', [SalonAdminController::class, 'destroy'])
+                ->middleware('admin.permission:salons.update');
+            Route::post('/salons/sync-occurrences', [SalonAdminController::class, 'syncOccurrences'])
+                ->middleware('admin.permission:salons.update');
+            Route::post('/salons/{id}/sync-occurrences', [SalonAdminController::class, 'syncSalonOccurrences'])
+                ->middleware('admin.permission:salons.update');
+            Route::patch('/salon-occurrences/{id}', [SalonAdminController::class, 'updateOccurrence'])
+                ->middleware('admin.permission:salons.update');
+
+            Route::get('/moderation/reports', [ModerationController::class, 'index'])
+                ->middleware('admin.permission:moderation.view');
+            Route::get('/moderation/reports/{id}', [ModerationController::class, 'show'])
+                ->middleware('admin.permission:moderation.view');
+            Route::get('/moderation/reports/{id}/messages', [ModerationController::class, 'messages'])
+                ->middleware('admin.permission:messages.view');
+            Route::patch('/moderation/reports/{id}', [ModerationController::class, 'update'])
+                ->middleware('admin.permission:moderation.update');
+            Route::post('/moderation/reports/{id}/assign', [ModerationController::class, 'assign'])
+                ->middleware('admin.permission:moderation.update');
+
+            Route::get('/moderation/cases', [ModerationCaseController::class, 'index'])
+                ->middleware('admin.permission:moderation.view');
+            Route::get('/moderation/cases/{id}', [ModerationCaseController::class, 'show'])
+                ->middleware('admin.permission:moderation.view');
+            Route::post('/moderation/cases/{id}/escalate', [ModerationCaseController::class, 'escalate'])
+                ->middleware('admin.permission:moderation.update');
+
+            Route::get('/moderation/media', [MediaReviewController::class, 'index'])
+                ->middleware('admin.permission:media.view');
+            Route::post('/moderation/media/{type}/{id}', [MediaReviewController::class, 'decide'])
+                ->middleware('admin.permission:media.update');
+
+            Route::get('/appeals', [AdminAppealController::class, 'index'])
+                ->middleware('admin.permission:appeals.view');
+            Route::get('/appeals/{id}', [AdminAppealController::class, 'show'])
+                ->middleware('admin.permission:appeals.view');
+            Route::patch('/appeals/{id}/resolve', [AdminAppealController::class, 'resolve'])
+                ->middleware('admin.permission:appeals.update');
+
+            Route::get('/billing/payments', [AdminBillingController::class, 'index'])
+                ->middleware('admin.permission:billing.view');
+            Route::post('/billing/payments/{id}/refund', [AdminBillingController::class, 'refund'])
+                ->middleware('admin.permission:billing.refund');
+
+            Route::get('/support/tickets', [AdminSupportTicketController::class, 'index'])
+                ->middleware('admin.permission:support.view');
+            Route::get('/support/tickets/{id}', [AdminSupportTicketController::class, 'show'])
+                ->middleware('admin.permission:support.view');
+            Route::patch('/support/tickets/{id}', [AdminSupportTicketController::class, 'update'])
+                ->middleware('admin.permission:support.update');
+            Route::post('/support/tickets/{id}/assign', [AdminSupportTicketController::class, 'assign'])
+                ->middleware('admin.permission:support.update');
+            Route::post('/support/tickets/{id}/reply', [AdminSupportTicketController::class, 'reply'])
+                ->middleware('admin.permission:support.update');
+
+            Route::get('/moderation/ai-flags', [AdminAiModerationController::class, 'index'])
+                ->middleware('admin.permission:ai_moderation.view');
+            Route::post('/moderation/ai-flags/{id}/decide', [AdminAiModerationController::class, 'decide'])
+                ->middleware('admin.permission:ai_moderation.update');
+
+            Route::get('/fraud/clusters', [AdminFraudController::class, 'clusters'])
+                ->middleware('admin.permission:fraud.view');
+            Route::get('/fraud/users/{userId}/links', [AdminFraudController::class, 'userLinks'])
+                ->middleware('admin.permission:fraud.view');
+        });
     });
 });

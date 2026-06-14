@@ -17,12 +17,19 @@ class CuratedDiscoverService
 
     public function todayFor(User $user): Collection
     {
+        if ($user->isDiscoverRestricted()) {
+            return collect();
+        }
+
         $actedIds = DiscoverSignal::where('actor_id', $user->id)->pluck('target_id');
         $matchedIds = $this->matchedUserIds($user->id);
         $hiddenIds = $this->safety->hiddenUserIds($user->id);
 
         $candidates = User::query()
             ->where('id', '!=', $user->id)
+            ->where(function ($q): void {
+                $q->whereNull('status')->orWhere('status', 'active');
+            })
             ->whereHas('profile', fn ($q) => $q->where('completion_percent', '>=', 40))
             ->whereNotIn('id', $actedIds)
             ->whereNotIn('id', $matchedIds)
@@ -40,6 +47,10 @@ class CuratedDiscoverService
 
     public function recordSignal(User $actor, User $target, string $action): ?array
     {
+        if ($actor->isDiscoverRestricted() || $target->isDiscoverRestricted()) {
+            return null;
+        }
+
         DiscoverSignal::updateOrCreate(
             ['actor_id' => $actor->id, 'target_id' => $target->id],
             ['action' => $action]

@@ -20,7 +20,7 @@ class DiscoverProfileResource extends JsonResource
     public function toArray(Request $request): array
     {
         $profile = $this->profile;
-        $reel = $this->introReel;
+        $reel = $this->relationLoaded('introReel') ? $this->introReel : null;
 
         return [
             'id' => $this->id,

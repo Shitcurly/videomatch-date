@@ -69,4 +69,13 @@ class StripeCheckoutService
             $occurrence->update(['status' => 'full']);
         }
     }
+
+    public function refundPayment(Booking $booking): void
+    {
+        Stripe::setApiKey(config('stripe.secret'));
+
+        \Stripe\Refund::create([
+            'payment_intent' => $booking->stripe_payment_intent_id,
+        ]);
+    }
 }

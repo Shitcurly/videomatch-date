@@ -5,6 +5,7 @@ import {
   Flag,
   HeartHandshake,
   MoreVertical,
+  ShieldCheck,
   ShieldX,
   User,
   Video,
@@ -22,26 +23,37 @@ const REPORT_REASONS: { value: string; label: string }[] = [
   { value: "other", label: "Something else" },
 ];
 
+export type BlockStatus = {
+  blocked_by_me: boolean;
+  has_blocked_me: boolean;
+};
+
 export function ThreadOptionsMenu({
   userId,
   userName,
   conversationId,
+  blockStatus,
   showCloseKindly = false,
   showVideoChat = false,
   onViewProfile,
   onVideoChat,
   onCloseKindly,
   onBlocked,
+  onUnblocked,
+  onBlockStatusChange,
 }: {
   userId: number;
   userName: string;
   conversationId?: number;
+  blockStatus?: BlockStatus | null;
   showCloseKindly?: boolean;
   showVideoChat?: boolean;
   onViewProfile?: () => void;
   onVideoChat?: () => void;
   onCloseKindly?: () => void;
   onBlocked?: () => void;
+  onUnblocked?: () => void;
+  onBlockStatusChange?: (status: BlockStatus) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [reporting, setReporting] = useState(false);
@@ -50,7 +62,33 @@ export function ThreadOptionsMenu({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const [localBlockStatus, setLocalBlockStatus] = useState<BlockStatus | null>(
+    blockStatus ?? null,
+  );
   const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setLocalBlockStatus(blockStatus ?? null);
+  }, [blockStatus]);
+
+  useEffect(() => {
+    if (blockStatus != null) return;
+
+    let active = true;
+    api
+      .getBlockStatus(userId)
+      .then((status) => {
+        if (active) {
+          setLocalBlockStatus(status);
+          onBlockStatusChange?.(status);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [userId, blockStatus, onBlockStatusChange]);
 
   useEffect(() => {
     if (!open) return;
@@ -69,17 +107,42 @@ export function ThreadOptionsMenu({
     fn?.();
   }
 
+  function applyBlockStatus(status: BlockStatus) {
+    setLocalBlockStatus(status);
+    onBlockStatusChange?.(status);
+  }
+
   async function handleBlock() {
     if (!confirm(`Block ${userName}? You will no longer see or hear from each other.`)) return;
     setBusy(true);
     setError(null);
     try {
       await api.blockUser(userId);
+      const status = { blocked_by_me: true, has_blocked_me: false };
+      applyBlockStatus(status);
       setDone("Blocked");
       onBlocked?.();
       setOpen(false);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Could not block user");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleUnblock() {
+    if (!confirm(`Unblock ${userName}? You will be able to message each other again.`)) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.unblockUser(userId);
+      const status = { blocked_by_me: false, has_blocked_me: localBlockStatus?.has_blocked_me ?? false };
+      applyBlockStatus(status);
+      setDone("Unblocked");
+      onUnblocked?.();
+      setOpen(false);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Could not unblock user");
     } finally {
       setBusy(false);
     }
@@ -95,6 +158,7 @@ export function ThreadOptionsMenu({
         details: details.trim() || undefined,
         conversation_id: conversationId,
       });
+      applyBlockStatus({ blocked_by_me: true, has_blocked_me: false });
       setDone("Report submitted");
       onBlocked?.();
       setOpen(false);
@@ -109,6 +173,8 @@ export function ThreadOptionsMenu({
   if (done) {
     return <span className="text-xs text-ink-muted">{done}</span>;
   }
+
+  const blockedByMe = localBlockStatus?.blocked_by_me ?? false;
 
   return (
     <div className="relative" ref={menuRef}>
@@ -136,7 +202,7 @@ export function ThreadOptionsMenu({
                   View profile
                 </button>
               )}
-              {showVideoChat && onVideoChat && (
+              {showVideoChat && onVideoChat && !blockedByMe && (
                 <button
                   type="button"
                   onClick={() => closeAnd(onVideoChat)}
@@ -156,23 +222,37 @@ export function ThreadOptionsMenu({
                   Close kindly
                 </button>
               )}
-              <button
-                type="button"
-                onClick={() => setReporting(true)}
-                className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm text-ink hover:bg-accent-soft/40"
-              >
-                <Flag size={15} className="text-ink-muted" />
-                Report {userName}
-              </button>
-              <button
-                type="button"
-                onClick={handleBlock}
-                disabled={busy}
-                className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm text-danger hover:bg-danger/10"
-              >
-                <ShieldX size={15} />
-                Block {userName}
-              </button>
+              {!blockedByMe && (
+                <button
+                  type="button"
+                  onClick={() => setReporting(true)}
+                  className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm text-ink hover:bg-accent-soft/40"
+                >
+                  <Flag size={15} className="text-ink-muted" />
+                  Report {userName}
+                </button>
+              )}
+              {blockedByMe ? (
+                <button
+                  type="button"
+                  onClick={handleUnblock}
+                  disabled={busy}
+                  className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm text-ink hover:bg-accent-soft/40"
+                >
+                  <ShieldCheck size={15} className="text-sage" />
+                  Unblock {userName}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleBlock}
+                  disabled={busy}
+                  className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm text-danger hover:bg-danger/10"
+                >
+                  <ShieldX size={15} />
+                  Block {userName}
+                </button>
+              )}
               {error && <p className="px-3 py-1 text-xs text-danger">{error}</p>}
             </>
           ) : (

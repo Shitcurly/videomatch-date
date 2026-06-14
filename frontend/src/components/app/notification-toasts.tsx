@@ -30,7 +30,7 @@ function ToastItem({
 }: {
   notification: {
     toastKey: string;
-    type: "match" | "meet_link" | "message" | "interest";
+    type: "match" | "meet_link" | "message" | "interest" | "support";
     title: string;
     body: string;
     href?: string | null;

@@ -10,6 +10,7 @@ use App\Http\Requests\Api\V1\RegisterRequest;
 use App\Http\Requests\Api\V1\SetPasswordRequest;
 use App\Models\User;
 use App\Services\GoogleAuthService;
+use App\Services\UserLoginTracker;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -19,6 +20,7 @@ use RuntimeException;
 
 class AuthController extends Controller
 {
+    public function __construct(private UserLoginTracker $loginTracker) {}
     public function register(RegisterRequest $request): JsonResponse
     {
         $data = $request->validated();
@@ -67,6 +69,8 @@ class AuthController extends Controller
                 'email' => ['These credentials do not match our records.'],
             ]);
         }
+
+        $this->ensureUserCanSignIn($user);
 
         return response()->json([
             'message' => 'Signed in successfully.',
@@ -244,6 +248,23 @@ class AuthController extends Controller
         ];
     }
 
+    private function ensureUserCanSignIn(User $user): void
+    {
+        if (($user->status ?? 'active') === 'banned') {
+            throw ValidationException::withMessages([
+                'email' => ['This account has been permanently suspended.'],
+            ]);
+        }
+
+        if (($user->status ?? 'active') === 'suspended') {
+            if ($user->suspended_until === null || $user->suspended_until->isFuture()) {
+                throw ValidationException::withMessages([
+                    'email' => ['This account is temporarily suspended.'],
+                ]);
+            }
+        }
+    }
+
     private function userNeedsOnboarding(User $user): bool
     {
         return ! $user->country_code || ! $user->ethnicity_slug || ! $user->timezone;
@@ -276,6 +297,8 @@ class AuthController extends Controller
         $expiresAt = now()->addMinutes($expirationMinutes);
 
         $token = $user->createToken($deviceName, ['*'], $expiresAt)->plainTextToken;
+
+        $this->loginTracker->record($user, $request);
 
         return [
             'token' => $token,

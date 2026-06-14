@@ -20,6 +20,9 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'admin.key' => \App\Http\Middleware\EnsureAdminApiKey::class,
+            'admin.access' => \App\Http\Middleware\EnsureAdminAccess::class,
+            'admin.user' => \App\Http\Middleware\EnsureAdminUser::class,
+            'admin.permission' => \App\Http\Middleware\EnsureAdminPermission::class,
             'verified.email' => \App\Http\Middleware\EnsureEmailVerified::class,
         ]);
 

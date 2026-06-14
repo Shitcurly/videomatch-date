@@ -8,13 +8,18 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class SafetyReport extends Model
 {
     protected $fillable = [
+        'moderation_case_id',
         'reporter_id',
         'reported_id',
         'conversation_id',
         'reason',
         'details',
         'status',
+        'priority',
+        'assigned_admin_id',
         'reviewed_at',
+        'reviewed_by_admin_id',
+        'internal_notes',
     ];
 
     protected function casts(): array
@@ -35,5 +40,20 @@ class SafetyReport extends Model
     public function conversation(): BelongsTo
     {
         return $this->belongsTo(Conversation::class);
+    }
+
+    public function assignedAdmin(): BelongsTo
+    {
+        return $this->belongsTo(AdminUser::class, 'assigned_admin_id');
+    }
+
+    public function reviewedByAdmin(): BelongsTo
+    {
+        return $this->belongsTo(AdminUser::class, 'reviewed_by_admin_id');
+    }
+
+    public function moderationCase(): BelongsTo
+    {
+        return $this->belongsTo(ModerationCase::class);
     }
 }

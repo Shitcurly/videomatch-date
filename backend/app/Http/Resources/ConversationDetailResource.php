@@ -15,7 +15,7 @@ class ConversationDetailResource extends JsonResource
         $match = $this->match;
         $otherId = $match->otherUserId($userId);
         $other = $match->user_one_id === $otherId ? $match->userOne : $match->userTwo;
-        $other->load(['profile', 'introReel']);
+        $other->load(['profile']);
 
         $messageCount = $this->messages_count ?? $this->messages()->count();
 

@@ -13,6 +13,7 @@ use App\Http\Resources\MessageResource;
 use App\Models\Conversation;
 use App\Models\ConversationPin;
 use App\Models\Message;
+use App\Services\HeuristicContentModerationService;
 use App\Services\InAppNotificationService;
 use App\Services\SafetyService;
 use Illuminate\Http\JsonResponse;
@@ -121,7 +122,14 @@ class ConversationController extends Controller
         }
 
         if ($markRead) {
-            $this->markMessagesRead($conversation, $request->user()->id);
+            $conversationId = $conversation->id;
+            $readerId = $request->user()->id;
+            defer(function () use ($conversationId, $readerId): void {
+                $fresh = Conversation::query()->find($conversationId);
+                if ($fresh) {
+                    $this->markMessagesRead($fresh, $readerId);
+                }
+            });
         }
 
         return response()->json([
@@ -211,6 +219,10 @@ class ConversationController extends Controller
         $message->load('replyTo');
         broadcast(new MessageSent($message, $recipientId));
 
+        defer(function () use ($message): void {
+            app(HeuristicContentModerationService::class)->scanMessage($message);
+        });
+
         $this->notifications->sendToId(
             $recipientId,
             'message',
@@ -285,6 +297,7 @@ class ConversationController extends Controller
             'attachment_mime' => $file->getClientMimeType(),
             'attachment_name' => $file->getClientOriginalName(),
             'attachment_size' => $file->getSize(),
+            'attachment_review_status' => $type === 'image' ? 'pending' : null,
         ]);
 
         $conversation->update(['last_message_at' => now()]);

@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Flag, HeartHandshake, MoreVertical, ShieldX } from "lucide-react";
+import { Flag, HeartHandshake, MoreVertical, ShieldCheck, ShieldX } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { Button } from "@/components/ui/button";
+import type { BlockStatus } from "@/components/chat/thread-options-menu";
 
 const REPORT_REASONS: { value: string; label: string }[] = [
   { value: "harassment", label: "Harassment or bullying" },
@@ -22,6 +23,7 @@ export function SafetyMenu({
   showCloseKindly = false,
   onCloseKindly,
   onBlocked,
+  onUnblocked,
 }: {
   userId: number;
   userName: string;
@@ -29,6 +31,7 @@ export function SafetyMenu({
   showCloseKindly?: boolean;
   onCloseKindly?: () => void;
   onBlocked?: () => void;
+  onUnblocked?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [reporting, setReporting] = useState(false);
@@ -37,7 +40,22 @@ export function SafetyMenu({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const [blockStatus, setBlockStatus] = useState<BlockStatus | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let active = true;
+    api
+      .getBlockStatus(userId)
+      .then((status) => {
+        if (active) setBlockStatus(status);
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [userId]);
 
   useEffect(() => {
     if (!open) return;
@@ -57,11 +75,31 @@ export function SafetyMenu({
     setError(null);
     try {
       await api.blockUser(userId);
+      setBlockStatus({ blocked_by_me: true, has_blocked_me: false });
       setDone("Blocked");
       onBlocked?.();
       setOpen(false);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Could not block user");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleUnblock() {
+    if (!confirm(`Unblock ${userName}? You will be able to message each other again.`)) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.unblockUser(userId);
+      setBlockStatus((prev) =>
+        prev ? { ...prev, blocked_by_me: false } : { blocked_by_me: false, has_blocked_me: false },
+      );
+      setDone("Unblocked");
+      onUnblocked?.();
+      setOpen(false);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Could not unblock user");
     } finally {
       setBusy(false);
     }
@@ -77,6 +115,7 @@ export function SafetyMenu({
         details: details.trim() || undefined,
         conversation_id: conversationId,
       });
+      setBlockStatus({ blocked_by_me: true, has_blocked_me: false });
       setDone("Report submitted");
       onBlocked?.();
       setOpen(false);
@@ -91,6 +130,8 @@ export function SafetyMenu({
   if (done) {
     return <span className="text-xs text-ink-muted">{done}</span>;
   }
+
+  const blockedByMe = blockStatus?.blocked_by_me ?? false;
 
   return (
     <div className="relative" ref={menuRef}>
@@ -121,23 +162,37 @@ export function SafetyMenu({
                   Close kindly
                 </button>
               )}
-              <button
-                type="button"
-                onClick={() => setReporting(true)}
-                className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm text-ink hover:bg-accent-soft/40"
-              >
-                <Flag size={15} className="text-ink-muted" />
-                Report {userName}
-              </button>
-              <button
-                type="button"
-                onClick={handleBlock}
-                disabled={busy}
-                className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm text-danger hover:bg-danger/10"
-              >
-                <ShieldX size={15} />
-                Block {userName}
-              </button>
+              {!blockedByMe && (
+                <button
+                  type="button"
+                  onClick={() => setReporting(true)}
+                  className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm text-ink hover:bg-accent-soft/40"
+                >
+                  <Flag size={15} className="text-ink-muted" />
+                  Report {userName}
+                </button>
+              )}
+              {blockedByMe ? (
+                <button
+                  type="button"
+                  onClick={handleUnblock}
+                  disabled={busy}
+                  className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm text-ink hover:bg-accent-soft/40"
+                >
+                  <ShieldCheck size={15} className="text-sage" />
+                  Unblock {userName}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleBlock}
+                  disabled={busy}
+                  className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm text-danger hover:bg-danger/10"
+                >
+                  <ShieldX size={15} />
+                  Block {userName}
+                </button>
+              )}
               {error && <p className="px-3 py-1 text-xs text-danger">{error}</p>}
             </>
           ) : (

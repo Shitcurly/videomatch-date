@@ -5,6 +5,8 @@ import { DrawerPanel } from "@/components/chat/drawer-panel";
 import { MeetLinkPanel } from "@/components/chat/meet-link-panel";
 import { ProfilePeek } from "@/components/chat/profile-peek";
 import { ThreadHeader } from "@/components/chat/thread-header";
+import type { BlockStatus } from "@/components/chat/thread-options-menu";
+import { Button } from "@/components/ui/button";
 import { MessageList } from "@/components/chat/message-list";
 import { ThreadComposer } from "@/components/chat/thread-composer";
 import { ThreadHeaderSkeleton, ThreadSkeleton } from "@/components/chat/chat-skeletons";
@@ -26,6 +28,7 @@ import {
   dispatchChatMessage,
   messageFromBroadcast,
   messageToSentPayload,
+  replayBufferedMessages,
   type MessageSentPayload,
 } from "@/lib/chat-realtime";
 import { ECHO_RECONNECTED_EVENT, isEchoEnabled } from "@/lib/echo";
@@ -33,6 +36,9 @@ import { useConversationChannel } from "@/hooks/use-conversation-channel";
 import { useEchoConnection } from "@/hooks/use-echo-connection";
 import { useChatRealtime } from "@/providers/chat-realtime-provider";
 import { usePresence } from "@/providers/presence-provider";
+import { readThreadCache, writeThreadCache } from "@/lib/chat-thread-cache";
+
+const INITIAL_THREAD_LIMIT = 35;
 
 type MessagesThreadProps = {
   conversationId: number;
@@ -59,6 +65,7 @@ export function MessagesThread({
   const [profileOpen, setProfileOpen] = useState(false);
   const [videoOpen, setVideoOpen] = useState(false);
   const [editingMessageId, setEditingMessageId] = useState<number | null>(null);
+  const [blockStatus, setBlockStatus] = useState<BlockStatus | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const listScrollRef = useRef<HTMLDivElement>(null);
@@ -72,6 +79,7 @@ export function MessagesThread({
   const pollBackoffUntilRef = useRef(0);
   const loadGenerationRef = useRef(0);
   const initialLoadDoneRef = useRef(false);
+  const pollNewMessagesRef = useRef<() => void>(() => {});
   const echoConnection = useEchoConnection();
   const wsConnected = echoConnection === "connected";
   const echoConfigured = isEchoEnabled();
@@ -99,6 +107,21 @@ export function MessagesThread({
       }, 800),
     [conversationId, clearUnread],
   );
+
+  const refreshBlockStatus = useCallback(async () => {
+    const otherId = detail?.other_user.id;
+    if (!otherId) {
+      setBlockStatus(null);
+      return;
+    }
+
+    try {
+      const status = await api.getBlockStatus(otherId);
+      setBlockStatus(status);
+    } catch {
+      setBlockStatus(null);
+    }
+  }, [detail?.other_user.id]);
 
   const reconcileMessage = useCallback(
     (msg: Message) => {
@@ -151,7 +174,17 @@ export function MessagesThread({
           return next;
         }
 
-        if (seenMessageIdsRef.current.has(msg.id)) return prev;
+        if (seenMessageIdsRef.current.has(msg.id)) {
+          const exists = prev.some((m) => m.id === msg.id);
+          if (exists) {
+            return prev.map((m) =>
+              m.id === msg.id
+                ? { ...m, ...msg, delivery_status: "sent" as const }
+                : m,
+            );
+          }
+          // Seen in refs but missing from UI — re-insert.
+        }
 
         seenMessageIdsRef.current.add(msg.id);
         if (msg.id > lastMessageIdRef.current) {
@@ -160,8 +193,19 @@ export function MessagesThread({
         return [...prev, { ...msg, delivery_status: "sent" }];
       });
 
-      if (!msg.is_mine && isNew) {
-        debouncedMarkRead();
+      if (isNew && msg.id > 0) {
+        if (!msg.is_mine) {
+          debouncedMarkRead();
+          setBlockStatus((prev) =>
+            prev?.has_blocked_me ? { ...prev, has_blocked_me: false } : prev,
+          );
+        } else {
+          setBlockStatus((prev) =>
+            prev && (prev.has_blocked_me || prev.blocked_by_me)
+              ? { ...prev, has_blocked_me: false, blocked_by_me: false }
+              : prev,
+          );
+        }
       }
     },
     [debouncedMarkRead],
@@ -240,6 +284,8 @@ export function MessagesThread({
   useChatRealtime(conversationId, reconcileMessage);
 
   useEffect(() => {
+    replayBufferedMessages(conversationId, reconcileMessage, currentUserId);
+
     const onChatMessage = (event: Event) => {
       const payload = (event as CustomEvent<MessageSentPayload>).detail;
       if (!payload || payload.conversation_id !== conversationId) return;
@@ -290,11 +336,16 @@ export function MessagesThread({
     }
   }
 
-  const loadThreadInitial = useCallback(() => {
+  const loadThreadInitial = useCallback((hasCached = false) => {
     const generation = ++loadGenerationRef.current;
-    setLoadingMessages(true);
+    if (!hasCached) {
+      setLoadingMessages(true);
+    }
     api
-      .getMessages(conversationId)
+      .getMessages(conversationId, {
+        markRead: false,
+        limit: INITIAL_THREAD_LIMIT,
+      })
       .then((r) => {
         if (generation !== loadGenerationRef.current) return;
 
@@ -305,15 +356,22 @@ export function MessagesThread({
             seenClientIds: seenClientIdsRef.current,
             lastMessageId: lastMessageIdRef,
           });
+          writeThreadCache(conversationId, merged, r.meta?.has_more ?? false);
           return merged;
         });
         setHasMoreOlder(r.meta?.has_more ?? false);
         initialLoadDoneRef.current = true;
+
+        replayBufferedMessages(conversationId, reconcileMessage, currentUserId);
       })
       .catch(() => setError("Could not load messages"))
       .finally(() => {
         if (generation === loadGenerationRef.current) {
           setLoadingMessages(false);
+          void pollNewMessagesRef.current();
+          window.setTimeout(() => {
+            void refreshBlockStatus();
+          }, 0);
         }
       });
 
@@ -323,7 +381,7 @@ export function MessagesThread({
       .then((r) => setDetail(r.data))
       .catch(() => setError("Could not load conversation"))
       .finally(() => setLoadingDetail(false));
-  }, [conversationId]);
+  }, [conversationId, currentUserId, reconcileMessage, refreshBlockStatus]);
 
   const pollNewMessages = useCallback(() => {
     if (pollInFlightRef.current) return;
@@ -356,6 +414,8 @@ export function MessagesThread({
         pollInFlightRef.current = false;
       });
   }, [conversationId, reconcileMessage, debouncedMarkRead]);
+
+  pollNewMessagesRef.current = pollNewMessages;
 
   const loadOlderMessages = useCallback(async () => {
     const oldest = messages.find((m) => m.id > 0);
@@ -409,19 +469,62 @@ export function MessagesThread({
     setHasMoreOlder(false);
     setError(null);
     setSuggestions([]);
+    setStarters([]);
     setEditingMessageId(null);
     const savedDraft = getDraft(conversationId);
     setBody(savedDraft);
-    loadThreadInitial();
-    api.getStarters(conversationId).then((r) => setStarters(r.data)).catch(() => {});
-    api
-      .getSuggestions(conversationId)
-      .then((r) => setSuggestions(r.data))
-      .catch(() => {});
+
+    const cached = readThreadCache(conversationId);
+    if (cached) {
+      const cachedMessages = cached.messages.map((m) => ({
+        ...m,
+        delivery_status: "sent" as const,
+      }));
+      setMessages(cachedMessages);
+      syncThreadMessageRefs(cachedMessages, {
+        seenMessageIds: seenMessageIdsRef.current,
+        seenClientIds: seenClientIdsRef.current,
+        lastMessageId: lastMessageIdRef,
+      });
+      setHasMoreOlder(cached.hasMoreOlder);
+      initialLoadDoneRef.current = true;
+      setLoadingMessages(false);
+      replayBufferedMessages(conversationId, reconcileMessage, currentUserId);
+    } else {
+      setMessages([]);
+      setLoadingMessages(true);
+    }
+
+    loadThreadInitial(!!cached);
 
     api.markConversationRead(conversationId).catch(() => {});
     clearUnread(conversationId);
-  }, [conversationId, loadThreadInitial, clearUnread]);
+  }, [conversationId, loadThreadInitial, clearUnread, reconcileMessage]);
+
+  useEffect(() => {
+    if (loadingMessages || !conversationId) return;
+
+    let active = true;
+    const timer = window.setTimeout(() => {
+      api
+        .getStarters(conversationId)
+        .then((r) => {
+          if (active) setStarters(r.data);
+        })
+        .catch(() => {});
+      api
+        .getSuggestions(conversationId)
+        .then((r) => {
+          if (active) setSuggestions(r.data);
+        })
+        .catch(() => {});
+    }, 0);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [conversationId, loadingMessages]);
 
   useEffect(() => {
     debouncedSaveDraft(conversationId, body);
@@ -442,13 +545,14 @@ export function MessagesThread({
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") {
         syncMissedMessages();
+        void refreshBlockStatus();
       }
     });
 
     return () => {
       window.removeEventListener(ECHO_RECONNECTED_EVENT, syncMissedMessages);
     };
-  }, [pollNewMessages]);
+  }, [pollNewMessages, refreshBlockStatus]);
 
   useEffect(() => {
     if (loadingOlderRef.current) return;
@@ -491,6 +595,7 @@ export function MessagesThread({
         });
         reconcileMessage(res.data);
         dispatchChatMessage(messageToSentPayload(res.data, conversationId));
+        void refreshBlockStatus();
         clearDraft(conversationId);
       } catch (e) {
         setMessages((prev) =>
@@ -503,7 +608,7 @@ export function MessagesThread({
         setError(e instanceof ApiError ? e.message : "Send failed");
       }
     },
-    [conversationId, currentUserId, detail?.closed_at, replyingTo, reconcileMessage],
+    [conversationId, currentUserId, detail?.closed_at, replyingTo, reconcileMessage, refreshBlockStatus],
   );
 
   async function send(text?: string) {
@@ -563,6 +668,22 @@ export function MessagesThread({
 
   const closed = !!detail?.closed_at;
 
+  useEffect(() => {
+    void refreshBlockStatus();
+  }, [refreshBlockStatus]);
+
+  async function handleUnblockFromBanner() {
+    if (!detail?.other_user.id) return;
+    try {
+      await api.unblockUser(detail.other_user.id);
+      setBlockStatus((prev) =>
+        prev ? { ...prev, blocked_by_me: false } : { blocked_by_me: false, has_blocked_me: false },
+      );
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Could not unblock user");
+    }
+  }
+
   return (
     <div className="flex min-h-[70vh] min-w-0 flex-1 flex-col">
       <div className="flex min-w-0 flex-1 flex-col">
@@ -578,10 +699,35 @@ export function MessagesThread({
             onOpenContext={() => setProfileOpen(true)}
             onVideoChat={() => setVideoOpen(true)}
             onCloseKindly={() => void closeKindly()}
+            blockStatus={blockStatus}
+            onBlockStatusChange={setBlockStatus}
             onBlocked={() => {
               window.location.href = "/messages";
             }}
+            onUnblocked={() => setBlockStatus((prev) =>
+              prev ? { ...prev, blocked_by_me: false } : { blocked_by_me: false, has_blocked_me: false },
+            )}
           />
+        )}
+
+        {blockStatus?.blocked_by_me && detail && (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-accent-soft bg-surface px-4 py-3 text-sm">
+            <p className="text-ink-muted">
+              You blocked {detail.other_user.first_name}. Unblock to message again.
+            </p>
+            <Button size="sm" variant="secondary" onClick={() => void handleUnblockFromBanner()}>
+              Unblock
+            </Button>
+          </div>
+        )}
+
+        {blockStatus?.has_blocked_me &&
+          !blockStatus.blocked_by_me &&
+          detail &&
+          !messages.some((m) => m.id > 0) && (
+          <div className="mb-3 rounded-2xl border border-accent-soft bg-surface px-4 py-3 text-sm text-ink-muted">
+            {detail.other_user.first_name} has blocked you. You cannot send messages in this chat.
+          </div>
         )}
 
         <GlassPanel className="mt-4 flex min-h-0 flex-1 flex-col lg:max-h-[calc(100vh-14rem)]">

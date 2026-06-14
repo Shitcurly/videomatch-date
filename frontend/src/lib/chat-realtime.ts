@@ -15,6 +15,38 @@ export type MessageSentPayload = {
   reply_to?: Message["reply_to"];
 };
 
+const MAX_BUFFER_PER_CONVERSATION = 100;
+const conversationMessageBuffer = new Map<number, Map<number, MessageSentPayload>>();
+
+function bufferChatMessage(payload: MessageSentPayload): void {
+  let byId = conversationMessageBuffer.get(payload.conversation_id);
+  if (!byId) {
+    byId = new Map();
+    conversationMessageBuffer.set(payload.conversation_id, byId);
+  }
+
+  byId.set(payload.id, payload);
+
+  if (byId.size > MAX_BUFFER_PER_CONVERSATION) {
+    const oldest = [...byId.keys()].sort((a, b) => a - b)[0];
+    if (oldest != null) byId.delete(oldest);
+  }
+}
+
+/** Replay WS messages that arrived while the thread was not mounted or missed dedupe. */
+export function replayBufferedMessages(
+  conversationId: number,
+  onMessage: (message: Message) => void,
+  currentUserId?: number,
+): void {
+  const byId = conversationMessageBuffer.get(conversationId);
+  if (!byId || byId.size === 0) return;
+
+  for (const payload of [...byId.values()].sort((a, b) => a.id - b.id)) {
+    onMessage(messageFromBroadcast(payload, currentUserId));
+  }
+}
+
 export function messageFromBroadcast(
   payload: MessageSentPayload,
   currentUserId?: number,
@@ -57,6 +89,8 @@ const recentDispatchedKeys = new Set<string>();
 
 export function dispatchChatMessage(payload: MessageSentPayload): void {
   if (typeof window === "undefined") return;
+
+  bufferChatMessage(payload);
 
   const key = `${payload.conversation_id}:${payload.id}`;
   if (recentDispatchedKeys.has(key)) return;

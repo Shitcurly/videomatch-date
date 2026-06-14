@@ -10,6 +10,7 @@ class UserProfile extends Model
     protected $fillable = [
         'user_id',
         'avatar_path',
+        'avatar_review_status',
         'headline',
         'bio',
         'birth_date',

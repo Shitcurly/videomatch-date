@@ -1,4 +1,4 @@
-export type NotificationType = "match" | "meet_link" | "message" | "interest";
+export type NotificationType = "match" | "meet_link" | "message" | "interest" | "support";
 
 export type InboxNotification = {
   id: string;
@@ -57,6 +57,8 @@ export function notificationIcon(type: NotificationType): string {
       return "◉";
     case "interest":
       return "♡";
+    case "support":
+      return "◎";
     default:
       return "✉";
   }

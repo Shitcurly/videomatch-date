@@ -389,6 +389,14 @@ export const api = {
       body: JSON.stringify({ target_id }),
     }),
 
+  getBlockedUsers: () =>
+    request<{
+      data: { user_id: number; first_name: string; blocked_at: string }[];
+    }>("/api/v1/safety/blocks"),
+  getBlockStatus: (userId: number) =>
+    request<{ blocked_by_me: boolean; has_blocked_me: boolean }>(
+      `/api/v1/safety/block/${userId}/status`,
+    ),
   blockUser: (userId: number) =>
     request<{ message: string }>("/api/v1/safety/block", {
       method: "POST",
@@ -398,7 +406,7 @@ export const api = {
     request<{ message: string }>(`/api/v1/safety/block/${userId}`, {
       method: "DELETE",
     }),
-  reportUser: (payload: {
+    reportUser: (payload: {
     user_id: number;
     reason: string;
     details?: string;
@@ -408,6 +416,25 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+
+  submitSupportTicket: (payload: {
+    subject: string;
+    body: string;
+    category?: string;
+  }) =>
+    request<{
+      message: string;
+      data: { id: number; ticket_number: string; status: string };
+    }>("/api/v1/support/tickets", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  getSupportTickets: () =>
+    request<{ data: SupportTicketSummary[] }>("/api/v1/support/tickets"),
+
+  getSupportTicket: (id: number) =>
+    request<{ data: SupportTicketDetail }>(`/api/v1/support/tickets/${id}`),
 
   getNotifications: () =>
     request<{ data: AppNotificationItem[]; unread_count: number }>("/api/v1/notifications"),
@@ -421,9 +448,30 @@ export const api = {
     }),
 };
 
+export type SupportTicketSummary = {
+  id: number;
+  ticket_number: string;
+  subject: string;
+  body: string;
+  category: string;
+  status: string;
+  priority: string;
+  created_at: string | null;
+  resolved_at: string | null;
+};
+
+export type SupportTicketDetail = SupportTicketSummary & {
+  replies: {
+    id: number;
+    body: string;
+    admin_name: string | null;
+    created_at: string | null;
+  }[];
+};
+
 export type AppNotificationItem = {
   id: string;
-  type: "match" | "meet_link" | "message" | "interest";
+  type: "match" | "meet_link" | "message" | "interest" | "support";
   title: string;
   body: string;
   href: string | null;
