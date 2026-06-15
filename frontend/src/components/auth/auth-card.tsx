@@ -10,6 +10,8 @@ export function AuthCard({
   footer,
   wide,
   center,
+  compact,
+  noMotion,
   className,
 }: {
   title: string;
@@ -18,22 +20,33 @@ export function AuthCard({
   footer?: React.ReactNode;
   wide?: boolean;
   center?: boolean;
+  compact?: boolean;
+  noMotion?: boolean;
   className?: string;
 }) {
+  const motionProps = noMotion
+    ? { initial: { opacity: 0 }, animate: { opacity: 1 } }
+    : { initial: { opacity: 0, y: 22 }, animate: { opacity: 1, y: 0 } };
+
   return (
     <motion.article
-      initial={{ opacity: 0, y: 22 }}
-      animate={{ opacity: 1, y: 0 }}
+      {...motionProps}
       transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
       className={cn(
-        "auth-card w-full rounded-3xl p-8 sm:p-10",
+        "auth-card w-full rounded-3xl",
+        compact ? "p-5 sm:p-6" : "p-8 sm:p-10",
         wide ? "max-w-lg" : "max-w-md",
         center && "text-center",
         className,
       )}
     >
-      <header className={cn("mb-8", center && "mx-auto max-w-sm")}>
-        <h1 className="font-display text-[1.75rem] leading-tight tracking-tight text-[var(--auth-text)] sm:text-3xl">
+      <header className={cn(compact ? "mb-4" : "mb-8", center && "mx-auto max-w-sm")}>
+        <h1
+          className={cn(
+            "font-display leading-tight tracking-tight text-[var(--auth-text)]",
+            compact ? "text-2xl sm:text-[1.65rem]" : "text-[1.75rem] sm:text-3xl",
+          )}
+        >
           {title}
         </h1>
         {subtitle ? (

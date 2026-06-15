@@ -6,6 +6,7 @@ import {
   ThreadOptionsMenu,
   type BlockStatus,
 } from "@/components/chat/thread-options-menu";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import type { ConversationDetail } from "@/lib/api";
 
 type ThreadHeaderProps = {
@@ -38,20 +39,11 @@ export function ThreadHeader({
   onBlockStatusChange,
 }: ThreadHeaderProps) {
   const avatar = detail ? (
-    <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-accent-soft">
-      {detail.other_user.avatar_url ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={detail.other_user.avatar_url}
-          alt={`${detail.other_user.first_name}'s avatar`}
-          className="h-full w-full object-cover"
-        />
-      ) : (
-        <div className="flex h-full items-center justify-center font-display text-accent">
-          {detail.other_user.first_name[0]}
-        </div>
-      )}
-    </div>
+    <UserAvatar
+      src={detail.other_user.avatar_url}
+      name={detail.other_user.first_name}
+      size="md"
+    />
   ) : null;
 
   const presenceRow = presenceLabel ? (
@@ -64,9 +56,9 @@ export function ThreadHeader({
         {showBackOnMobile && (
           <Link
             href="/messages"
-            className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink lg:hidden"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-accent-soft/50 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent lg:hidden"
           >
-            <ArrowLeft size={18} aria-hidden />
+            <ArrowLeft size={20} aria-hidden />
             <span className="sr-only">Back to inbox</span>
           </Link>
         )}

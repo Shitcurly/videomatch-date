@@ -184,6 +184,8 @@ class ConversationInboxTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.match_source', 'salon')
             ->assertJsonPath('data.other_user.first_name', 'Bob')
+            ->assertJsonPath('data.viewer.id', $alice->id)
+            ->assertJsonPath('data.viewer.first_name', $alice->first_name)
             ->assertJsonPath('data.conversation_health.label', 'Your turn to reply');
     }
 }

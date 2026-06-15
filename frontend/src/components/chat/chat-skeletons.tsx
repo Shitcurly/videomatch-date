@@ -38,9 +38,13 @@ export function InboxSkeleton({ rows = 5 }: { rows?: number }) {
 export function MessageBubbleSkeleton({ align }: { align: "start" | "end" }) {
   return (
     <div
-      className={cn("flex", align === "end" ? "justify-end" : "justify-start")}
+      className={cn(
+        "flex items-end gap-2",
+        align === "end" ? "flex-row-reverse" : "flex-row",
+      )}
       aria-hidden
     >
+      <Shimmer className="h-8 w-8 shrink-0 rounded-full" />
       <Shimmer
         className={cn(
           "h-10 rounded-2xl",

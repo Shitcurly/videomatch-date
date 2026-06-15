@@ -191,6 +191,10 @@ Route::prefix('v1')->group(function (): void {
                 ->middleware('admin.permission:salons.update');
             Route::patch('/salons/{id}', [SalonAdminController::class, 'update'])
                 ->middleware('admin.permission:salons.update');
+            Route::post('/salons/{id}/image', [SalonAdminController::class, 'uploadImage'])
+                ->middleware('admin.permission:salons.update');
+            Route::delete('/salons/{id}/image', [SalonAdminController::class, 'removeImage'])
+                ->middleware('admin.permission:salons.update');
             Route::delete('/salons/{id}', [SalonAdminController::class, 'destroy'])
                 ->middleware('admin.permission:salons.update');
             Route::post('/salons/sync-occurrences', [SalonAdminController::class, 'syncOccurrences'])

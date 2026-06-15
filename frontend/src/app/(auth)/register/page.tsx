@@ -108,6 +108,8 @@ export default function RegisterPage() {
   return (
     <AuthCard
       wide
+      compact
+      noMotion
       title="Begin your introduction"
       subtitle={
         <>
@@ -117,13 +119,13 @@ export default function RegisterPage() {
       }
     >
       <SocialAuth redirect="/profile" />
-      <AuthDivider label="or register with email" />
+      <AuthDivider label="or register with email" compact />
 
       {error && <AuthAlert message={error} />}
 
-      <form className={cn("space-y-4", error && "mt-5")} onSubmit={handleSubmit}>
-        <AuthSection title="Account">
-          <div className="grid gap-4 sm:grid-cols-2">
+      <form className={cn("space-y-2.5", error && "mt-3")} onSubmit={handleSubmit}>
+        <AuthSection title="Account" compact>
+          <div className="grid gap-3 sm:grid-cols-2">
             <AuthField label="First name" name="first_name" required autoComplete="given-name" />
             <AuthField label="Last name" name="last_name" required autoComplete="family-name" />
           </div>
@@ -135,38 +137,42 @@ export default function RegisterPage() {
             autoComplete="email"
             placeholder="you@example.com"
           />
-          <AuthField
-            label="Password"
-            name="password"
-            type="password"
-            required
-            minLength={8}
-            autoComplete="new-password"
-          />
-          <AuthField
-            label="Confirm password"
-            name="password_confirmation"
-            type="password"
-            required
-            autoComplete="new-password"
-          />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <AuthField
+              label="Password"
+              name="password"
+              type="password"
+              required
+              minLength={8}
+              autoComplete="new-password"
+            />
+            <AuthField
+              label="Confirm password"
+              name="password_confirmation"
+              type="password"
+              required
+              autoComplete="new-password"
+            />
+          </div>
         </AuthSection>
 
-        <AuthSection title="About you">
-          <AuthSelect
-            label="Country"
-            name="country_code"
-            required
-            loading={loading}
-            options={countries.map((c) => ({ value: c.code, label: c.name }))}
-          />
-          <AuthSelect
-            label="Ethnicity"
-            name="ethnicity_slug"
-            required
-            loading={loading}
-            options={ethnicities.map((e) => ({ value: e.slug, label: e.name }))}
-          />
+        <AuthSection title="About you" compact>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <AuthSelect
+              label="Country"
+              name="country_code"
+              required
+              loading={loading}
+              options={countries.map((c) => ({ value: c.code, label: c.name }))}
+            />
+            <AuthSelect
+              label="Ethnicity"
+              name="ethnicity_slug"
+              required
+              loading={loading}
+              options={ethnicities.map((e) => ({ value: e.slug, label: e.name }))}
+            />
+          </div>
           <AuthSelect
             label="Timezone"
             name="timezone"
@@ -183,7 +189,7 @@ export default function RegisterPage() {
           {busy ? "Creating account…" : loading ? "Loading options…" : "Create account"}
         </AuthButton>
 
-        <p className="text-center text-xs leading-relaxed text-[var(--auth-text-muted)]">
+        <p className="text-center text-[11px] leading-snug text-[var(--auth-text-muted)]">
           By continuing, you agree to our community guidelines and authentic presence standards.
         </p>
       </form>

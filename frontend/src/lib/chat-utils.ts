@@ -17,6 +17,15 @@ export function shouldShowMessageTimestamp(
   return minutesBetweenMessages(current.created_at, previous.created_at) > 5;
 }
 
+export function shouldShowMessageAvatar(
+  current: { user_id: number; created_at: string },
+  previous: { user_id: number; created_at: string } | null,
+): boolean {
+  if (!previous) return true;
+  if (current.user_id !== previous.user_id) return true;
+  return minutesBetweenMessages(current.created_at, previous.created_at) > 5;
+}
+
 export function formatChatTime(iso: string): string {
   const date = new Date(iso);
   const now = new Date();

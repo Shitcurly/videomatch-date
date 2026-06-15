@@ -14,6 +14,7 @@ export class AdminApiError extends Error {
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = getAdminToken();
+  const isFormData = options.body instanceof FormData;
 
   let res: Response;
   try {
@@ -21,7 +22,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       ...options,
       headers: {
         Accept: "application/json",
-        "Content-Type": "application/json",
+        ...(isFormData ? {} : { "Content-Type": "application/json" }),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...options.headers,
       },
@@ -258,6 +259,7 @@ export type AdminSalonRow = {
   price_formatted: string;
   capacity: number;
   is_active: boolean;
+  image_url: string | null;
   upcoming_occurrences: number;
   next_occurrence_at: string | null;
 };
@@ -630,6 +632,21 @@ export const adminApi = {
       method: "PATCH",
       body: JSON.stringify(body),
     }),
+
+  uploadSalonImage: (id: number, file: File) => {
+    const form = new FormData();
+    form.append("image", file);
+    return request<{ message: string; data: AdminSalonRow }>(
+      `/api/v1/admin/salons/${id}/image`,
+      { method: "POST", body: form },
+    );
+  },
+
+  removeSalonImage: (id: number) =>
+    request<{ message: string; data: AdminSalonRow }>(
+      `/api/v1/admin/salons/${id}/image`,
+      { method: "DELETE" },
+    ),
 
   deactivateSalon: (id: number) =>
     request<{ message: string }>(`/api/v1/admin/salons/${id}`, {

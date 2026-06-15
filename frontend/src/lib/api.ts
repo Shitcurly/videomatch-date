@@ -528,6 +528,11 @@ export type Conversation = {
 export type ConversationDetail = Conversation & {
   message_count: number;
   other_user: DiscoverProfile;
+  viewer?: {
+    id: number;
+    first_name: string | null;
+    avatar_url: string | null;
+  };
   conversation_health: {
     label: string;
     tone: "warm" | "cool" | "muted";

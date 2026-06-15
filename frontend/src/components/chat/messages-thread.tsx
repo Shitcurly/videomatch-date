@@ -49,7 +49,7 @@ export function MessagesThread({
   conversationId,
   showBackOnMobile = true,
 }: MessagesThreadProps) {
-  const { userId: currentUserId } = useSession();
+  const { userId: currentUserId, user } = useSession();
   const { clearUnread } = useMessagesInbox();
   const [messages, setMessages] = useState<ClientMessage[]>([]);
   const [detail, setDetail] = useState<ConversationDetail | null>(null);
@@ -742,6 +742,21 @@ export function MessagesThread({
               hasMoreOlder={hasMoreOlder}
               bottomRef={bottomRef}
               scrollRef={listScrollRef}
+              participants={
+                detail
+                  ? {
+                      me: {
+                        first_name:
+                          detail.viewer?.first_name ?? user?.first_name ?? null,
+                        avatar_url: detail.viewer?.avatar_url ?? null,
+                      },
+                      other: {
+                        first_name: detail.other_user.first_name,
+                        avatar_url: detail.other_user.avatar_url,
+                      },
+                    }
+                  : null
+              }
               onReply={setReplyingTo}
               onToggleReaction={(id, emoji) => void toggleReaction(id, emoji)}
               onRetryMessage={(m) => void retryMessage(m as ClientMessage)}

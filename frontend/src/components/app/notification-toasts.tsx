@@ -14,7 +14,7 @@ export function NotificationToasts() {
   const { toasts, dismissToast } = useNotifications();
 
   return (
-    <div className="pointer-events-none fixed bottom-4 right-4 z-50 flex w-full max-w-sm flex-col gap-2 px-4 sm:px-0">
+    <div className="pointer-events-none fixed z-50 flex w-full max-w-sm flex-col gap-2 px-4 max-md:bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] max-md:left-0 max-md:right-0 max-md:mx-auto bottom-4 right-4 sm:px-0">
       <AnimatePresence mode="popLayout">
         {toasts.slice(0, 3).map((n) => (
           <ToastItem key={n.toastKey} notification={n} onDismiss={dismissToast} />

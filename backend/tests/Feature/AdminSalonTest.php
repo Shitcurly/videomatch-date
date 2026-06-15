@@ -124,4 +124,44 @@ class AdminSalonTest extends TestCase
             ])
             ->assertForbidden();
     }
+
+    public function test_admin_can_upload_and_remove_salon_image(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+
+        $salon = Salon::create([
+            'slug' => 'image-salon',
+            'title' => 'Image Salon',
+            'day_of_week' => 3,
+            'start_time' => '18:00:00',
+            'end_time' => '19:00:00',
+            'timezone' => 'America/New_York',
+            'price_cents' => 1500,
+            'capacity' => 24,
+            'is_active' => true,
+        ]);
+
+        $token = $this->admin->createToken('test')->plainTextToken;
+        $file = \Illuminate\Http\UploadedFile::fake()->image('salon-cover.jpg', 1200, 800);
+
+        $this->withToken($token)
+            ->post("/api/v1/admin/salons/{$salon->id}/image", [
+                'image' => $file,
+            ])
+            ->assertOk()
+            ->assertJsonPath('message', 'Representative image updated.')
+            ->assertJsonStructure(['data' => ['image_url']]);
+
+        $salon->refresh();
+        $this->assertNotNull($salon->image_path);
+        \Illuminate\Support\Facades\Storage::disk('public')->assertExists($salon->image_path);
+
+        $this->withToken($token)
+            ->deleteJson("/api/v1/admin/salons/{$salon->id}/image")
+            ->assertOk()
+            ->assertJsonPath('message', 'Representative image removed.')
+            ->assertJsonPath('data.image_url', null);
+
+        $this->assertNull($salon->fresh()->image_path);
+    }
 }

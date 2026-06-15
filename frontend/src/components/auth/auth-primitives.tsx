@@ -29,9 +29,15 @@ export function AuthAlert({
   );
 }
 
-export function AuthDivider({ label = "or continue with email" }: { label?: string }) {
+export function AuthDivider({
+  label = "or continue with email",
+  compact,
+}: {
+  label?: string;
+  compact?: boolean;
+}) {
   return (
-    <div className="relative my-6 flex items-center gap-4">
+    <div className={cn("relative flex items-center gap-4", compact ? "my-3" : "my-6")}>
       <span className="h-px flex-1 bg-[var(--auth-border)]" />
       <span className="shrink-0 text-xs uppercase tracking-wider text-[var(--auth-text-muted)]">
         {label}
@@ -166,12 +172,19 @@ export function AuthLink({
 export function AuthSection({
   title,
   children,
+  compact,
 }: {
   title: string;
   children: React.ReactNode;
+  compact?: boolean;
 }) {
   return (
-    <div className="auth-section space-y-4 rounded-2xl border border-[var(--auth-border)] p-4">
+    <div
+      className={cn(
+        "auth-section rounded-2xl border border-[var(--auth-border)]",
+        compact ? "space-y-3 p-3 sm:p-3.5" : "space-y-4 p-4",
+      )}
+    >
       <p className="text-xs font-medium uppercase tracking-[0.14em] text-[var(--auth-text-muted)]">
         {title}
       </p>

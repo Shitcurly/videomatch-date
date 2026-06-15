@@ -5,6 +5,7 @@ namespace App\Http\Resources;
 use App\Models\Conversation;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\Storage;
 
 /** @mixin Conversation */
 class ConversationDetailResource extends JsonResource
@@ -24,8 +25,23 @@ class ConversationDetailResource extends JsonResource
         return array_merge($base, [
             'message_count' => $messageCount,
             'other_user' => (new DiscoverProfileResource($other, $this->contextReasons($match->source)))->resolve($request),
+            'viewer' => $this->viewerSummary($request),
             'conversation_health' => $this->healthLabel($messageCount, $base['your_turn'] ?? false),
         ]);
+    }
+
+    private function viewerSummary(Request $request): array
+    {
+        $viewer = $request->user();
+        $viewer->loadMissing('profile');
+
+        return [
+            'id' => $viewer->id,
+            'first_name' => $viewer->first_name,
+            'avatar_url' => $viewer->profile?->avatar_path
+                ? Storage::disk('public')->url($viewer->profile->avatar_path)
+                : null,
+        ];
     }
 
     /** @return string[] */

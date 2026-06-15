@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { APP_NAV } from "@/lib/app-nav";
+import { APP_NAV, isNavItemActive } from "@/lib/app-nav";
 import { cn } from "@/lib/utils";
 
 type AppNavLinksProps = {
@@ -27,9 +27,7 @@ export function AppNavLinks({
           onClick={onNavigate}
           className={cn(
             "text-sm transition-colors",
-            pathname === item.href ||
-              pathname.startsWith(item.href + "/") ||
-              (item.href === "/messages" && pathname === "/matches")
+            isNavItemActive(pathname, item.href)
               ? "font-medium text-ink"
               : "text-ink-muted hover:text-ink",
             linkClassName,

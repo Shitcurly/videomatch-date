@@ -11,11 +11,13 @@ export function MessageReactions({
   onToggle,
   align,
   interactive = true,
+  className,
 }: {
   reactions: MessageReaction[];
   onToggle: (emoji: string) => void;
   align: "start" | "end";
   interactive?: boolean;
+  className?: string;
 }) {
   const [pickerOpen, setPickerOpen] = useState(false);
 
@@ -26,6 +28,7 @@ export function MessageReactions({
       className={cn(
         "mt-1 flex flex-wrap items-center gap-1",
         align === "end" ? "justify-end" : "justify-start",
+        className,
       )}
     >
       {reactions.map((r) =>

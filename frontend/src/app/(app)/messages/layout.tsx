@@ -14,7 +14,7 @@ function MessagesLayoutInner({ children }: { children: React.ReactNode }) {
     <div
       className={cn(
         "mx-auto w-full max-w-6xl",
-        "lg:grid lg:min-h-[calc(100vh-8rem)] lg:grid-cols-[minmax(280px,300px)_minmax(0,1fr)]",
+        "lg:grid lg:min-h-[calc(100dvh-10rem)] lg:grid-cols-[minmax(280px,300px)_minmax(0,1fr)]",
       )}
     >
       <MessagesInbox className={cn(isThread && "max-lg:hidden")} />

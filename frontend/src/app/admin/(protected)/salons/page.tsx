@@ -8,6 +8,8 @@ import {
   type AdminSalonRow,
   type SalonFormPayload,
 } from "@/lib/admin-api";
+import { SalonImageField } from "@/components/admin/salon-image-field";
+import { salonImageUrl } from "@/lib/salon-images";
 import { AdminButton } from "@/components/admin/ui/button";
 import { Badge } from "@/components/admin/ui/badge";
 import { Card } from "@/components/admin/ui/card";
@@ -57,6 +59,8 @@ export default function AdminSalonsPage() {
   const [form, setForm] = useState<SalonFormPayload>(EMPTY_FORM);
   const [createOpen, setCreateOpen] = useState(false);
   const [createForm, setCreateForm] = useState<SalonFormPayload>(EMPTY_FORM);
+  const [createImageFile, setCreateImageFile] = useState<File | null>(null);
+  const [imageBusy, setImageBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -107,6 +111,45 @@ export default function AdminSalonsPage() {
     if (selectedId) loadDetail(selectedId);
   }, [selectedId, loadDetail]);
 
+  async function uploadSalonImage(salonId: number, file: File) {
+    setImageBusy(true);
+    setError(null);
+    try {
+      const res = await adminApi.uploadSalonImage(salonId, file);
+      setMessage(res.message);
+      loadSalons();
+      if (selectedId === salonId) {
+        loadDetail(salonId);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Image upload failed");
+      throw e;
+    } finally {
+      setImageBusy(false);
+    }
+  }
+
+  async function removeSalonImage(salonId: number) {
+    if (!confirm("Remove the representative image? A placeholder will be shown instead.")) {
+      return;
+    }
+
+    setImageBusy(true);
+    setError(null);
+    try {
+      const res = await adminApi.removeSalonImage(salonId);
+      setMessage(res.message);
+      loadSalons();
+      if (selectedId === salonId) {
+        loadDetail(salonId);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Image removal failed");
+    } finally {
+      setImageBusy(false);
+    }
+  }
+
   async function saveSalon() {
     if (!selectedId) return;
     setBusy(true);
@@ -127,13 +170,34 @@ export default function AdminSalonsPage() {
   async function createSalon() {
     setBusy(true);
     setError(null);
+    setMessage(null);
     try {
       const res = await adminApi.createSalon(createForm);
-      setMessage(res.message);
+      const imageFile = createImageFile;
+
       setCreateOpen(false);
       setCreateForm(EMPTY_FORM);
+      setCreateImageFile(null);
       loadSalons();
       setSelectedId(res.data.id);
+
+      if (imageFile) {
+        try {
+          const imageRes = await adminApi.uploadSalonImage(res.data.id, imageFile);
+          setMessage(`${res.message} ${imageRes.message}`);
+          loadSalons();
+          loadDetail(res.data.id);
+        } catch (e) {
+          setMessage(res.message);
+          setError(
+            e instanceof Error
+              ? `Salon created, but image upload failed: ${e.message}`
+              : "Salon created, but image upload failed.",
+          );
+        }
+      } else {
+        setMessage(res.message);
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Create failed");
     } finally {
@@ -242,8 +306,20 @@ export default function AdminSalonsPage() {
                 }`}
               >
                 <div className="flex items-center gap-2">
-                  <p className="truncate text-sm font-medium text-white">{salon.title}</p>
-                  {!salon.is_active && <Badge variant="warning">Inactive</Badge>}
+                  <div className="h-10 w-14 shrink-0 overflow-hidden rounded-md border border-slate-700 bg-slate-900">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={salonImageUrl(salon.slug, salon.image_url)}
+                      alt=""
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <p className="truncate text-sm font-medium text-white">{salon.title}</p>
+                      {!salon.is_active && <Badge variant="warning">Inactive</Badge>}
+                    </div>
+                  </div>
                 </div>
                 <p className="mt-1 text-xs text-slate-500">{salon.schedule_label}</p>
                 <p className="mt-1 text-xs text-slate-500">
@@ -259,6 +335,16 @@ export default function AdminSalonsPage() {
             <Card className="p-4">
               <h2 className="text-lg font-semibold text-white">{selected.title}</h2>
               <p className="mt-1 text-sm text-slate-400">{selected.schedule_label}</p>
+
+              <div className="mt-4 border-b border-slate-800 pb-4">
+                <SalonImageField
+                  slug={selected.slug}
+                  imageUrl={selected.image_url}
+                  busy={imageBusy || busy}
+                  onUpload={(file) => uploadSalonImage(selected.id, file)}
+                  onRemove={() => removeSalonImage(selected.id)}
+                />
+              </div>
 
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 <label className="block text-sm">
@@ -479,12 +565,27 @@ export default function AdminSalonsPage() {
         )}
       </div>
 
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+      <Dialog
+        open={createOpen}
+        onOpenChange={(open) => {
+          setCreateOpen(open);
+          if (!open) {
+            setCreateImageFile(null);
+          }
+        }}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>New salon</DialogTitle>
           </DialogHeader>
           <div className="space-y-3 p-4 pt-0">
+            <SalonImageField
+              slug={createForm.slug?.trim() || "new-salon"}
+              imageUrl={null}
+              pendingFile={createImageFile}
+              onPendingFileChange={setCreateImageFile}
+              busy={busy}
+            />
             <label className="block text-sm">
               <span className="text-slate-500">Title</span>
               <Input

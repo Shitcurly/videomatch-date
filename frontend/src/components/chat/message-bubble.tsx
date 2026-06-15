@@ -129,7 +129,7 @@ export function MessageBubble({
     return (
       <div
         className={cn(
-          "max-w-[min(85%,42rem)] rounded-2xl px-4 py-2.5 text-sm italic text-ink-muted",
+          "w-max max-w-full min-w-0 rounded-2xl px-4 py-2.5 text-sm italic text-ink-muted",
           m.is_mine ? "bg-accent/20" : "border border-accent-soft bg-surface/80",
         )}
       >
@@ -141,7 +141,7 @@ export function MessageBubble({
   return (
     <div
       className={cn(
-        "max-w-[min(85%,42rem)] rounded-2xl px-4 py-2.5 text-sm leading-relaxed",
+        "w-max max-w-full min-w-0 rounded-2xl px-4 py-2.5 text-sm leading-relaxed",
         m.type === "system"
           ? "mx-auto bg-accent-soft/50 text-center text-ink-muted"
           : m.is_mine
@@ -153,7 +153,7 @@ export function MessageBubble({
       )}
     >
       <ReplyQuote message={m} />
-      {m.body}
+      <p className="whitespace-pre-wrap break-words">{m.body}</p>
       {m.edited_at && (
         <span className="mt-1 block text-[10px] opacity-60">Edited</span>
       )}

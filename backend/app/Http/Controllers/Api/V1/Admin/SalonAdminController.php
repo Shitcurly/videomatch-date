@@ -10,6 +10,7 @@ use App\Services\AdminActionLogger;
 use App\Services\SalonOccurrenceService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -144,6 +145,56 @@ class SalonAdminController extends Controller
         $this->audit->log($request, 'salon.deactivated', 'salon', $salon->id);
 
         return response()->json(['message' => 'Salon deactivated.']);
+    }
+
+    public function uploadImage(Request $request, int $id): JsonResponse
+    {
+        $salon = Salon::findOrFail($id);
+
+        $request->validate([
+            'image' => [
+                'required',
+                'image',
+                'mimes:jpeg,jpg,png,webp',
+                'max:5120',
+            ],
+        ], [
+            'image.required' => 'Choose an image to upload.',
+            'image.image' => 'The file must be an image.',
+            'image.mimes' => 'Use a JPEG, PNG, or WebP image.',
+            'image.max' => 'The image must be 5 MB or smaller.',
+        ]);
+
+        if ($salon->image_path) {
+            Storage::disk('public')->delete($salon->image_path);
+        }
+
+        $path = $request->file('image')->store('salons/'.$salon->id, 'public');
+        $salon->update(['image_path' => $path]);
+
+        $this->audit->log($request, 'salon.image_updated', 'salon', $salon->id);
+
+        return response()->json([
+            'message' => 'Representative image updated.',
+            'data' => new SalonResource($salon->fresh()),
+        ]);
+    }
+
+    public function removeImage(Request $request, int $id): JsonResponse
+    {
+        $salon = Salon::findOrFail($id);
+
+        if ($salon->image_path) {
+            Storage::disk('public')->delete($salon->image_path);
+            $salon->update(['image_path' => null]);
+        }
+
+        $this->audit->log($request, 'salon.image_removed', 'salon', $salon->id);
+
+        return response()->json([
+            'message' => 'Representative image removed.',
+            'data' => new SalonResource($salon->fresh()),
+        ]);
     }
 
     public function syncOccurrences(Request $request): JsonResponse

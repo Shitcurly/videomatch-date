@@ -12,7 +12,7 @@ const highlights = [
 
 export function AuthHeroPanel() {
   return (
-    <div className="relative hidden min-h-screen flex-col justify-between overflow-hidden p-10 xl:p-14 lg:flex">
+    <div className="relative hidden h-full min-h-0 flex-col justify-between overflow-hidden p-10 xl:p-14 lg:flex">
       <div className="absolute inset-0">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img

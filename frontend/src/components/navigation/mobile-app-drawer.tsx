@@ -1,0 +1,123 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Menu, X } from "lucide-react";
+import { AppNavLinks } from "@/components/navigation/app-nav-links";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { signOut } from "@/lib/auth";
+import { cn } from "@/lib/utils";
+
+type MobileAppDrawerProps = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  completionPercent?: number;
+};
+
+export function MobileAppDrawer({
+  open,
+  onOpenChange,
+  completionPercent,
+}: MobileAppDrawerProps) {
+  const pathname = usePathname();
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    onOpenChange(false);
+  }, [pathname, onOpenChange]);
+
+  useEffect(() => {
+    if (!open) return;
+
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") onOpenChange(false);
+    }
+
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prev;
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open, onOpenChange]);
+
+  return (
+    <>
+      <button
+        type="button"
+        className="inline-flex h-11 w-11 items-center justify-center rounded-full text-ink transition-colors hover:bg-accent-soft/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent md:hidden"
+        onClick={() => onOpenChange(!open)}
+        aria-label={open ? "Close menu" : "Open menu"}
+        aria-expanded={open}
+        aria-controls="app-mobile-drawer"
+      >
+        {open ? <X size={22} aria-hidden /> : <Menu size={22} aria-hidden />}
+      </button>
+
+      {open && (
+        <div className="fixed inset-0 z-50 md:hidden" role="presentation">
+          <button
+            type="button"
+            className="absolute inset-0 bg-black/35 backdrop-blur-[2px]"
+            aria-label="Close menu"
+            onClick={() => onOpenChange(false)}
+          />
+          <div
+            id="app-mobile-drawer"
+            ref={panelRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="App navigation"
+            className="absolute inset-y-0 right-0 flex w-[min(100%,20rem)] flex-col glass-panel border-l border-accent-soft/60 shadow-[var(--shadow-lift)] safe-area-inset-r"
+          >
+            <div className="flex items-center justify-between border-b border-accent-soft/50 px-4 py-4">
+              <p className="font-display text-lg text-ink">Menu</p>
+              <button
+                type="button"
+                onClick={() => onOpenChange(false)}
+                className="inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-accent-soft/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                aria-label="Close menu"
+              >
+                <X size={20} aria-hidden />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-4 py-4">
+              <AppNavLinks
+                className="flex flex-col gap-1"
+                linkClassName="min-h-11 rounded-xl px-3 py-2.5 text-base"
+                onNavigate={() => onOpenChange(false)}
+              />
+            </div>
+
+            <div className="space-y-3 border-t border-accent-soft/50 px-4 py-4 safe-area-inset-b">
+              {completionPercent !== undefined && (
+                <p className="text-xs text-ink-muted">Profile {completionPercent}% complete</p>
+              )}
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-ink-muted">Theme</span>
+                <ThemeToggle />
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenChange(false);
+                  void signOut();
+                }}
+                className={cn(
+                  "flex min-h-11 w-full items-center rounded-xl px-3 text-left text-sm text-ink-muted",
+                  "hover:bg-accent-soft/40 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                )}
+              >
+                Sign out
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

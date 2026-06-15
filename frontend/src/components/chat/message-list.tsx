@@ -6,13 +6,26 @@ import { MessageActionSheet } from "@/components/chat/message-action-sheet";
 import { MessageBubble } from "@/components/chat/message-bubble";
 import { MessageEditForm } from "@/components/chat/message-edit-form";
 import { MessageReactions } from "@/components/chat/message-reactions";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import {
   formatMessageTime,
   groupMessagesByDay,
+  shouldShowMessageAvatar,
   shouldShowMessageTimestamp,
 } from "@/lib/chat-utils";
 import type { Message } from "@/lib/api";
 import { cn } from "@/lib/utils";
+
+export type MessageListParticipants = {
+  me: {
+    first_name: string | null;
+    avatar_url: string | null;
+  };
+  other: {
+    first_name: string;
+    avatar_url: string | null;
+  };
+};
 
 type MessageListProps = {
   messages: Message[];
@@ -20,6 +33,7 @@ type MessageListProps = {
   otherTyping: boolean;
   loadingOlder: boolean;
   hasMoreOlder: boolean;
+  participants?: MessageListParticipants | null;
   bottomRef: React.RefObject<HTMLDivElement | null>;
   scrollRef?: React.RefObject<HTMLDivElement | null>;
   onReply: (message: Message) => void;
@@ -52,6 +66,7 @@ export function MessageList({
   onSaveEdit,
   onCancelEdit,
   onDeleteMessage,
+  participants,
 }: MessageListProps) {
   const internalScrollRef = useRef<HTMLDivElement>(null);
   const containerRef = scrollRef ?? internalScrollRef;
@@ -103,7 +118,21 @@ export function MessageList({
           <div className="space-y-3">
             {group.messages.map((m, index) => {
               const previous = index > 0 ? group.messages[index - 1] : null;
+              const previousForAvatar =
+                previous?.type === "system"
+                  ? group.messages
+                      .slice(0, index)
+                      .reverse()
+                      .find((msg) => msg.type !== "system") ?? null
+                  : previous;
               const showTime = shouldShowMessageTimestamp(m, previous);
+              const showAvatar =
+                !!participants &&
+                shouldShowMessageAvatar(m, previousForAvatar);
+              const sender = m.is_mine ? participants?.me : participants?.other;
+              const senderName = m.is_mine
+                ? participants?.me.first_name?.trim() || "You"
+                : participants?.other.first_name ?? "Them";
 
               if (m.type === "system") {
                 return (
@@ -135,8 +164,8 @@ export function MessageList({
 
                   <div
                     className={cn(
-                      "flex items-center gap-1",
-                      m.is_mine && "flex-row-reverse",
+                      "flex max-w-[min(92%,44rem)] items-end gap-2",
+                      m.is_mine ? "flex-row-reverse" : "flex-row",
                     )}
                     onTouchStart={() => !closed && startLongPress(m)}
                     onTouchEnd={clearLongPress}
@@ -151,31 +180,51 @@ export function MessageList({
                       }
                     }}
                   >
-                    {editingMessageId === m.id ? (
-                      <MessageEditForm
-                        initialBody={m.body}
-                        saving={savingEdit}
-                        onSave={(body) => onSaveEdit?.(m.id, body)}
-                        onCancel={() => onCancelEdit?.()}
-                      />
-                    ) : (
-                      <MessageBubble
-                        message={m}
-                        showReceipt
-                        onRetry={() => onRetryMessage(m)}
-                      />
-                    )}
-                    {editingMessageId !== m.id && (
-                      <MessageActionBar
-                        message={m}
-                        closed={closed}
-                        onReply={() => onReply(m)}
-                        onReact={(emoji) => onToggleReaction(m.id, emoji)}
-                        onEdit={() => onStartEdit?.(m)}
-                        onDelete={() => onDeleteMessage?.(m)}
-                        className="hidden opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 lg:flex"
-                      />
-                    )}
+                    {participants ? (
+                      showAvatar ? (
+                        <UserAvatar
+                          src={sender?.avatar_url}
+                          name={senderName}
+                          size="sm"
+                          className="self-end"
+                        />
+                      ) : (
+                        <div className="h-8 w-8 shrink-0" aria-hidden />
+                      )
+                    ) : null}
+
+                    <div
+                      className={cn(
+                        "inline-flex min-w-0 max-w-full items-center gap-1",
+                        m.is_mine && "flex-row-reverse",
+                      )}
+                    >
+                      {editingMessageId === m.id ? (
+                        <MessageEditForm
+                          initialBody={m.body}
+                          saving={savingEdit}
+                          onSave={(body) => onSaveEdit?.(m.id, body)}
+                          onCancel={() => onCancelEdit?.()}
+                        />
+                      ) : (
+                        <MessageBubble
+                          message={m}
+                          showReceipt
+                          onRetry={() => onRetryMessage(m)}
+                        />
+                      )}
+                      {editingMessageId !== m.id && (
+                        <MessageActionBar
+                          message={m}
+                          closed={closed}
+                          onReply={() => onReply(m)}
+                          onReact={(emoji) => onToggleReaction(m.id, emoji)}
+                          onEdit={() => onStartEdit?.(m)}
+                          onDelete={() => onDeleteMessage?.(m)}
+                          className="hidden opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 lg:flex"
+                        />
+                      )}
+                    </div>
                   </div>
                   {!m.deleted_at && (
                     <MessageReactions
@@ -183,6 +232,7 @@ export function MessageList({
                       onToggle={(emoji) => onToggleReaction(m.id, emoji)}
                       align={m.is_mine ? "end" : "start"}
                       interactive={!closed}
+                      className={cn(participants && (m.is_mine ? "mr-10" : "ml-10"))}
                     />
                   )}
                 </div>
@@ -193,13 +243,22 @@ export function MessageList({
       ))}
 
       {otherTyping && !closed && (
-        <div
-          className="mr-auto flex max-w-[60%] items-center gap-1 rounded-2xl border border-accent-soft bg-surface px-4 py-3"
-          aria-label="Typing"
-        >
+        <div className="flex items-end gap-2">
+          {participants ? (
+            <UserAvatar
+              src={participants.other.avatar_url}
+              name={participants.other.first_name}
+              size="sm"
+            />
+          ) : null}
+          <div
+            className="flex max-w-[60%] items-center gap-1 rounded-2xl border border-accent-soft bg-surface px-4 py-3"
+            aria-label="Typing"
+          >
           <span className="h-1.5 w-1.5 motion-reduce:animate-none animate-bounce rounded-full bg-ink-muted [animation-delay:-0.3s]" />
           <span className="h-1.5 w-1.5 motion-reduce:animate-none animate-bounce rounded-full bg-ink-muted [animation-delay:-0.15s]" />
           <span className="h-1.5 w-1.5 motion-reduce:animate-none animate-bounce rounded-full bg-ink-muted" />
+          </div>
         </div>
       )}
       <div ref={bottomRef} />

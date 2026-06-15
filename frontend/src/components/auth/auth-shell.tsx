@@ -1,15 +1,20 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { Logo } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { AuthHeroPanel } from "@/components/auth/auth-hero-panel";
+import { cn } from "@/lib/utils";
 
 export function AuthShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const tallForm = pathname === "/register";
+
   return (
-    <div className="auth-experience min-h-screen lg:grid lg:grid-cols-2">
+    <div className="auth-experience grid h-full min-h-0 grid-rows-[minmax(0,1fr)] overflow-hidden lg:grid-cols-2">
       <AuthHeroPanel />
 
-      <div className="relative flex min-h-screen flex-col">
+      <div className="relative grid h-full min-h-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden">
         <div className="pointer-events-none absolute inset-0 overflow-hidden lg:hidden" aria-hidden>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -22,7 +27,12 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
           <div className="auth-aurora-blob auth-aurora-blob-b right-0 bottom-0" />
         </div>
 
-        <header className="relative z-10 flex items-center justify-between p-5 sm:p-6">
+        <header
+          className={cn(
+            "relative z-10 flex shrink-0 items-center justify-between",
+            tallForm ? "p-4 sm:p-5" : "p-5 sm:p-6",
+          )}
+        >
           <div className="lg:hidden">
             <Logo href="/" priority nameClassName="auth-mobile-logo" />
           </div>
@@ -31,9 +41,14 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="relative z-10 flex flex-1 flex-col items-center justify-center px-5 py-8 sm:px-8 lg:px-10 xl:px-14">
+        <div
+          className={cn(
+            "auth-main-scroll relative z-10 flex min-h-0 flex-col items-center overflow-x-hidden overflow-y-auto overscroll-contain",
+            tallForm ? "justify-start px-5 py-2 sm:px-8 lg:px-10 xl:px-14" : "justify-center px-5 py-4 sm:px-8 lg:px-10 xl:px-14",
+          )}
+        >
           {children}
-        </main>
+        </div>
       </div>
     </div>
   );
