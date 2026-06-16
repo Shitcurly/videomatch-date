@@ -81,6 +81,8 @@ export type AuthUser = {
   has_google: boolean;
   has_password_login: boolean;
   email_verified: boolean;
+  membership_tier: "guest" | "member" | "atelier";
+  membership_tier_label: string;
 };
 
 export type ProfileData = {
@@ -164,6 +166,27 @@ export type Booking = {
   occurrence: SalonOccurrence | null;
 };
 
+export type MembershipPlan = {
+  tier: "member" | "atelier";
+  label: string;
+  amount_cents: number;
+  price_formatted: string;
+};
+
+export type MembershipStatus = {
+  tier: "guest" | "member" | "atelier";
+  tier_label: string;
+  is_paid: boolean;
+  stripe_enabled: boolean;
+  plans: MembershipPlan[];
+  subscription: {
+    status: string;
+    tier: string;
+    current_period_end: string | null;
+    cancelled_at: string | null;
+  } | null;
+};
+
 export const api = {
   logout: () =>
     request<{ message: string }>("/api/v1/auth/logout", { method: "POST" }),
@@ -234,6 +257,15 @@ export const api = {
       `/api/v1/salons/${slug}`,
       { auth: false },
     ),
+  getPaymentConfig: () =>
+    request<{
+      data: {
+        stripe_enabled: boolean;
+        currency: string;
+        provider: "stripe_checkout" | "dev_mode";
+        message: string;
+      };
+    }>("/api/v1/payments/config", { auth: false }),
   getBookings: () => request<{ data: Booking[] }>("/api/v1/bookings"),
   checkout: (occurrence_id: number) =>
     request<{
@@ -252,6 +284,26 @@ export const api = {
     }),
   cancelBooking: (id: number) =>
     request<{ message: string }>(`/api/v1/bookings/${id}`, { method: "DELETE" }),
+
+  getMembership: () =>
+    request<{ data: MembershipStatus }>("/api/v1/membership"),
+  checkoutMembership: (tier: "member" | "atelier") =>
+    request<{
+      message: string;
+      checkout_url: string | null;
+      dev_mode: boolean;
+      data?: MembershipStatus;
+    }>("/api/v1/membership/checkout", {
+      method: "POST",
+      body: JSON.stringify({ tier }),
+    }),
+  confirmMembership: (session_id: string) =>
+    request<{ data: MembershipStatus }>("/api/v1/membership/confirm", {
+      method: "POST",
+      body: JSON.stringify({ session_id }),
+    }),
+  openMembershipPortal: () =>
+    request<{ portal_url: string }>("/api/v1/membership/portal", { method: "POST" }),
 
   getDiscoverToday: () =>
     request<{ data: DiscoverProfile[]; meta: { limit: number; remaining: number } }>(

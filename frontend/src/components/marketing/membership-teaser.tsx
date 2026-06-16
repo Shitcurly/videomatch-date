@@ -59,8 +59,8 @@ export function MembershipTeaser() {
 
         <div className="mt-10 text-center">
           {ready && authed ? (
-            <Link href="/dashboard">
-              <Button size="lg">Go to your atelier</Button>
+            <Link href="/settings/membership">
+              <Button size="lg">View membership plans</Button>
             </Link>
           ) : (
             <Link href="/register">

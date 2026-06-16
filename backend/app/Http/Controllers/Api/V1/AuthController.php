@@ -245,6 +245,8 @@ class AuthController extends Controller
             'has_google' => (bool) $user->google_id,
             'has_password_login' => $user->hasPasswordLogin(),
             'email_verified' => $user->hasVerifiedEmail(),
+            'membership_tier' => $user->membership_tier ?? 'guest',
+            'membership_tier_label' => $user->membershipTierLabel(),
         ];
     }
 

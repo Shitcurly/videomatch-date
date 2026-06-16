@@ -25,6 +25,8 @@ use NotificationChannels\WebPush\HasPushSubscriptions;
     'country_code',
     'ethnicity_slug',
     'timezone',
+    'membership_tier',
+    'stripe_customer_id',
     'email_verified_at',
     'status',
     'suspended_until',
@@ -79,6 +81,25 @@ class User extends Authenticatable implements MustVerifyEmail
     public function bookings(): HasMany
     {
         return $this->hasMany(Booking::class);
+    }
+
+    public function membershipSubscription(): HasOne
+    {
+        return $this->hasOne(MembershipSubscription::class)->latestOfMany();
+    }
+
+    public function membershipTierLabel(): string
+    {
+        return match ($this->membership_tier ?? 'guest') {
+            'member' => 'Member',
+            'atelier' => 'Atelier',
+            default => 'Guest',
+        };
+    }
+
+    public function hasPaidMembership(): bool
+    {
+        return in_array($this->membership_tier ?? 'guest', ['member', 'atelier'], true);
     }
 
     public function isShadowbanned(): bool

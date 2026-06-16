@@ -2,9 +2,12 @@
 
 namespace App\Services;
 
+use App\Mail\BookingReceiptMail;
 use App\Models\Booking;
 use App\Models\SalonOccurrence;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Stripe\Checkout\Session;
 use Stripe\Stripe;
 
@@ -50,32 +53,106 @@ class StripeCheckoutService
         return $session->url;
     }
 
-    public function markBookingPaid(Booking $booking, ?string $paymentIntentId = null): void
+    public function markBookingPaid(Booking $booking, ?string $paymentIntentId = null): bool
     {
-        if ($booking->status === 'paid') {
+        $wasPaid = $booking->status === 'paid';
+
+        $result = DB::transaction(function () use ($booking, $paymentIntentId) {
+            $locked = Booking::query()->lockForUpdate()->find($booking->id);
+            if (! $locked || $locked->status === 'paid') {
+                return true;
+            }
+
+            $occurrence = SalonOccurrence::query()
+                ->lockForUpdate()
+                ->find($locked->salon_occurrence_id);
+
+            if (! $occurrence || $occurrence->seatsAvailable() <= 0) {
+                if ($paymentIntentId && $this->isConfigured()) {
+                    $this->refundPaymentIntent($paymentIntentId);
+                }
+
+                $locked->update(['status' => 'cancelled']);
+
+                return false;
+            }
+
+            $locked->update([
+                'status' => 'paid',
+                'stripe_payment_intent_id' => $paymentIntentId,
+                'paid_at' => now(),
+            ]);
+
+            $occurrence->increment('seats_booked');
+
+            if ($occurrence->fresh()->seatsAvailable() <= 0) {
+                $occurrence->update(['status' => 'full']);
+            }
+
+            return true;
+        });
+
+        $booking->refresh();
+
+        if ($result && ! $wasPaid && $booking->status === 'paid') {
+            $this->sendBookingReceipt($booking);
+        }
+
+        return $result;
+    }
+
+    private function sendBookingReceipt(Booking $booking): void
+    {
+        try {
+            $booking->loadMissing(['user', 'occurrence.salon']);
+            if ($booking->user?->email) {
+                Mail::to($booking->user->email)->send(new BookingReceiptMail($booking));
+            }
+        } catch (\Throwable) {
+            // Non-blocking.
+        }
+    }
+
+    public function releaseSeatForRefund(Booking $booking): void
+    {
+        if ($booking->status !== 'paid') {
             return;
         }
 
-        $booking->update([
-            'status' => 'paid',
-            'stripe_payment_intent_id' => $paymentIntentId,
-            'paid_at' => now(),
-        ]);
+        DB::transaction(function () use ($booking) {
+            $occurrence = SalonOccurrence::query()
+                ->lockForUpdate()
+                ->find($booking->salon_occurrence_id);
 
-        $occurrence = $booking->occurrence;
-        $occurrence->increment('seats_booked');
+            if (! $occurrence) {
+                return;
+            }
 
-        if ($occurrence->seatsAvailable() <= 0) {
-            $occurrence->update(['status' => 'full']);
-        }
+            if ($occurrence->seats_booked > 0) {
+                $occurrence->decrement('seats_booked');
+            }
+
+            if ($occurrence->status === 'full' && $occurrence->seatsAvailable() > 0) {
+                $occurrence->update(['status' => 'scheduled']);
+            }
+        });
     }
 
     public function refundPayment(Booking $booking): void
     {
+        if (! $booking->stripe_payment_intent_id) {
+            return;
+        }
+
+        $this->refundPaymentIntent($booking->stripe_payment_intent_id);
+    }
+
+    private function refundPaymentIntent(string $paymentIntentId): void
+    {
         Stripe::setApiKey(config('stripe.secret'));
 
         \Stripe\Refund::create([
-            'payment_intent' => $booking->stripe_payment_intent_id,
+            'payment_intent' => $paymentIntentId,
         ]);
     }
 }

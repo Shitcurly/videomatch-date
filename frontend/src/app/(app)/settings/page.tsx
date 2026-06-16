@@ -22,6 +22,19 @@ export default function SettingsPage() {
         <AppearanceSettings />
       </GlassPanel>
 
+      <GlassPanel className="mt-6 p-6 md:p-8">
+        <h2 className="font-display text-xl text-ink">Membership</h2>
+        <p className="mt-2 text-sm text-ink-muted">
+          Upgrade to Member or Atelier for unlimited salons and premium features.
+        </p>
+        <Link
+          href="/settings/membership"
+          className="mt-4 inline-flex text-sm font-medium text-accent hover:underline"
+        >
+          Manage membership →
+        </Link>
+      </GlassPanel>
+
       <SetPasswordSettings />
 
       <SupportForm />

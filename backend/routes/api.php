@@ -16,6 +16,8 @@ use App\Http\Controllers\Api\V1\Admin\SalonAdminController;
 use App\Http\Controllers\Api\V1\AppealController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BookingController;
+use App\Http\Controllers\Api\V1\MembershipController;
+use App\Http\Controllers\Api\V1\PaymentConfigController;
 use App\Http\Controllers\Api\V1\ConversationController;
 use App\Http\Controllers\Api\V1\DiscoverController;
 use App\Http\Controllers\Api\V1\EmailVerificationController;
@@ -45,6 +47,7 @@ Route::prefix('v1')->group(function (): void {
     Route::get('/salons', [SalonController::class, 'index']);
     Route::get('/salons/{slug}', [SalonController::class, 'show']);
     Route::get('/salons/{slug}/occurrences', [SalonController::class, 'occurrences']);
+    Route::get('/payments/config', [PaymentConfigController::class, 'show']);
 
     Route::prefix('reference')->group(function (): void {
         Route::get('/countries', [ReferenceDataController::class, 'countries']);
@@ -97,6 +100,11 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/bookings/checkout', [BookingController::class, 'checkout']);
         Route::post('/bookings/confirm', [BookingController::class, 'confirm']);
         Route::delete('/bookings/{id}', [BookingController::class, 'cancelPending']);
+
+        Route::get('/membership', [MembershipController::class, 'show']);
+        Route::post('/membership/checkout', [MembershipController::class, 'checkout']);
+        Route::post('/membership/confirm', [MembershipController::class, 'confirm']);
+        Route::post('/membership/portal', [MembershipController::class, 'portal']);
 
         Route::get('/discover/today', [DiscoverController::class, 'today']);
         Route::post('/discover/{targetId}/action', [DiscoverController::class, 'action'])

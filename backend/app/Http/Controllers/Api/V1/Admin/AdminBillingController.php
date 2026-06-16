@@ -67,6 +67,7 @@ class AdminBillingController extends Controller
         }
 
         $this->stripe->refundPayment($booking);
+        $this->stripe->releaseSeatForRefund($booking);
 
         $booking->update(['status' => 'refunded']);
 

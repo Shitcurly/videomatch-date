@@ -20,6 +20,14 @@ export function SalonDetailContent({ slug }: { slug: string }) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [checkingOut, setCheckingOut] = useState(false);
+  const [paymentNote, setPaymentNote] = useState<string | null>(null);
+
+  useEffect(() => {
+    api
+      .getPaymentConfig()
+      .then((r) => setPaymentNote(r.data.message))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (!slug) return;
@@ -117,7 +125,8 @@ export function SalonDetailContent({ slug }: { slug: string }) {
       <GlassPanel className="mt-8 p-8">
         <h2 className="font-display text-xl text-ink">Choose a date</h2>
         <p className="mt-2 text-sm text-ink-muted">
-          {salon.price_formatted} per seat · secure checkout
+          {salon.price_formatted} per seat
+          {paymentNote ? ` · ${paymentNote}` : " · secure checkout"}
         </p>
 
         <ul className="mt-6 space-y-3">

@@ -1,0 +1,97 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Booking;
+use App\Models\Salon;
+use App\Models\SalonOccurrence;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
+use Tests\TestCase;
+
+class BookingPaymentTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_checkout_marks_paid_in_dev_mode(): void
+    {
+        config(['stripe.secret' => null, 'stripe.webhook_secret' => null]);
+
+        $user = User::factory()->create();
+        $occurrence = $this->createBookableOccurrence();
+
+        Sanctum::actingAs($user);
+
+        $this->postJson('/api/v1/bookings/checkout', [
+            'occurrence_id' => $occurrence->id,
+        ])
+            ->assertOk()
+            ->assertJsonPath('dev_mode', true)
+            ->assertJsonPath('data.status', 'paid');
+
+        $this->assertDatabaseHas('bookings', [
+            'user_id' => $user->id,
+            'salon_occurrence_id' => $occurrence->id,
+            'status' => 'paid',
+        ]);
+
+        $this->assertSame(1, $occurrence->fresh()->seats_booked);
+    }
+
+    public function test_user_can_cancel_pending_booking(): void
+    {
+        $user = User::factory()->create();
+        $occurrence = $this->createBookableOccurrence();
+
+        $booking = Booking::create([
+            'user_id' => $user->id,
+            'salon_occurrence_id' => $occurrence->id,
+            'status' => 'pending',
+            'amount_cents' => 1500,
+            'currency' => 'usd',
+        ]);
+
+        Sanctum::actingAs($user);
+
+        $this->deleteJson("/api/v1/bookings/{$booking->id}")
+            ->assertOk()
+            ->assertJsonPath('message', 'Booking cancelled.');
+
+        $this->assertSame('cancelled', $booking->fresh()->status);
+    }
+
+    public function test_payment_config_reports_dev_mode(): void
+    {
+        config(['stripe.secret' => null]);
+
+        $this->getJson('/api/v1/payments/config')
+            ->assertOk()
+            ->assertJsonPath('data.stripe_enabled', false)
+            ->assertJsonPath('data.provider', 'dev_mode');
+    }
+
+    private function createBookableOccurrence(): SalonOccurrence
+    {
+        $salon = Salon::create([
+            'slug' => 'payment-test',
+            'title' => 'Payment Test Salon',
+            'day_of_week' => 2,
+            'start_time' => '18:00:00',
+            'end_time' => '19:00:00',
+            'timezone' => 'America/New_York',
+            'price_cents' => 1500,
+            'capacity' => 10,
+            'is_active' => true,
+        ]);
+
+        return SalonOccurrence::create([
+            'salon_id' => $salon->id,
+            'starts_at' => now()->addDays(2),
+            'ends_at' => now()->addDays(2)->addHour(),
+            'seats_total' => 10,
+            'seats_booked' => 0,
+            'status' => 'scheduled',
+        ]);
+    }
+}

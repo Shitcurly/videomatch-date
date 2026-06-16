@@ -87,17 +87,23 @@ Set `NEXT_PUBLIC_API_URL=http://127.0.0.1:8000` in `frontend/.env.local`.
 
 ### Stripe setup
 
-1. Create products/prices in [Stripe Dashboard](https://dashboard.stripe.com) (optional — we use dynamic `price_data`).
-2. Add to `backend/.env`:
+See **[`docs/STRIPE-PAYMENTS.md`](docs/STRIPE-PAYMENTS.md)** for the full payment setup guide (keys, webhooks, testing, production checklist).
+
+Quick start:
+
+1. Add to `backend/.env`:
    ```
    STRIPE_SECRET=sk_test_...
    STRIPE_WEBHOOK_SECRET=whsec_...
    FRONTEND_URL=http://localhost:3000
    ```
-3. Forward webhooks locally:
+2. Forward webhooks locally:
    ```bash
    stripe listen --forward-to http://127.0.0.1:8000/api/v1/stripe/webhook
    ```
+3. Test card: `4242 4242 4242 4242`
+
+**Dev mode:** Leave `STRIPE_SECRET` empty to confirm bookings without payment.
 
 ### Admin salon CRUD
 
