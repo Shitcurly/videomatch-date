@@ -515,6 +515,14 @@ export const api = {
     request<{ message: string; unread_count: number }>("/api/v1/notifications/read-all", {
       method: "PATCH",
     }),
+  deleteNotification: (id: string) =>
+    request<{ message: string; unread_count: number }>(`/api/v1/notifications/${id}`, {
+      method: "DELETE",
+    }),
+  clearAllNotifications: () =>
+    request<{ message: string; unread_count: number }>("/api/v1/notifications", {
+      method: "DELETE",
+    }),
 };
 
 export type SupportTicketSummary = {

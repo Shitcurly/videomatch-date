@@ -25,6 +25,8 @@ type NotificationContextValue = {
   loading: boolean;
   markRead: (id: string) => Promise<void>;
   markAllRead: () => Promise<void>;
+  remove: (id: string) => Promise<void>;
+  clearAll: () => Promise<void>;
   dismissToast: (toastKey: string) => void;
   refresh: () => Promise<void>;
 };
@@ -155,6 +157,30 @@ export function NotificationProvider({
     setUnreadCount(0);
   }, []);
 
+  const remove = useCallback(async (id: string) => {
+    // Optimistically drop it and any pending toast; reconcile the unread count
+    // from the server, and resync if the request fails.
+    setInbox((prev) => prev.filter((n) => n.id !== id));
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+    try {
+      const res = await api.deleteNotification(id);
+      setUnreadCount(res.unread_count);
+    } catch {
+      void refresh();
+    }
+  }, [refresh]);
+
+  const clearAll = useCallback(async () => {
+    setInbox([]);
+    setToasts([]);
+    setUnreadCount(0);
+    try {
+      await api.clearAllNotifications();
+    } catch {
+      void refresh();
+    }
+  }, [refresh]);
+
   const dismissToast = useCallback((toastKey: string) => {
     setToasts((prev) => prev.filter((t) => t.toastKey !== toastKey));
   }, []);
@@ -168,6 +194,8 @@ export function NotificationProvider({
         loading,
         markRead,
         markAllRead,
+        remove,
+        clearAll,
         dismissToast,
         refresh,
       }}

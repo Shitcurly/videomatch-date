@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Bell, BellRing } from "lucide-react";
+import { Bell, BellRing, X } from "lucide-react";
 import { useNotifications } from "@/providers/notification-provider";
 import {
   pushState,
@@ -19,7 +19,8 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
 export function NotificationBell() {
-  const { inbox, unreadCount, loading, markRead, markAllRead } = useNotifications();
+  const { inbox, unreadCount, loading, markRead, markAllRead, remove, clearAll } =
+    useNotifications();
   const [open, setOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -64,15 +65,26 @@ export function NotificationBell() {
         <div className="absolute right-0 top-full z-50 mt-2 w-[min(100vw-2rem,22rem)] overflow-hidden rounded-2xl border border-accent-soft bg-surface/98 shadow-[var(--shadow-lift)] backdrop-blur-md">
           <div className="flex items-center justify-between border-b border-accent-soft/60 px-4 py-3">
             <p className="text-sm font-medium text-ink">Notifications</p>
-            {unreadCount > 0 && (
-              <button
-                type="button"
-                onClick={() => void markAllRead()}
-                className="text-xs font-medium text-accent hover:underline"
-              >
-                Mark all read
-              </button>
-            )}
+            <div className="flex items-center gap-3">
+              {unreadCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => void markAllRead()}
+                  className="text-xs font-medium text-accent hover:underline"
+                >
+                  Mark all read
+                </button>
+              )}
+              {inbox.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => void clearAll()}
+                  className="text-xs font-medium text-ink-muted hover:text-danger hover:underline"
+                >
+                  Clear all
+                </button>
+              )}
+            </div>
           </div>
 
           <PushOptIn />
@@ -93,6 +105,7 @@ export function NotificationBell() {
                 key={notification.id}
                 notification={notification}
                 onOpen={() => void handleOpenItem(notification)}
+                onDelete={() => void remove(notification.id)}
               />
             ))}
           </div>
@@ -161,14 +174,16 @@ function PushOptIn() {
 function NotificationRow({
   notification,
   onOpen,
+  onDelete,
 }: {
   notification: InboxNotification;
   onOpen: () => void;
+  onDelete: () => void;
 }) {
   const content = (
     <div
       className={cn(
-        "flex gap-3 px-4 py-3 transition-colors hover:bg-accent-soft/30",
+        "flex gap-3 px-4 py-3 pr-9 transition-colors hover:bg-accent-soft/30",
         !notification.read_at && "bg-accent-soft/15",
       )}
     >
@@ -192,17 +207,25 @@ function NotificationRow({
     </div>
   );
 
-  if (notification.href) {
-    return (
-      <Link href={notification.href} onClick={onOpen} className="block">
-        {content}
-      </Link>
-    );
-  }
-
   return (
-    <button type="button" onClick={onOpen} className="block w-full text-left">
-      {content}
-    </button>
+    <div className="group relative">
+      {notification.href ? (
+        <Link href={notification.href} onClick={onOpen} className="block">
+          {content}
+        </Link>
+      ) : (
+        <button type="button" onClick={onOpen} className="block w-full text-left">
+          {content}
+        </button>
+      )}
+      <button
+        type="button"
+        onClick={onDelete}
+        aria-label="Delete notification"
+        className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full text-ink-muted opacity-0 transition hover:bg-accent-soft/60 hover:text-danger focus:opacity-100 focus-visible:opacity-100 group-hover:opacity-100 max-md:opacity-100"
+      >
+        <X size={13} />
+      </button>
+    </div>
   );
 }

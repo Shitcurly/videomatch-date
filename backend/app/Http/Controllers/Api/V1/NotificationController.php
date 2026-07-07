@@ -53,6 +53,26 @@ class NotificationController extends Controller
         ]);
     }
 
+    public function destroy(Request $request, string $id): JsonResponse
+    {
+        $this->findNotification($request, $id)->delete();
+
+        return response()->json([
+            'message' => 'Notification deleted.',
+            'unread_count' => $request->user()->unreadNotifications()->count(),
+        ]);
+    }
+
+    public function destroyAll(Request $request): JsonResponse
+    {
+        $request->user()->notifications()->delete();
+
+        return response()->json([
+            'message' => 'All notifications cleared.',
+            'unread_count' => 0,
+        ]);
+    }
+
     private function findNotification(Request $request, string $id): DatabaseNotification
     {
         /** @var DatabaseNotification $notification */

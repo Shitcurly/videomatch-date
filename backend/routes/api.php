@@ -135,6 +135,8 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount']);
         Route::patch('/notifications/read-all', [NotificationController::class, 'markAllRead']);
         Route::patch('/notifications/{id}/read', [NotificationController::class, 'markRead']);
+        Route::delete('/notifications', [NotificationController::class, 'destroyAll']);
+        Route::delete('/notifications/{id}', [NotificationController::class, 'destroy']);
 
         Route::get('/conversations', [ConversationController::class, 'index']);
         Route::get('/conversations/{id}', [ConversationController::class, 'show']);

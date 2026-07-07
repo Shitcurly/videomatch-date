@@ -52,4 +52,55 @@ class NotificationTest extends TestCase
             ->assertOk()
             ->assertJsonPath('unread_count', 0);
     }
+
+    public function test_user_can_delete_a_notification(): void
+    {
+        $user = User::factory()->create();
+        $service = app(InAppNotificationService::class);
+        $service->send($user, 'message', 'First', 'Body one', null, []);
+        $service->send($user, 'match', 'Second', 'Body two', null, []);
+
+        Sanctum::actingAs($user);
+
+        $target = $user->fresh()->notifications()->latest()->first();
+
+        $this->deleteJson("/api/v1/notifications/{$target->id}")
+            ->assertOk()
+            ->assertJsonPath('message', 'Notification deleted.');
+
+        $this->assertDatabaseMissing('notifications', ['id' => $target->id]);
+        $this->assertSame(1, $user->fresh()->notifications()->count());
+    }
+
+    public function test_user_cannot_delete_another_users_notification(): void
+    {
+        $owner = User::factory()->create();
+        $intruder = User::factory()->create();
+        app(InAppNotificationService::class)->send($owner, 'message', 'Private', 'Body', null, []);
+
+        $notification = $owner->fresh()->notifications()->first();
+
+        Sanctum::actingAs($intruder);
+
+        $this->deleteJson("/api/v1/notifications/{$notification->id}")
+            ->assertNotFound();
+
+        $this->assertDatabaseHas('notifications', ['id' => $notification->id]);
+    }
+
+    public function test_user_can_clear_all_notifications(): void
+    {
+        $user = User::factory()->create();
+        $service = app(InAppNotificationService::class);
+        $service->send($user, 'message', 'One', 'Body', null, []);
+        $service->send($user, 'match', 'Two', 'Body', null, []);
+
+        Sanctum::actingAs($user);
+
+        $this->deleteJson('/api/v1/notifications')
+            ->assertOk()
+            ->assertJsonPath('unread_count', 0);
+
+        $this->assertSame(0, $user->fresh()->notifications()->count());
+    }
 }
