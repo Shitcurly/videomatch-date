@@ -159,20 +159,29 @@ class SalonRoomController extends Controller
             ->where('status', 'paid')
             ->pluck('user_id');
 
+        // Preload the viewer's interest edges once (both directions) so the
+        // per-participant lookups below are in-memory O(1) instead of two DB
+        // queries per attendee.
+        $myInterestTargets = SalonRoomInterest::query()
+            ->where('salon_occurrence_id', $occurrenceId)
+            ->where('actor_id', $user->id)
+            ->pluck('target_id');
+        $interestedInMeActors = SalonRoomInterest::query()
+            ->where('salon_occurrence_id', $occurrenceId)
+            ->where('target_id', $user->id)
+            ->pluck('actor_id');
+
+        $myTargetSet = array_flip($myInterestTargets->all());
+        $inMeSet = array_flip($interestedInMeActors->all());
+
         $participants = User::query()
             ->whereIn('id', $attendeeIds)
             ->where('id', '!=', $user->id)
             ->with(['profile', 'introReel'])
             ->get()
-            ->map(function (User $p) use ($user, $occurrenceId) {
-                $interested = SalonRoomInterest::where('salon_occurrence_id', $occurrenceId)
-                    ->where('actor_id', $user->id)
-                    ->where('target_id', $p->id)
-                    ->exists();
-                $interestedInMe = SalonRoomInterest::where('salon_occurrence_id', $occurrenceId)
-                    ->where('actor_id', $p->id)
-                    ->where('target_id', $user->id)
-                    ->exists();
+            ->map(function (User $p) use ($myTargetSet, $inMeSet) {
+                $interested = isset($myTargetSet[$p->id]);
+                $interestedInMe = isset($inMeSet[$p->id]);
 
                 return (new SalonRoomParticipantResource($p, ['In your salon'], [
                     'you_interested' => $interested,
@@ -197,9 +206,7 @@ class SalonRoomController extends Controller
                 'slug' => $occurrence->salon->slug,
             ],
             'participants' => $participants,
-            'your_interests' => SalonRoomInterest::where('salon_occurrence_id', $occurrenceId)
-                ->where('actor_id', $user->id)
-                ->pluck('target_id'),
+            'your_interests' => $myInterestTargets->values(),
             'video_available' => $this->daily->isConfigured() || ! empty($occurrence->meeting_url),
         ];
     }

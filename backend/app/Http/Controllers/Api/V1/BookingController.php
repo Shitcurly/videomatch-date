@@ -43,17 +43,29 @@ class BookingController extends Controller
 
         $user = $request->user();
 
+        // A user has at most one booking row per occurrence (unique constraint
+        // on user_id + salon_occurrence_id), regardless of status.
         $existing = Booking::query()
             ->where('user_id', $user->id)
             ->where('salon_occurrence_id', $occurrence->id)
-            ->whereIn('status', ['pending', 'paid'])
             ->first();
 
         if ($existing?->status === 'paid') {
             return response()->json(['message' => 'You already have a seat for this salon.'], 422);
         }
 
-        if ($existing?->status === 'pending') {
+        if ($existing) {
+            // Reuse the existing row. Reviving a cancelled/refunded booking here
+            // avoids a duplicate INSERT that would violate the unique constraint
+            // and surface as a 500. Reset payment state so a fresh checkout runs.
+            $existing->update([
+                'status' => 'pending',
+                'amount_cents' => $occurrence->salon->price_cents,
+                'currency' => config('stripe.currency', 'usd'),
+                'stripe_checkout_session_id' => null,
+                'stripe_payment_intent_id' => null,
+                'paid_at' => null,
+            ]);
             $booking = $existing;
         } else {
             $booking = Booking::create([

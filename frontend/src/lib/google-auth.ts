@@ -1,5 +1,4 @@
-import { API_URL } from "@/lib/utils";
-import { setToken } from "@/lib/auth";
+import { markAuthed } from "@/lib/auth";
 
 type GoogleAuthResponse = {
   message?: string;
@@ -9,8 +8,9 @@ type GoogleAuthResponse = {
 };
 
 export async function signInWithGoogle(credential: string): Promise<GoogleAuthResponse> {
-  const res = await fetch(`${API_URL}/api/v1/auth/google`, {
+  const res = await fetch(`/api/v1/auth/google`, {
     method: "POST",
+    credentials: "include",
     headers: {
       "Content-Type": "application/json",
       Accept: "application/json",
@@ -30,9 +30,7 @@ export async function signInWithGoogle(credential: string): Promise<GoogleAuthRe
     throw new Error(msg);
   }
 
-  if (data.token) {
-    setToken(data.token);
-  }
+  markAuthed();
 
   return data;
 }

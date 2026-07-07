@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(php artisan *)",
+      "Bash(npx tsc *)",
+      "Bash(npx eslint *)",
+      "Bash(python -c \"import yaml,sys; yaml.safe_load\\(open\\('.github/workflows/ci.yml'\\)\\); print\\('YAML valid'\\)\")",
+      "Bash(python -c \"import json,sys,collections; d=json.load\\(sys.stdin\\); c=collections.Counter\\(\\); [c.update\\([m.get\\('ruleId'\\) or 'CORE:'+\\(m.get\\('message',''\\)[:40]\\)]\\) for f in d for m in f['messages'] if m['severity']==2]; [print\\(n,r\\) for r,n in c.most_common\\(\\)]\")",
+      "Bash(echo \"exit=$?\")",
+      "Read(//tmp/**)",
+      "Bash(python -c ' *)",
+      "Bash(npm run *)",
+      "Bash(xargs echo \"warnings:\")",
+      "Bash(xargs echo \"errors:\")",
+      "Bash(python -c \"import yaml; yaml.safe_load\\(open\\('/e/vmatch/vmatch-update/.github/workflows/ci.yml'\\)\\); print\\('YAML valid'\\)\")",
+      "Bash(python -c \"import yaml; yaml.safe_load\\(open\\(r'E:\\\\vmatch\\\\vmatch-update\\\\.github\\\\workflows\\\\ci.yml'\\)\\); print\\('YAML valid'\\)\")",
+      "Bash(curl -sS -m 4 -o /dev/null -w \"HTTP %{http_code}\\\\n\" http://localhost:8080/)"
+    ]
+  }
+}

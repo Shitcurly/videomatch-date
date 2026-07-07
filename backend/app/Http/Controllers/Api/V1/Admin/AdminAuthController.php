@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AdminUser;
 use App\Services\TotpService;
+use App\Support\AuthCookie;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -150,6 +151,8 @@ class AdminAuthController extends Controller
             $admin->currentAccessToken()?->delete();
         }
 
+        AuthCookie::forgetAdmin();
+
         return response()->json(['message' => 'Signed out successfully.']);
     }
 
@@ -164,15 +167,19 @@ class AdminAuthController extends Controller
     {
         $admin->forceFill(['last_login_at' => now()])->save();
 
+        $ttlMinutes = 8 * 60;
         $token = $admin->createToken(
             'admin-console',
             ['admin'],
-            now()->addHours(8),
+            now()->addMinutes($ttlMinutes),
         )->plainTextToken;
+
+        AuthCookie::queueAdmin($token, $ttlMinutes);
 
         return response()->json([
             'message' => 'Signed in successfully.',
             'mfa_required' => false,
+            'mfa_enrollment_required' => (bool) config('videomatch.admin_mfa_required') && ! $admin->totp_enabled,
             'token' => $token,
             'admin' => $this->adminPayload($admin),
         ]);

@@ -117,7 +117,6 @@ export function MessageBubble({
         )}
       >
         <ReplyQuote message={m} />
-        {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
         <audio controls src={m.attachment.url} className="h-10 w-56 max-w-full" />
         {m.body && <p className="mt-1 text-sm text-ink">{m.body}</p>}
         {receipt}

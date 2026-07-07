@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use App\Models\Conversation;
 use App\Models\Message;
+use App\Support\MediaVisibility;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Storage;
@@ -44,6 +45,7 @@ class ConversationResource extends JsonResource
                 'first_name' => $other->first_name,
                 'headline' => $other->profile?->headline,
                 'avatar_url' => $other->profile?->avatar_path
+                    && MediaVisibility::visible($other->profile->avatar_review_status)
                     ? Storage::disk('public')->url($other->profile->avatar_path)
                     : null,
             ],

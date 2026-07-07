@@ -39,6 +39,33 @@ class AdminAuthTest extends TestCase
             ->assertJsonStructure(['data' => ['open_reports', 'new_users_today']]);
     }
 
+    public function test_admin_without_mfa_is_blocked_from_capabilities_but_can_enroll(): void
+    {
+        config(['videomatch.admin_mfa_required' => true]);
+
+        $admin = AdminUser::where('email', 'admin@videomatch.test')->firstOrFail();
+        $this->assertFalse((bool) $admin->totp_enabled);
+
+        $login = $this->postJson('/api/v1/admin/auth/login', [
+            'email' => 'admin@videomatch.test',
+            'password' => 'admin-password',
+        ])->assertOk()->assertJsonPath('mfa_enrollment_required', true);
+
+        $token = $login->json('token');
+
+        // Permission-gated actions are blocked until MFA is enrolled...
+        $this->withToken($token)
+            ->getJson('/api/v1/admin/dashboard/overview')
+            ->assertForbidden()
+            ->assertJsonPath('mfa_enrollment_required', true);
+
+        // ...but the MFA setup endpoint stays reachable so they can enroll.
+        $this->withToken($token)
+            ->getJson('/api/v1/admin/auth/mfa/setup')
+            ->assertOk()
+            ->assertJsonStructure(['secret', 'provisioning_uri']);
+    }
+
     public function test_consumer_token_cannot_access_admin_routes(): void
     {
         $user = User::factory()->create();

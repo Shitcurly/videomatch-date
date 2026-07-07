@@ -1,5 +1,4 @@
-import { API_URL } from "@/lib/utils";
-import { clearAdminToken, getAdminToken, type AdminUser } from "@/lib/admin-auth";
+import { clearAdminAuthed, type AdminUser } from "@/lib/admin-auth";
 import { formatValidationSummary } from "@/lib/validation-errors";
 
 export class AdminApiError extends Error {
@@ -13,23 +12,23 @@ export class AdminApiError extends Error {
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const token = getAdminToken();
   const isFormData = options.body instanceof FormData;
 
   let res: Response;
   try {
-    res = await fetch(`${API_URL}${path}`, {
+    // Same-origin (proxied to the API); the httpOnly admin cookie rides along.
+    res = await fetch(path, {
       ...options,
+      credentials: "include",
       headers: {
         Accept: "application/json",
         ...(isFormData ? {} : { "Content-Type": "application/json" }),
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...options.headers,
       },
     });
   } catch {
     throw new AdminApiError(
-      `Cannot reach the API at ${API_URL}. Is the backend running?`,
+      `Cannot reach the API. Is the backend running?`,
       0,
     );
   }
@@ -37,7 +36,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const data = await res.json().catch(() => ({}));
 
   if (res.status === 401) {
-    clearAdminToken();
+    clearAdminAuthed();
     if (typeof window !== "undefined") {
       window.location.href = "/admin/login";
     }
@@ -381,8 +380,11 @@ export type LoginResponse =
 async function publicRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`${API_URL}${path}`, {
+    // Same-origin so the Set-Cookie from admin login is stored; credentials
+    // "include" is required for the browser to persist it.
+    res = await fetch(path, {
       ...options,
+      credentials: "include",
       headers: {
         Accept: "application/json",
         "Content-Type": "application/json",
@@ -390,7 +392,7 @@ async function publicRequest<T>(path: string, options: RequestInit = {}): Promis
       },
     });
   } catch {
-    throw new AdminApiError(`Cannot reach the API at ${API_URL}.`, 0);
+    throw new AdminApiError(`Cannot reach the API. Is the backend running?`, 0);
   }
 
   const data = await res.json().catch(() => ({}));

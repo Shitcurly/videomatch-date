@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { adminApi } from "@/lib/admin-api";
-import { setAdminToken } from "@/lib/admin-auth";
+import { markAdminAuthed } from "@/lib/admin-auth";
 import { AdminButton } from "@/components/admin/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/admin/ui/card";
 import { Input } from "@/components/admin/ui/input";
@@ -29,7 +29,7 @@ export default function AdminLoginPage() {
         setMfaToken(res.mfa_token);
         return;
       }
-      setAdminToken(res.token);
+      markAdminAuthed();
       router.replace("/admin/dashboard");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed");
@@ -46,8 +46,8 @@ export default function AdminLoginPage() {
     const code = new FormData(e.currentTarget).get("code");
 
     try {
-      const res = await adminApi.verifyMfa(mfaToken, String(code));
-      setAdminToken(res.token);
+      await adminApi.verifyMfa(mfaToken, String(code));
+      markAdminAuthed();
       router.replace("/admin/dashboard");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Invalid code");

@@ -4,7 +4,7 @@ self.addEventListener("push", (event) => {
   let payload = {};
   try {
     payload = event.data ? event.data.json() : {};
-  } catch (e) {
+  } catch {
     payload = { title: "VideoMatch", body: event.data ? event.data.text() : "" };
   }
 

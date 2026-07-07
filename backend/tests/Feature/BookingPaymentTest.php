@@ -61,6 +61,39 @@ class BookingPaymentTest extends TestCase
         $this->assertSame('cancelled', $booking->fresh()->status);
     }
 
+    public function test_can_rebook_a_previously_cancelled_occurrence(): void
+    {
+        config(['stripe.secret' => null, 'stripe.webhook_secret' => null]);
+
+        $user = User::factory()->create();
+        $occurrence = $this->createBookableOccurrence();
+
+        // A leftover cancelled row (manual cancel or expired checkout) must not
+        // block a fresh booking — the unique (user, occurrence) constraint would
+        // otherwise turn the re-checkout INSERT into a 500.
+        Booking::create([
+            'user_id' => $user->id,
+            'salon_occurrence_id' => $occurrence->id,
+            'status' => 'cancelled',
+            'amount_cents' => 1500,
+            'currency' => 'usd',
+        ]);
+
+        Sanctum::actingAs($user);
+
+        $this->postJson('/api/v1/bookings/checkout', [
+            'occurrence_id' => $occurrence->id,
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'paid');
+
+        // Still exactly one row, now paid — the cancelled row was revived.
+        $this->assertSame(1, Booking::where('user_id', $user->id)
+            ->where('salon_occurrence_id', $occurrence->id)
+            ->count());
+        $this->assertSame(1, $occurrence->fresh()->seats_booked);
+    }
+
     public function test_payment_config_reports_dev_mode(): void
     {
         config(['stripe.secret' => null]);

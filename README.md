@@ -8,7 +8,7 @@ Premium video-first dating platform — **Next.js** frontend + **Laravel** API.
 vmatch-update/
 ├── frontend/     # Next.js 15 (App Router, Tailwind 4)
 ├── backend/      # Laravel 13 API
-└── docs/         # Media generation prompts, roadmap
+└── docs/         # Architecture, deployment, payments, roadmap
 ```
 
 ## Quick start
@@ -16,6 +16,8 @@ vmatch-update/
 ### Backend (API)
 
 **Database:** MySQL 8 (`utf8mb4`). See [`docs/DATABASE.md`](docs/DATABASE.md) for setup.
+
+**Architecture:** Full system diagrams and data flows — [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ```bash
 # Optional: start MySQL via Docker

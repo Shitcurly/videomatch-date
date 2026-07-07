@@ -7,9 +7,9 @@ import {
   AuthAlert,
   AuthButton,
   AuthField,
-  AuthLink,
 } from "@/components/auth/auth-primitives";
 import Link from "next/link";
+import { api, ApiError } from "@/lib/api";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -22,11 +22,14 @@ export default function ForgotPasswordPage() {
     setError(null);
     setBusy(true);
     try {
-      // UI flow — connect to password reset API when available
-      await new Promise((r) => setTimeout(r, 800));
+      await api.forgotPassword(email);
       setSent(true);
-    } catch {
-      setError("Something went wrong. Please try again.");
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "Something went wrong. Please try again.",
+      );
     } finally {
       setBusy(false);
     }

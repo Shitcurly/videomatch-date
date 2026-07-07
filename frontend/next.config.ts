@@ -61,6 +61,15 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   devIndicators: false,
+  // Proxy API + broadcasting to the Laravel backend so the browser talks to the
+  // app same-origin. This makes the httpOnly auth cookie first-party (no
+  // SameSite=None/Secure needed) and keeps the token out of JS entirely.
+  async rewrites() {
+    return [
+      { source: "/api/:path*", destination: `${apiUrl}/api/:path*` },
+      { source: "/broadcasting/:path*", destination: `${apiUrl}/broadcasting/:path*` },
+    ];
+  },
   async headers() {
     return [
       {

@@ -2,7 +2,6 @@
 
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import Link from "next/link";
 import { Lock, Mail } from "lucide-react";
 import { AuthCard } from "@/components/auth/auth-card";
 import {
@@ -13,23 +12,27 @@ import {
   AuthLink,
 } from "@/components/auth/auth-primitives";
 import { SocialAuth } from "@/components/auth/social-auth";
-import { API_URL } from "@/lib/utils";
-import { setToken } from "@/lib/auth";
+import { markAuthed } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
 function LoginForm() {
   const searchParams = useSearchParams();
   const redirect = searchParams.get("redirect") ?? "/dashboard";
   const verified = searchParams.get("verified");
+  const reset = searchParams.get("reset");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const verifiedNotice =
-    verified === "success"
-      ? "Your email is verified. You can sign in now."
-      : verified === "invalid"
-        ? "That verification link is invalid or has expired. Sign in to request a new one."
-        : null;
+    reset === "success"
+      ? "Your password has been reset. Sign in with your new password."
+      : verified === "success"
+        ? "Your email is verified. You can sign in now."
+        : verified === "invalid"
+          ? "That verification link is invalid or has expired. Sign in to request a new one."
+          : null;
+
+  const noticeIsSuccess = reset === "success" || verified === "success";
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -38,8 +41,9 @@ function LoginForm() {
     const form = new FormData(e.currentTarget);
 
     try {
-      const res = await fetch(`${API_URL}/api/v1/auth/login`, {
+      const res = await fetch(`/api/v1/auth/login`, {
         method: "POST",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
           Accept: "application/json",
@@ -54,7 +58,7 @@ function LoginForm() {
         setError(data.message ?? "Invalid credentials");
         return;
       }
-      if (data.token) setToken(data.token);
+      markAuthed();
       window.location.href = redirect;
     } catch {
       setError("Network error. Is the API running?");
@@ -81,7 +85,7 @@ function LoginForm() {
           role="status"
           className={cn(
             "mb-4 rounded-xl border px-3 py-2 text-center text-xs",
-            verified === "success"
+            noticeIsSuccess
               ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700"
               : "border-amber-500/30 bg-amber-500/10 text-amber-700",
           )}

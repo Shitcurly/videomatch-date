@@ -14,7 +14,7 @@ class MatchResource extends JsonResource
         $userId = $request->user()->id;
         $otherId = $this->otherUserId($userId);
         $other = $this->user_one_id === $otherId ? $this->userOne : $this->userTwo;
-        $other->load(['profile', 'introReel']);
+        $other->loadMissing(['profile', 'introReel']);
 
         return [
             'id' => $this->id,

@@ -1,5 +1,4 @@
-import { API_URL } from "@/lib/utils";
-import { clearToken, getToken } from "@/lib/auth";
+import { clearAuthed } from "@/lib/auth";
 import { formatValidationSummary } from "@/lib/validation-errors";
 
 export class ApiError extends Error {
@@ -16,22 +15,23 @@ type RequestOptions = RequestInit & { auth?: boolean };
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { auth = true, headers, ...rest } = options;
-  const token = auth ? getToken() : null;
 
   let res: Response;
   try {
-    res = await fetch(`${API_URL}${path}`, {
+    // Same-origin (proxied to the API in next.config.ts); the httpOnly auth
+    // cookie rides along via credentials: "include".
+    res = await fetch(path, {
       ...rest,
+      credentials: "include",
       headers: {
         Accept: "application/json",
         ...(rest.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...headers,
       },
     });
   } catch {
     throw new ApiError(
-      `Cannot reach the API at ${API_URL}. Is the backend running?`,
+      `Cannot reach the API. Is the backend running?`,
       0,
     );
   }
@@ -39,7 +39,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   const data = await res.json().catch(() => ({}));
 
   if (res.status === 401 && auth) {
-    clearToken();
+    clearAuthed();
     if (typeof window !== "undefined") {
       window.location.href = "/login";
     }
@@ -208,6 +208,23 @@ export const api = {
   resendVerificationEmail: () =>
     request<{ message: string }>("/api/v1/auth/email/verification-notification", {
       method: "POST",
+    }),
+  forgotPassword: (email: string) =>
+    request<{ message: string }>("/api/v1/auth/password/forgot", {
+      method: "POST",
+      auth: false,
+      body: JSON.stringify({ email }),
+    }),
+  resetPassword: (payload: {
+    token: string;
+    email: string;
+    password: string;
+    password_confirmation: string;
+  }) =>
+    request<{ message: string }>("/api/v1/auth/password/reset", {
+      method: "POST",
+      auth: false,
+      body: JSON.stringify(payload),
     }),
 
   getProfile: () => request<{ data: ProfileData }>("/api/v1/profile"),

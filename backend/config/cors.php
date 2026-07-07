@@ -12,5 +12,8 @@ return [
     'allowed_headers' => ['*'],
     'exposed_headers' => [],
     'max_age' => 0,
-    'supports_credentials' => false,
+    // Allow the browser to send/receive the httpOnly auth cookie. The SPA
+    // normally reaches the API same-origin (via a proxy), but this keeps direct
+    // credentialed cross-origin requests working too.
+    'supports_credentials' => true,
 ];

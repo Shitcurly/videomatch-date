@@ -2,8 +2,7 @@
 
 import Echo from "laravel-echo";
 import Pusher from "pusher-js";
-import { API_URL } from "@/lib/utils";
-import { getToken, isAuthenticated } from "@/lib/auth";
+import { isAuthenticated } from "@/lib/auth";
 
 const ECHO_GLOBAL_KEY = "__videomatchEcho";
 
@@ -116,12 +115,12 @@ function createEcho(): Echo<"reverb"> {
         socketId: string,
         callback: (error: Error | null, data: ChannelAuthPayload | null) => void,
       ) => {
-        fetch(`${API_URL}/broadcasting/auth`, {
+        fetch(`/broadcasting/auth`, {
           method: "POST",
+          credentials: "include",
           headers: {
             "Content-Type": "application/json",
             Accept: "application/json",
-            Authorization: `Bearer ${getToken() ?? ""}`,
           },
           body: JSON.stringify({
             socket_id: socketId,

@@ -11,6 +11,7 @@ use App\Http\Requests\Api\V1\SetPasswordRequest;
 use App\Models\User;
 use App\Services\GoogleAuthService;
 use App\Services\UserLoginTracker;
+use App\Support\AuthCookie;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -84,12 +85,16 @@ class AuthController extends Controller
         $token = $request->user()->currentAccessToken();
         $token?->delete();
 
+        AuthCookie::forgetUser();
+
         return response()->json(['message' => 'Signed out successfully.']);
     }
 
     public function logoutAll(Request $request): JsonResponse
     {
         $request->user()->tokens()->delete();
+
+        AuthCookie::forgetUser();
 
         return response()->json(['message' => 'Signed out of all devices.']);
     }
@@ -127,29 +132,21 @@ class AuthController extends Controller
             ]);
         }
 
-        $user = User::where('google_id', $googleUser['sub'])->first();
-        $linkedExistingEmailAccount = false;
-
-        if (! $user) {
-            $user = User::where('email', $googleUser['email'])->first();
-            $linkedExistingEmailAccount = (bool) $user;
-        }
+        $user = User::where('google_id', $googleUser['sub'])->first()
+            ?? User::where('email', $googleUser['email'])->first();
 
         $firstName = $googleUser['given_name'] ?? null;
         $lastName = $googleUser['family_name'] ?? null;
         $displayName = $googleUser['name'] ?? trim(($firstName ?? '').' '.($lastName ?? ''));
 
         if ($user) {
-            $updates = [
+            // Link the Google identity and treat the email as verified. We do
+            // NOT touch uses_random_password here — linking an OAuth identity
+            // must not change whether the account has an email/password login.
+            $user->fill([
                 'google_id' => $googleUser['sub'],
                 'email_verified_at' => $user->email_verified_at ?? now(),
-            ];
-
-            if ($linkedExistingEmailAccount) {
-                $updates['uses_random_password'] = false;
-            }
-
-            $user->fill($updates);
+            ]);
 
             if (! $user->first_name && $firstName) {
                 $user->first_name = $firstName;
@@ -299,6 +296,10 @@ class AuthController extends Controller
         $expiresAt = now()->addMinutes($expirationMinutes);
 
         $token = $user->createToken($deviceName, ['*'], $expiresAt)->plainTextToken;
+
+        // Deliver the token in an httpOnly cookie (unreadable by JS) as well as
+        // the JSON body, so the SPA never has to persist it in localStorage.
+        AuthCookie::queueUser($token, $expirationMinutes);
 
         $this->loginTracker->record($user, $request);
 

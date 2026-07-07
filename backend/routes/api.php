@@ -25,6 +25,7 @@ use App\Http\Controllers\Api\V1\IntroReelController;
 use App\Http\Controllers\Api\V1\MatchController;
 use App\Http\Controllers\Api\V1\MeetLinkController;
 use App\Http\Controllers\Api\V1\NotificationController;
+use App\Http\Controllers\Api\V1\PasswordResetController;
 use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\PushSubscriptionController;
 use App\Http\Controllers\Api\V1\ReferenceDataController;
@@ -60,6 +61,8 @@ Route::prefix('v1')->group(function (): void {
             Route::post('/register', [AuthController::class, 'register']);
             Route::post('/login', [AuthController::class, 'login']);
             Route::post('/google', [AuthController::class, 'google']);
+            Route::post('/password/forgot', [PasswordResetController::class, 'forgot']);
+            Route::post('/password/reset', [PasswordResetController::class, 'reset']);
         });
         Route::get('/google/config', [AuthController::class, 'googleConfig']);
 

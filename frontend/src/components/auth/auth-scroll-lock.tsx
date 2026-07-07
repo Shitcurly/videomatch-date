@@ -6,7 +6,6 @@ import { useEffect } from "react";
 export function AuthScrollLock() {
   useEffect(() => {
     const html = document.documentElement;
-    const body = document.body;
 
     html.classList.add("auth-scroll-locked");
 

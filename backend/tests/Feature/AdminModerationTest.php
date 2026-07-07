@@ -62,8 +62,11 @@ class AdminModerationTest extends TestCase
         ]);
     }
 
-    public function test_api_key_can_list_reports(): void
+    public function test_api_key_cannot_read_moderation_reports(): void
     {
+        // The static API key is scoped to salon automation only. It must not be
+        // able to read user reports / message transcripts, which require the
+        // moderation.view permission granted only to real admin accounts.
         config(['videomatch.admin_api_key' => 'test-admin-key']);
 
         $alice = User::factory()->create();
@@ -72,8 +75,7 @@ class AdminModerationTest extends TestCase
 
         $this->withHeader('X-Admin-Key', 'test-admin-key')
             ->getJson('/api/v1/admin/moderation/reports')
-            ->assertOk()
-            ->assertJsonCount(1, 'data');
+            ->assertForbidden();
     }
 
     public function test_admin_can_suspend_user(): void

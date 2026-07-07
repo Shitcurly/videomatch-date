@@ -92,7 +92,6 @@ export function ConversationMediaGallery({
                 key={m.id}
                 className="rounded-xl border border-accent-soft bg-canvas px-3 py-2"
               >
-                {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
                 <audio controls src={m.attachment?.url} className="h-9 w-full max-w-full" />
                 <p className="mt-1 text-[10px] text-ink-muted">
                   {formatMessageTime(m.created_at)}

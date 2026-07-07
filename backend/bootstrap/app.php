@@ -13,7 +13,10 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withBroadcasting(
         __DIR__.'/../routes/channels.php',
-        ['middleware' => ['auth:sanctum']],
+        // InjectTokenFromCookie must run before auth:sanctum so the httpOnly
+        // auth cookie is promoted to a bearer token — this route is in neither
+        // the web nor api group, so the group-level registration doesn't reach it.
+        ['middleware' => [\App\Http\Middleware\InjectTokenFromCookie::class, 'auth:sanctum']],
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->redirectGuestsTo(fn () => null);
@@ -25,6 +28,26 @@ return Application::configure(basePath: dirname(__DIR__))
             'admin.permission' => \App\Http\Middleware\EnsureAdminPermission::class,
             'verified.email' => \App\Http\Middleware\EnsureEmailVerified::class,
         ]);
+
+        // The auth-token cookies carry a Sanctum bearer token, which is already
+        // opaque and unguessable — keep them out of cookie encryption so their
+        // value is read identically regardless of route group (api has no
+        // EncryptCookies, web does).
+        $middleware->encryptCookies(except: [
+            \App\Http\Middleware\InjectTokenFromCookie::USER_COOKIE,
+            \App\Http\Middleware\InjectTokenFromCookie::ADMIN_COOKIE,
+        ]);
+
+        // The api group ships without cookie middleware; add the queue writer so
+        // the httpOnly auth cookies we queue on login/logout reach the response.
+        // The cookies are except-listed above, so they stay plaintext (an opaque
+        // Sanctum token) and need no encrypt/decrypt pass.
+        $middleware->appendToGroup('api', \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class);
+
+        // Promote the httpOnly auth cookie to a bearer token before auth runs.
+        // (/broadcasting/auth gets it explicitly via withBroadcasting above,
+        // since that route belongs to no middleware group.)
+        $middleware->prependToGroup('api', \App\Http\Middleware\InjectTokenFromCookie::class);
 
         $middleware->appendToGroup('api', \App\Http\Middleware\SecurityHeaders::class);
     })

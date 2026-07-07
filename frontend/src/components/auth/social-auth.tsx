@@ -152,7 +152,6 @@ export function SocialAuth({ redirect = "/dashboard" }: SocialAuthProps) {
               text="continue_with"
               shape="pill"
               width={buttonWidth}
-              locale="en"
             />
           </div>
         )}

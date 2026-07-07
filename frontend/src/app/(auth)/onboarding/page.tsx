@@ -10,8 +10,7 @@ import {
   AuthSection,
   AuthSelect,
 } from "@/components/auth/auth-primitives";
-import { API_URL } from "@/lib/utils";
-import { getToken } from "@/lib/auth";
+import { isAuthenticated } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
 type Country = { id: number; code: string; name: string };
@@ -30,16 +29,15 @@ function OnboardingForm() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const token = getToken();
-    if (!token) {
+    if (!isAuthenticated()) {
       router.replace("/login");
       return;
     }
 
     Promise.all([
-      fetch(`${API_URL}/api/v1/reference/countries`).then((r) => r.json()),
-      fetch(`${API_URL}/api/v1/reference/ethnicities`).then((r) => r.json()),
-      fetch(`${API_URL}/api/v1/reference/timezones`).then((r) => r.json()),
+      fetch(`/api/v1/reference/countries`).then((r) => r.json()),
+      fetch(`/api/v1/reference/ethnicities`).then((r) => r.json()),
+      fetch(`/api/v1/reference/timezones`).then((r) => r.json()),
     ])
       .then(([c, e, t]) => {
         setCountries(c.data ?? []);
@@ -55,15 +53,14 @@ function OnboardingForm() {
     setError(null);
     setBusy(true);
     const form = new FormData(e.currentTarget);
-    const token = getToken();
 
     try {
-      const res = await fetch(`${API_URL}/api/v1/auth/onboarding`, {
+      const res = await fetch(`/api/v1/auth/onboarding`, {
         method: "PATCH",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
           Accept: "application/json",
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify(Object.fromEntries(form.entries())),
       });

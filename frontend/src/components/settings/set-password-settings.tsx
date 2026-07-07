@@ -3,8 +3,7 @@
 import { useEffect, useState } from "react";
 import { AuthButton, AuthField, AuthSection } from "@/components/auth/auth-primitives";
 import { GlassPanel } from "@/components/ui/glass-panel";
-import { API_URL } from "@/lib/utils";
-import { getToken } from "@/lib/auth";
+import { isAuthenticated } from "@/lib/auth";
 
 export function SetPasswordSettings() {
   const [needsPassword, setNeedsPassword] = useState(false);
@@ -14,14 +13,14 @@ export function SetPasswordSettings() {
   const [success, setSuccess] = useState<string | null>(null);
 
   useEffect(() => {
-    const token = getToken();
-    if (!token) {
+    if (!isAuthenticated()) {
       setLoading(false);
       return;
     }
 
-    fetch(`${API_URL}/api/v1/auth/me`, {
-      headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+    fetch(`/api/v1/auth/me`, {
+      credentials: "include",
+      headers: { Accept: "application/json" },
     })
       .then((res) => res.json())
       .then((data) => {
@@ -38,15 +37,14 @@ export function SetPasswordSettings() {
     setBusy(true);
 
     const form = new FormData(e.currentTarget);
-    const token = getToken();
 
     try {
-      const res = await fetch(`${API_URL}/api/v1/auth/password`, {
+      const res = await fetch(`/api/v1/auth/password`, {
         method: "POST",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
           Accept: "application/json",
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify(Object.fromEntries(form.entries())),
       });

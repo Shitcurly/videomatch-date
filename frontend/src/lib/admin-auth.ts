@@ -1,6 +1,7 @@
-import { API_URL } from "@/lib/utils";
-
-const TOKEN_KEY = "videomatch_admin_token";
+// The admin auth token now lives in an httpOnly cookie (vm_admin_token) the
+// browser sends automatically via the same-origin proxy. This flag is only a
+// non-sensitive UI signal that a session is believed to exist.
+const AUTH_FLAG_KEY = "videomatch_admin_authed";
 
 export type AdminUser = {
   id: number;
@@ -11,21 +12,19 @@ export type AdminUser = {
   totp_enabled?: boolean;
 };
 
-export function getAdminToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem(TOKEN_KEY);
-}
-
-export function setAdminToken(token: string): void {
-  localStorage.setItem(TOKEN_KEY, token);
-}
-
-export function clearAdminToken(): void {
-  localStorage.removeItem(TOKEN_KEY);
-}
-
 export function isAdminAuthenticated(): boolean {
-  return !!getAdminToken();
+  if (typeof window === "undefined") return false;
+  return localStorage.getItem(AUTH_FLAG_KEY) === "1";
+}
+
+export function markAdminAuthed(): void {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(AUTH_FLAG_KEY, "1");
+}
+
+export function clearAdminAuthed(): void {
+  if (typeof window === "undefined") return;
+  localStorage.removeItem(AUTH_FLAG_KEY);
 }
 
 export function hasAdminPermission(
@@ -36,20 +35,15 @@ export function hasAdminPermission(
 }
 
 export async function signOutAdmin(): Promise<void> {
-  const token = getAdminToken();
-  if (token) {
-    try {
-      await fetch(`${API_URL}/api/v1/admin/auth/logout`, {
-        method: "POST",
-        headers: {
-          Accept: "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-      });
-    } catch {
-      // still clear local session
-    }
+  try {
+    await fetch(`/api/v1/admin/auth/logout`, {
+      method: "POST",
+      credentials: "include",
+      headers: { Accept: "application/json" },
+    });
+  } catch {
+    // still clear local session
   }
-  clearAdminToken();
+  clearAdminAuthed();
   window.location.href = "/admin/login";
 }

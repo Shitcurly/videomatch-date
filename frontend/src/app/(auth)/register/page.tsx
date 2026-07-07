@@ -13,8 +13,7 @@ import {
   AuthSelect,
 } from "@/components/auth/auth-primitives";
 import { SocialAuth } from "@/components/auth/social-auth";
-import { API_URL } from "@/lib/utils";
-import { setToken } from "@/lib/auth";
+import { markAuthed } from "@/lib/auth";
 import { APP_NAME } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 
@@ -33,9 +32,9 @@ export default function RegisterPage() {
 
   useEffect(() => {
     Promise.all([
-      fetch(`${API_URL}/api/v1/reference/countries`).then((r) => r.json()),
-      fetch(`${API_URL}/api/v1/reference/ethnicities`).then((r) => r.json()),
-      fetch(`${API_URL}/api/v1/reference/timezones`).then((r) => r.json()),
+      fetch(`/api/v1/reference/countries`).then((r) => r.json()),
+      fetch(`/api/v1/reference/ethnicities`).then((r) => r.json()),
+      fetch(`/api/v1/reference/timezones`).then((r) => r.json()),
     ])
       .then(([c, e, t]) => {
         setCountries(c.data ?? []);
@@ -54,8 +53,9 @@ export default function RegisterPage() {
     const payload = Object.fromEntries(form.entries());
 
     try {
-      const res = await fetch(`${API_URL}/api/v1/auth/register`, {
+      const res = await fetch(`/api/v1/auth/register`, {
         method: "POST",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
           Accept: "application/json",
@@ -71,7 +71,7 @@ export default function RegisterPage() {
         setError(msg);
         return;
       }
-      if (data.token) setToken(data.token);
+      markAuthed();
       setSuccess(true);
     } catch {
       setError("Network error. Please try again.");

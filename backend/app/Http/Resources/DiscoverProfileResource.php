@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\User;
+use App\Support\MediaVisibility;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Storage;
@@ -22,16 +23,22 @@ class DiscoverProfileResource extends JsonResource
         $profile = $this->profile;
         $reel = $this->relationLoaded('introReel') ? $this->introReel : null;
 
+        $avatarVisible = $profile?->avatar_path
+            && MediaVisibility::visible($profile->avatar_review_status);
+        $reelVisible = $reel
+            && $reel->status === 'ready'
+            && MediaVisibility::visible($reel->moderation_status);
+
         return [
             'id' => $this->id,
             'first_name' => $this->first_name,
             'headline' => $profile?->headline,
             'bio' => $profile?->bio ? mb_substr($profile->bio, 0, 160) : null,
-            'avatar_url' => $profile?->avatar_path
+            'avatar_url' => $avatarVisible
                 ? Storage::disk('public')->url($profile->avatar_path)
                 : null,
             'completion_percent' => $profile?->completion_percent ?? 0,
-            'intro_reel' => $reel && $reel->status === 'ready' ? [
+            'intro_reel' => $reelVisible ? [
                 'video_url' => $reel->file_path
                     ? Storage::disk('public')->url($reel->file_path)
                     : null,

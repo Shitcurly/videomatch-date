@@ -125,6 +125,29 @@ class AdminSalonTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_static_api_key_can_manage_salons_but_not_refunds(): void
+    {
+        config(['videomatch.admin_api_key' => 'test-admin-key']);
+
+        // Documented use: salon automation is permitted.
+        $this->withHeaders(['X-Admin-Key' => 'test-admin-key'])
+            ->postJson('/api/v1/admin/salons', [
+                'title' => 'Key Salon',
+                'day_of_week' => 4,
+                'start_time' => '20:00',
+                'end_time' => '21:00',
+                'timezone' => 'America/New_York',
+                'price_cents' => 2500,
+                'capacity' => 30,
+            ])
+            ->assertCreated();
+
+        // Out of scope: the key must not reach billing/refund endpoints.
+        $this->withHeaders(['X-Admin-Key' => 'test-admin-key'])
+            ->getJson('/api/v1/admin/billing/payments')
+            ->assertForbidden();
+    }
+
     public function test_admin_can_upload_and_remove_salon_image(): void
     {
         \Illuminate\Support\Facades\Storage::fake('public');
