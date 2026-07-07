@@ -29,6 +29,16 @@ class DiscoverController extends Controller
         ]);
     }
 
+    public function likes(Request $request): JsonResponse
+    {
+        $items = $this->discover->admirersFor($request->user());
+
+        return response()->json([
+            'data' => DiscoverProfileResource::collectionWithReasons($items),
+            'meta' => ['count' => count($items)],
+        ]);
+    }
+
     public function action(Request $request, int $targetId): JsonResponse
     {
         $request->validate([

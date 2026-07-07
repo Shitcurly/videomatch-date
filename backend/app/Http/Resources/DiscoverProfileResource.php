@@ -32,11 +32,21 @@ class DiscoverProfileResource extends JsonResource
         return [
             'id' => $this->id,
             'first_name' => $this->first_name,
+            'age' => $profile?->age(),
             'headline' => $profile?->headline,
             'bio' => $profile?->bio ? mb_substr($profile->bio, 0, 160) : null,
             'avatar_url' => $avatarVisible
                 ? Storage::disk('public')->url($profile->avatar_path)
                 : null,
+            'photos' => $this->relationLoaded('photos')
+                ? $this->photos
+                    ->filter(fn ($p) => MediaVisibility::visible($p->review_status))
+                    ->map(fn ($p) => [
+                        'id' => $p->id,
+                        'url' => Storage::disk('public')->url($p->path),
+                        'is_primary' => $p->is_primary,
+                    ])->values()->all()
+                : [],
             'completion_percent' => $profile?->completion_percent ?? 0,
             'intro_reel' => $reelVisible ? [
                 'video_url' => $reel->file_path

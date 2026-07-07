@@ -8,6 +8,7 @@ import { GlassPanel } from "@/components/ui/glass-panel";
 import { Button } from "@/components/ui/button";
 import { FormErrors } from "@/components/ui/form-errors";
 import { ProfileField } from "@/components/profile/profile-field";
+import { PhotoManager } from "@/components/profile/photo-manager";
 import { ProfileSummary } from "@/components/profile/profile-summary";
 import { TapestryProgress } from "@/components/profile/tapestry-progress";
 import {
@@ -430,6 +431,8 @@ export default function ProfilePage() {
           </div>
         </div>
       </GlassPanel>
+
+      <PhotoManager />
 
       <div className="space-y-4">
         {(Object.keys(SECTION_CONFIG) as ProfileSectionKey[]).map((section) => {

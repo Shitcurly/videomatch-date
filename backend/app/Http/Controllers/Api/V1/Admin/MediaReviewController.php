@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\IntroReel;
 use App\Models\Message;
+use App\Models\UserPhoto;
 use App\Models\UserProfile;
 use App\Services\AdminActionLogger;
 use Illuminate\Http\JsonResponse;
@@ -84,14 +85,37 @@ class MediaReviewController extends Controller
                 'updated_at' => $message->created_at?->toIso8601String(),
             ]);
 
+        // Non-primary gallery photos (the primary photo is reviewed via the avatar queue).
+        $photos = UserPhoto::query()
+            ->where('review_status', $status)
+            ->where('is_primary', false)
+            ->with('user:id,name,email')
+            ->latest('updated_at')
+            ->limit(50)
+            ->get()
+            ->map(fn (UserPhoto $photo) => [
+                'id' => $photo->id,
+                'type' => 'photo',
+                'user' => [
+                    'id' => $photo->user->id,
+                    'name' => $photo->user->name,
+                    'email' => $photo->user->email,
+                ],
+                'url' => Storage::disk('public')->url($photo->path),
+                'review_status' => $photo->review_status,
+                'updated_at' => $photo->updated_at?->toIso8601String(),
+            ]);
+
         return response()->json([
             'data' => [
                 'avatars' => $avatars,
+                'photos' => $photos,
                 'intro_reels' => $reels,
                 'message_images' => $attachments,
             ],
             'meta' => [
-                'total' => $avatars->count() + $reels->count() + $attachments->count(),
+                'total' => $avatars->count() + $photos->count()
+                    + $reels->count() + $attachments->count(),
             ],
         ]);
     }
@@ -105,6 +129,7 @@ class MediaReviewController extends Controller
 
         $item = match ($type) {
             'avatar' => $this->decideAvatar($id, $data['decision']),
+            'photo' => $this->decidePhoto($id, $data['decision']),
             'intro_reel' => $this->decideReel($id, $data['decision']),
             'message_image' => $this->decideMessageImage($id, $data['decision']),
             default => null,
@@ -143,6 +168,22 @@ class MediaReviewController extends Controller
         }
 
         return ['type' => 'avatar', 'id' => $userId, 'status' => $profile->avatar_review_status];
+    }
+
+    private function decidePhoto(int $id, string $decision): array
+    {
+        $photo = UserPhoto::findOrFail($id);
+
+        if ($decision === 'rejected') {
+            Storage::disk('public')->delete($photo->path);
+            $photo->delete();
+
+            return ['type' => 'photo', 'id' => $id, 'status' => 'rejected'];
+        }
+
+        $photo->update(['review_status' => 'approved']);
+
+        return ['type' => 'photo', 'id' => $id, 'status' => $photo->review_status];
     }
 
     private function decideReel(int $id, string $decision): array

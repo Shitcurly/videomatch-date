@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { AppShell } from "@/components/app/app-shell";
 import { AppearanceSettings } from "@/components/theme/appearance-settings";
+import { DatingPreferences } from "@/components/settings/dating-preferences";
 import { SetPasswordSettings } from "@/components/settings/set-password-settings";
 import { SupportForm } from "@/components/settings/support-form";
 import { GlassPanel } from "@/components/ui/glass-panel";
@@ -21,6 +22,8 @@ export default function SettingsPage() {
       <GlassPanel className="p-6 md:p-8">
         <AppearanceSettings />
       </GlassPanel>
+
+      <DatingPreferences />
 
       <GlassPanel className="mt-6 p-6 md:p-8">
         <h2 className="font-display text-xl text-ink">Membership</h2>

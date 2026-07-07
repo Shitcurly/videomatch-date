@@ -258,7 +258,12 @@ export default function SalonRoomPage() {
                       )}
                     </div>
                     <div className="min-w-0">
-                      <p className="font-display text-lg text-ink">{p.first_name}</p>
+                      <p className="font-display text-lg text-ink">
+                        {p.first_name}
+                        {p.age ? (
+                          <span className="text-sm font-normal text-ink-muted">, {p.age}</span>
+                        ) : null}
+                      </p>
                       {p.headline && (
                         <p className="text-xs text-ink-muted line-clamp-2">{p.headline}</p>
                       )}

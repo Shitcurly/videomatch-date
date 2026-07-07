@@ -85,6 +85,13 @@ export type AuthUser = {
   membership_tier_label: string;
 };
 
+export type ProfilePhoto = {
+  id: number;
+  url: string;
+  is_primary: boolean;
+  review_status: string;
+};
+
 export type ProfileData = {
   user: {
     id: number;
@@ -100,8 +107,13 @@ export type ProfileData = {
     headline: string | null;
     bio: string | null;
     birth_date: string | null;
+    age: number | null;
     gender: string | null;
+    seeking_genders: string[];
+    pref_age_min: number | null;
+    pref_age_max: number | null;
     avatar_url: string | null;
+    photos: ProfilePhoto[];
     appearance: Record<string, string>;
     education: Record<string, string>;
     personality: Record<string, string>;
@@ -263,6 +275,25 @@ export const api = {
       body: form,
     });
   },
+  getPhotos: () =>
+    request<{ data: ProfilePhoto[]; meta: { max: number } }>("/api/v1/profile/photos"),
+  uploadPhoto: (file: File) => {
+    const form = new FormData();
+    form.append("photo", file);
+    return request<{ data: ProfilePhoto[]; message: string }>("/api/v1/profile/photos", {
+      method: "POST",
+      body: form,
+    });
+  },
+  setPrimaryPhoto: (id: number) =>
+    request<{ data: ProfilePhoto[]; message: string }>(
+      `/api/v1/profile/photos/${id}/primary`,
+      { method: "PATCH" },
+    ),
+  deletePhoto: (id: number) =>
+    request<{ data: ProfilePhoto[]; message: string }>(`/api/v1/profile/photos/${id}`, {
+      method: "DELETE",
+    }),
   uploadIntroReel: (file: File) => {
     const form = new FormData();
     form.append("video", file);
@@ -353,6 +384,10 @@ export const api = {
     }),
 
   getMatches: () => request<{ data: UserMatch[] }>("/api/v1/matches"),
+  getLikes: () =>
+    request<{ data: DiscoverProfile[]; meta: { count: number } }>(
+      "/api/v1/discover/likes",
+    ),
 
   getConversations: (opts?: { q?: string }) => {
     const q = new URLSearchParams();
@@ -577,9 +612,11 @@ export type AppNotificationItem = {
 export type DiscoverProfile = {
   id: number;
   first_name: string;
+  age?: number | null;
   headline: string | null;
   bio: string | null;
   avatar_url: string | null;
+  photos?: { id: number; url: string; is_primary: boolean }[];
   completion_percent: number;
   intro_reel: {
     video_url: string | null;
@@ -594,6 +631,7 @@ export type UserMatch = {
   source: string;
   matched_at: string;
   conversation_id: number | null;
+  has_messages?: boolean;
   other_user: DiscoverProfile;
 };
 

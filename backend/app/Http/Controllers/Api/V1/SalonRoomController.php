@@ -177,7 +177,7 @@ class SalonRoomController extends Controller
         $participants = User::query()
             ->whereIn('id', $attendeeIds)
             ->where('id', '!=', $user->id)
-            ->with(['profile', 'introReel'])
+            ->with(['profile', 'introReel', 'photos'])
             ->get()
             ->map(function (User $p) use ($myTargetSet, $inMeSet) {
                 $interested = isset($myTargetSet[$p->id]);

@@ -55,6 +55,11 @@ export function DiscoverCard({
         <div className="min-w-0 flex-1 pt-0.5">
           <h2 className="font-display text-xl leading-tight text-ink">
             {profile.first_name}
+            {profile.age ? (
+              <span className="font-sans text-base font-normal text-ink-muted">
+                , {profile.age}
+              </span>
+            ) : null}
           </h2>
           {profile.headline && (
             <p className="mt-0.5 line-clamp-2 text-sm text-ink-muted">
@@ -116,6 +121,23 @@ export function DiscoverCard({
                 </span>
               </button>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Photo gallery strip */}
+      {profile.photos && profile.photos.length > 1 && (
+        <div className="px-4 pt-4">
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {profile.photos.map((ph) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                key={ph.id}
+                src={mediaUrl(ph.url) ?? ph.url}
+                alt=""
+                className="h-20 w-20 shrink-0 rounded-lg object-cover ring-1 ring-accent-soft"
+              />
+            ))}
           </div>
         </div>
       )}

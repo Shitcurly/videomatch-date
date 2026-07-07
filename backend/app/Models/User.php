@@ -68,6 +68,11 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasOne(IntroReel::class);
     }
 
+    public function photos(): HasMany
+    {
+        return $this->hasMany(UserPhoto::class)->orderBy('position');
+    }
+
     public function appeals(): HasMany
     {
         return $this->hasMany(AccountAppeal::class);

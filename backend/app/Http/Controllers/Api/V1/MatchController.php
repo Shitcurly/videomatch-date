@@ -17,9 +17,9 @@ class MatchController extends Controller
         $matches = MatchModel::query()
             ->where(fn ($q) => $q->where('user_one_id', $userId)->orWhere('user_two_id', $userId))
             ->with([
-                'userOne.profile', 'userOne.introReel',
-                'userTwo.profile', 'userTwo.introReel',
-                'conversation',
+                'userOne.profile', 'userOne.introReel', 'userOne.photos',
+                'userTwo.profile', 'userTwo.introReel', 'userTwo.photos',
+                'conversation' => fn ($q) => $q->withCount('messages'),
             ])
             ->orderByDesc('matched_at')
             ->get();

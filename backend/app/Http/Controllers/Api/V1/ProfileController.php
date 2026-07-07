@@ -86,11 +86,23 @@ class ProfileController extends Controller
         $user = $request->user();
         $profile = $this->ensureProfile($user);
 
-        if ($profile->avatar_path) {
-            Storage::disk('public')->delete($profile->avatar_path);
+        $path = $request->file('avatar')->store('photos/'.$user->id, 'public');
+
+        // The avatar is the user's primary photo. Replace it in the photo gallery
+        // so the two stay consistent; other consumers read avatar_path directly.
+        $primary = $user->photos()->where('is_primary', true)->first();
+        if ($primary) {
+            Storage::disk('public')->delete($primary->path);
+            $primary->update(['path' => $path, 'review_status' => 'pending']);
+        } else {
+            $user->photos()->create([
+                'path' => $path,
+                'position' => (int) $user->photos()->max('position') + 1,
+                'is_primary' => true,
+                'review_status' => 'pending',
+            ]);
         }
 
-        $path = $request->file('avatar')->store('avatars/'.$user->id, 'public');
         $profile->update([
             'avatar_path' => $path,
             'avatar_review_status' => 'pending',
@@ -148,10 +160,20 @@ class ProfileController extends Controller
                 'headline' => $profile->headline,
                 'bio' => $profile->bio,
                 'birth_date' => $profile->birth_date?->format('Y-m-d'),
+                'age' => $profile->age(),
                 'gender' => $profile->gender,
+                'seeking_genders' => $profile->seeking_genders ?? [],
+                'pref_age_min' => $profile->pref_age_min,
+                'pref_age_max' => $profile->pref_age_max,
                 'avatar_url' => $profile->avatar_path
                     ? $this->publicAssetUrl($profile->avatar_path)
                     : null,
+                'photos' => $user->photos->map(fn ($p) => [
+                    'id' => $p->id,
+                    'url' => $this->publicAssetUrl($p->path),
+                    'is_primary' => $p->is_primary,
+                    'review_status' => $p->review_status,
+                ])->all(),
                 'appearance' => $profile->appearance ?? [],
                 'education' => $profile->education ?? [],
                 'personality' => $profile->personality ?? [],

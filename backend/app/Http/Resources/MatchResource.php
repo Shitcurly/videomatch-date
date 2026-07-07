@@ -21,6 +21,7 @@ class MatchResource extends JsonResource
             'source' => $this->source,
             'matched_at' => $this->matched_at->toIso8601String(),
             'conversation_id' => $this->conversation?->id,
+            'has_messages' => ($this->conversation?->messages_count ?? 0) > 0,
             'other_user' => (new DiscoverProfileResource($other, []))->resolve(),
         ];
     }

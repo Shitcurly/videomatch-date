@@ -15,11 +15,19 @@ class CuratedDiscoverService
         private SafetyService $safety,
     ) {}
 
+    /** Fetch a generous pool before applying the mutual (reverse) preference checks in PHP. */
+    private const CANDIDATE_POOL = 60;
+
     public function todayFor(User $user): Collection
     {
         if ($user->isDiscoverRestricted()) {
             return collect();
         }
+
+        $profile = $user->profile;
+        $seeking = array_values(array_filter((array) ($profile?->seeking_genders ?? [])));
+        $viewerAge = $profile?->age();
+        $viewerGender = $profile?->gender;
 
         $actedIds = DiscoverSignal::where('actor_id', $user->id)->pluck('target_id');
         $matchedIds = $this->matchedUserIds($user->id);
@@ -30,19 +38,108 @@ class CuratedDiscoverService
             ->where(function ($q): void {
                 $q->whereNull('status')->orWhere('status', 'active');
             })
-            ->whereHas('profile', fn ($q) => $q->where('completion_percent', '>=', 40))
+            ->whereHas('profile', function ($q) use ($seeking, $profile): void {
+                $q->where('completion_percent', '>=', 40);
+
+                // Forward gender preference: only show genders the viewer wants to see.
+                if (! empty($seeking)) {
+                    $q->whereIn('gender', $seeking);
+                }
+
+                // Forward age preference. Soft — candidates with no birth date still appear.
+                if ($profile?->pref_age_min !== null) {
+                    $latestBirth = now()->subYears($profile->pref_age_min)->endOfDay();
+                    $q->where(fn ($w) => $w->whereNull('birth_date')->orWhere('birth_date', '<=', $latestBirth));
+                }
+                if ($profile?->pref_age_max !== null) {
+                    $earliestBirth = now()->subYears($profile->pref_age_max + 1);
+                    $q->where(fn ($w) => $w->whereNull('birth_date')->orWhere('birth_date', '>', $earliestBirth));
+                }
+            })
             ->whereNotIn('id', $actedIds)
             ->whereNotIn('id', $matchedIds)
             ->whereNotIn('id', $hiddenIds)
-            ->with(['profile', 'introReel'])
+            ->with(['profile', 'introReel', 'photos'])
             ->inRandomOrder()
-            ->limit(self::DAILY_LIMIT)
-            ->get();
+            ->limit(self::CANDIDATE_POOL)
+            ->get()
+            ->filter(fn (User $candidate) => $this->wantsBack($candidate, $viewerGender, $viewerAge))
+            ->take(self::DAILY_LIMIT)
+            ->values();
 
         return $candidates->map(fn (User $candidate) => [
             'user' => $candidate,
             'reasons' => $this->reasonsFor($user, $candidate),
         ]);
+    }
+
+    /**
+     * Reverse preference check: would this candidate want to see the viewer?
+     * A candidate with no stated preference is open to everyone.
+     */
+    private function wantsBack(User $candidate, ?string $viewerGender, ?int $viewerAge): bool
+    {
+        $profile = $candidate->profile;
+
+        $candSeeking = array_values(array_filter((array) ($profile?->seeking_genders ?? [])));
+        if (! empty($candSeeking)) {
+            if ($viewerGender === null || ! in_array($viewerGender, $candSeeking, true)) {
+                return false;
+            }
+        }
+
+        // Only enforce the candidate's age preference when the viewer's age is known.
+        if ($viewerAge !== null && $profile) {
+            if ($profile->pref_age_min !== null && $viewerAge < $profile->pref_age_min) {
+                return false;
+            }
+            if ($profile->pref_age_max !== null && $viewerAge > $profile->pref_age_max) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * People who expressed interest ("curious") in the viewer that they haven't yet
+     * acted on and aren't already matched with. This is the "Likes You" list.
+     */
+    public function admirersFor(User $user): Collection
+    {
+        if ($user->isDiscoverRestricted()) {
+            return collect();
+        }
+
+        $excluded = array_unique(array_merge(
+            $this->matchedUserIds($user->id),
+            $this->safety->hiddenUserIds($user->id),
+            DiscoverSignal::where('actor_id', $user->id)->pluck('target_id')->all(),
+        ));
+
+        $admirerIds = DiscoverSignal::where('target_id', $user->id)
+            ->where('action', 'curious')
+            ->pluck('actor_id')
+            ->reject(fn ($id) => in_array($id, $excluded, true))
+            ->unique()
+            ->values();
+
+        if ($admirerIds->isEmpty()) {
+            return collect();
+        }
+
+        return User::query()
+            ->whereIn('id', $admirerIds)
+            ->where(function ($q): void {
+                $q->whereNull('status')->orWhere('status', 'active');
+            })
+            ->with(['profile', 'introReel', 'photos'])
+            ->latest('id')
+            ->get()
+            ->map(fn (User $candidate) => [
+                'user' => $candidate,
+                'reasons' => $this->reasonsFor($user, $candidate),
+            ]);
     }
 
     public function recordSignal(User $actor, User $target, string $action): ?array

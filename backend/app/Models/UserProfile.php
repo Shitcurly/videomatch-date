@@ -15,6 +15,9 @@ class UserProfile extends Model
         'bio',
         'birth_date',
         'gender',
+        'seeking_genders',
+        'pref_age_min',
+        'pref_age_max',
         'appearance',
         'education',
         'personality',
@@ -26,6 +29,9 @@ class UserProfile extends Model
     {
         return [
             'birth_date' => 'date',
+            'seeking_genders' => 'array',
+            'pref_age_min' => 'integer',
+            'pref_age_max' => 'integer',
             'appearance' => 'array',
             'education' => 'array',
             'personality' => 'array',
@@ -37,5 +43,11 @@ class UserProfile extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** Current age in whole years, or null if no birth date on file. */
+    public function age(): ?int
+    {
+        return $this->birth_date?->age;
     }
 }

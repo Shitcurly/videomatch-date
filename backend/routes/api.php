@@ -26,6 +26,7 @@ use App\Http\Controllers\Api\V1\MatchController;
 use App\Http\Controllers\Api\V1\MeetLinkController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\PasswordResetController;
+use App\Http\Controllers\Api\V1\PhotoController;
 use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\PushSubscriptionController;
 use App\Http\Controllers\Api\V1\ReferenceDataController;
@@ -97,6 +98,11 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/profile/avatar', [ProfileController::class, 'uploadAvatar']);
         Route::get('/profile/completion', [ProfileController::class, 'completion']);
 
+        Route::get('/profile/photos', [PhotoController::class, 'index']);
+        Route::post('/profile/photos', [PhotoController::class, 'store']);
+        Route::patch('/profile/photos/{id}/primary', [PhotoController::class, 'setPrimary']);
+        Route::delete('/profile/photos/{id}', [PhotoController::class, 'destroy']);
+
         Route::get('/intro-reel', [IntroReelController::class, 'show']);
         Route::post('/intro-reel', [IntroReelController::class, 'store']);
         Route::delete('/intro-reel', [IntroReelController::class, 'destroy']);
@@ -112,6 +118,7 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/membership/portal', [MembershipController::class, 'portal']);
 
         Route::get('/discover/today', [DiscoverController::class, 'today']);
+        Route::get('/discover/likes', [DiscoverController::class, 'likes']);
         Route::post('/discover/{targetId}/action', [DiscoverController::class, 'action'])
             ->middleware('throttle:interactions');
 

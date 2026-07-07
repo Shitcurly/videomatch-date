@@ -14,7 +14,15 @@
       "Bash(xargs echo \"errors:\")",
       "Bash(python -c \"import yaml; yaml.safe_load\\(open\\('/e/vmatch/vmatch-update/.github/workflows/ci.yml'\\)\\); print\\('YAML valid'\\)\")",
       "Bash(python -c \"import yaml; yaml.safe_load\\(open\\(r'E:\\\\vmatch\\\\vmatch-update\\\\.github\\\\workflows\\\\ci.yml'\\)\\); print\\('YAML valid'\\)\")",
-      "Bash(curl -sS -m 4 -o /dev/null -w \"HTTP %{http_code}\\\\n\" http://localhost:8080/)"
+      "Bash(curl -sS -m 4 -o /dev/null -w \"HTTP %{http_code}\\\\n\" http://localhost:8080/)",
+      "Bash(ls backend/app/Models/)",
+      "Bash(ls backend/app/Http/Controllers/Api/V1/)",
+      "Bash(ls backend/app/Http/Controllers/Api/V1/Admin/)",
+      "Bash(find frontend/src/app -maxdepth 3 -type d)",
+      "Bash(grep -iv \"//\\\\|interested_in_you\")",
+      "Read(//c/Users/Coach/.claude/projects/e--vmatch-vmatch-update/memory/**)",
+      "Bash(ls)",
+      "Bash(grep -n \"use App\\\\\\\\\\\\\\\\Models\\\\\\\\\\\\\\\\DiscoverSignal\" backend/app/Services/CuratedDiscoverService.php)"
     ]
   }
 }

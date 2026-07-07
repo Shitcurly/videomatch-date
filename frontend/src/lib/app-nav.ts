@@ -2,6 +2,7 @@
 export const APP_NAV = [
   { href: "/dashboard", label: "Atelier" },
   { href: "/discover", label: "Discover" },
+  { href: "/matches", label: "Matches" },
   { href: "/messages", label: "Messages" },
   { href: "/salons", label: "Salons" },
   { href: "/bookings", label: "Bookings" },
@@ -19,8 +20,5 @@ export const APP_BOTTOM_NAV = [
 ] as const;
 
 export function isNavItemActive(pathname: string, href: string): boolean {
-  if (href === "/messages") {
-    return pathname === "/matches" || pathname.startsWith("/messages");
-  }
   return pathname === href || pathname.startsWith(`${href}/`);
 }
