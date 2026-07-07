@@ -20,22 +20,24 @@ export function AppNavLinks({
 
   return (
     <nav className={className}>
-      {APP_NAV.map((item) => (
-        <Link
-          key={item.href}
-          href={item.href}
-          onClick={onNavigate}
-          className={cn(
-            "text-sm transition-colors",
-            isNavItemActive(pathname, item.href)
-              ? "font-medium text-ink"
-              : "text-ink-muted hover:text-ink",
-            linkClassName,
-          )}
-        >
-          {item.label}
-        </Link>
-      ))}
+      {APP_NAV.map((item) => {
+        const active = isNavItemActive(pathname, item.href);
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            onClick={onNavigate}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+              "text-sm transition-colors",
+              active ? "font-medium text-ink" : "text-ink-muted hover:text-ink",
+              linkClassName,
+            )}
+          >
+            {item.label}
+          </Link>
+        );
+      })}
     </nav>
   );
 }

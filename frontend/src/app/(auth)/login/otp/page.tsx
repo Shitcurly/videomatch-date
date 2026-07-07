@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Mail } from "lucide-react";
 import { AuthCard } from "@/components/auth/auth-card";
 import {
@@ -12,12 +13,14 @@ import {
   AuthLabel,
 } from "@/components/auth/auth-primitives";
 import { OtpInput, OTP_LENGTH } from "@/components/auth/otp-input";
+import { api, ApiError } from "@/lib/api";
+import { markAuthed } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
 type Step = "email" | "code";
 
-/** OTP UI — wire to POST /api/v1/auth/otp/* when backend is enabled */
 export default function LoginOtpPage() {
+  const router = useRouter();
   const [step, setStep] = useState<Step>("email");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -32,8 +35,7 @@ export default function LoginOtpPage() {
     setInfo(null);
     setBusy(true);
     try {
-      // Placeholder until OTP API is connected
-      await new Promise((r) => setTimeout(r, 600));
+      await api.requestOtp(email);
       setStep("code");
       setCode("");
       setInfo("If your email is registered, a verification code has been sent.");
@@ -47,8 +49,10 @@ export default function LoginOtpPage() {
           return s - 1;
         });
       }, 1000);
-    } catch {
-      setError("Could not send code. Try again.");
+    } catch (err) {
+      setError(
+        err instanceof ApiError ? err.message : "Could not send code. Try again.",
+      );
     } finally {
       setBusy(false);
     }
@@ -63,8 +67,15 @@ export default function LoginOtpPage() {
     setError(null);
     setBusy(true);
     try {
-      await new Promise((r) => setTimeout(r, 500));
-      setError("Email code sign-in is not connected to the API yet. Use password sign-in.");
+      const res = await api.verifyOtp(email, code);
+      markAuthed();
+      router.replace(res.needs_onboarding ? "/onboarding" : "/dashboard");
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "Could not verify code. Try again.",
+      );
     } finally {
       setBusy(false);
     }

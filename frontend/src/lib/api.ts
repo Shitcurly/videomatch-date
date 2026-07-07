@@ -209,6 +209,23 @@ export const api = {
     request<{ message: string }>("/api/v1/auth/email/verification-notification", {
       method: "POST",
     }),
+  requestOtp: (email: string) =>
+    request<{ message: string }>("/api/v1/auth/otp/request", {
+      method: "POST",
+      auth: false,
+      body: JSON.stringify({ email }),
+    }),
+  verifyOtp: (email: string, code: string) =>
+    request<{
+      message: string;
+      user: AuthUser;
+      needs_onboarding?: boolean;
+      token: string;
+    }>("/api/v1/auth/otp/verify", {
+      method: "POST",
+      auth: false,
+      body: JSON.stringify({ email, code }),
+    }),
   forgotPassword: (email: string) =>
     request<{ message: string }>("/api/v1/auth/password/forgot", {
       method: "POST",

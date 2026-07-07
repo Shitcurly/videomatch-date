@@ -8,13 +8,16 @@ use App\Http\Requests\Api\V1\LoginRequest;
 use App\Http\Requests\Api\V1\OnboardingRequest;
 use App\Http\Requests\Api\V1\RegisterRequest;
 use App\Http\Requests\Api\V1\SetPasswordRequest;
+use App\Mail\LoginCodeMail;
 use App\Models\User;
 use App\Services\GoogleAuthService;
 use App\Services\UserLoginTracker;
 use App\Support\AuthCookie;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -76,6 +79,91 @@ class AuthController extends Controller
         return response()->json([
             'message' => 'Signed in successfully.',
             'user' => $this->userPayload($user),
+            ...$this->issueToken($user, $request),
+        ]);
+    }
+
+    /**
+     * Send a one-time sign-in code to a registered email. Always responds
+     * generically so the endpoint cannot enumerate accounts.
+     */
+    public function requestOtp(Request $request): JsonResponse
+    {
+        $email = strtolower(trim($request->validate([
+            'email' => ['required', 'email'],
+        ])['email']));
+
+        $user = User::where('email', $email)->first();
+
+        if ($user && ($user->status ?? 'active') !== 'banned') {
+            $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+
+            Cache::put($this->otpCacheKey($email), [
+                'hash' => Hash::make($code),
+                'attempts' => 0,
+            ], now()->addMinutes(10));
+
+            try {
+                Mail::to($email)->send(new LoginCodeMail($code));
+            } catch (\Throwable) {
+                // Non-blocking; dev uses the log mailer.
+            }
+        }
+
+        return response()->json([
+            'message' => 'If that email is registered, a sign-in code is on its way.',
+        ]);
+    }
+
+    /**
+     * Exchange a valid one-time code for a session. Receiving the code proves
+     * control of the inbox, so it also verifies the email.
+     */
+    public function verifyOtp(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'email' => ['required', 'email'],
+            'code' => ['required', 'string'],
+        ]);
+
+        $email = strtolower(trim($data['email']));
+        $code = preg_replace('/\s+/', '', $data['code']) ?? '';
+        $key = $this->otpCacheKey($email);
+        $record = Cache::get($key);
+
+        $invalid = fn () => ValidationException::withMessages([
+            'code' => ['That code is invalid or has expired. Request a new one.'],
+        ]);
+
+        // Cap attempts so the 6-digit space can't be brute-forced within the TTL.
+        if (! is_array($record) || (int) ($record['attempts'] ?? 0) >= 5) {
+            Cache::forget($key);
+            throw $invalid();
+        }
+
+        if (! preg_match('/^\d{6}$/', $code) || ! Hash::check($code, (string) ($record['hash'] ?? ''))) {
+            $record['attempts'] = (int) ($record['attempts'] ?? 0) + 1;
+            Cache::put($key, $record, now()->addMinutes(10));
+            throw $invalid();
+        }
+
+        Cache::forget($key);
+
+        $user = User::where('email', $email)->first();
+        if (! $user) {
+            throw $invalid();
+        }
+
+        $this->ensureUserCanSignIn($user);
+
+        if (! $user->hasVerifiedEmail()) {
+            $user->markEmailAsVerified();
+        }
+
+        return response()->json([
+            'message' => 'Signed in successfully.',
+            'user' => $this->userPayload($user),
+            'needs_onboarding' => $this->userNeedsOnboarding($user),
             ...$this->issueToken($user, $request),
         ]);
     }
@@ -267,6 +355,11 @@ class AuthController extends Controller
     private function userNeedsOnboarding(User $user): bool
     {
         return ! $user->country_code || ! $user->ethnicity_slug || ! $user->timezone;
+    }
+
+    private function otpCacheKey(string $email): string
+    {
+        return 'login_otp:'.strtolower(trim($email));
     }
 
     /**

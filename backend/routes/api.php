@@ -61,6 +61,8 @@ Route::prefix('v1')->group(function (): void {
             Route::post('/register', [AuthController::class, 'register']);
             Route::post('/login', [AuthController::class, 'login']);
             Route::post('/google', [AuthController::class, 'google']);
+            Route::post('/otp/request', [AuthController::class, 'requestOtp']);
+            Route::post('/otp/verify', [AuthController::class, 'verifyOtp']);
             Route::post('/password/forgot', [PasswordResetController::class, 'forgot']);
             Route::post('/password/reset', [PasswordResetController::class, 'reset']);
         });

@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { usePathname } from "next/navigation";
 import { signOut } from "@/lib/auth";
 import { Logo } from "@/components/brand/logo";
@@ -22,22 +30,79 @@ import { flushPendingListeners } from "@/lib/echo-subscriptions";
 import { useInboxSearchHotkey } from "@/hooks/use-inbox-search-hotkey";
 import { cn } from "@/lib/utils";
 
+// Lets a shell mounted higher in the tree (e.g. the (app) layout) advertise
+// itself so any nested <AppShell> a page renders becomes a transparent
+// pass-through instead of a second header. `setCompletion` is stable, so the
+// header updating its value never re-renders nested pages.
+type AppShellContextValue = {
+  mounted: boolean;
+  setCompletion: (percent: number | undefined) => void;
+};
+
+const AppShellContext = createContext<AppShellContextValue>({
+  mounted: false,
+  setCompletion: () => {},
+});
+
 function useHideMobileBottomNav(): boolean {
   const pathname = usePathname();
   return /^\/messages\/\d+/.test(pathname);
 }
 
-function AppShellInner({
+/**
+ * Move focus to the main region on client navigation. With the persistent
+ * shell, <main> swaps content without remounting, so without this a screen
+ * reader or keyboard user gets no signal that the page changed (WCAG 2.4.3).
+ * Skips the initial load so we don't steal focus on first paint.
+ */
+function useRouteFocus(pathname: string): void {
+  const isFirst = useRef(true);
+
+  useEffect(() => {
+    if (isFirst.current) {
+      isFirst.current = false;
+      return;
+    }
+    document.getElementById("main-content")?.focus({ preventScroll: true });
+  }, [pathname]);
+}
+
+function NestedShell({
   children,
   completionPercent,
 }: {
-  children: React.ReactNode;
+  children: ReactNode;
+  completionPercent?: number;
+}) {
+  const { setCompletion } = useContext(AppShellContext);
+
+  useEffect(() => {
+    setCompletion(completionPercent);
+    return () => setCompletion(undefined);
+  }, [completionPercent, setCompletion]);
+
+  return <>{children}</>;
+}
+
+function AppShellRoot({
+  children,
+  completionPercent: initialCompletion,
+}: {
+  children: ReactNode;
   completionPercent?: number;
 }) {
   const { userId } = useSession();
+  const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [completion, setCompletion] = useState<number | undefined>(initialCompletion);
   const hideBottomNav = useHideMobileBottomNav();
   useInboxSearchHotkey();
+  useRouteFocus(pathname);
+
+  const chrome = useMemo<AppShellContextValue>(
+    () => ({ mounted: true, setCompletion }),
+    [],
+  );
 
   useEffect(() => {
     void registerServiceWorker();
@@ -73,66 +138,88 @@ function AppShellInner({
   }, []);
 
   return (
-    <NotificationProvider userId={userId}>
-      <ChatRealtimeProvider userId={userId}>
-        <PresenceProvider userId={userId}>
-          <div className="flex min-h-dvh flex-col bg-canvas">
-            <NotificationToasts />
-            <EmailVerificationBanner />
-            <header className="sticky top-0 z-40 glass-panel border-b border-accent-soft/50 safe-area-inset-t">
-              <div className="app-container flex items-center justify-between gap-3 py-3 sm:py-4">
-                <Logo href="/" />
-                <AppNavLinks className="hidden items-center gap-6 md:flex" />
-                <div className="flex items-center gap-1 sm:gap-2">
-                  <NotificationBell />
-                  <ThemeToggle className="hidden sm:flex" />
-                  {completionPercent !== undefined && (
-                    <span className="hidden text-xs text-ink-muted md:inline">
-                      Profile {completionPercent}%
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => void signOut()}
-                    className="hidden min-h-11 items-center px-2 text-sm text-ink-muted hover:text-ink md:inline-flex"
-                  >
-                    Sign out
-                  </button>
-                  <MobileAppDrawer
-                    open={menuOpen}
-                    onOpenChange={setMenuOpen}
-                    completionPercent={completionPercent}
-                  />
+    <AppShellContext.Provider value={chrome}>
+      <NotificationProvider userId={userId}>
+        <ChatRealtimeProvider userId={userId}>
+          <PresenceProvider userId={userId}>
+            <div className="flex min-h-dvh flex-col bg-canvas">
+              <a
+                href="#main-content"
+                className="sr-only rounded-full focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:bg-accent focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-[var(--accent-fg,#1a1614)] focus:shadow-[var(--shadow-lift)] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+              >
+                Skip to content
+              </a>
+              <NotificationToasts />
+              <EmailVerificationBanner />
+              <header className="sticky top-0 z-40 glass-panel border-b border-accent-soft/50 safe-area-inset-t">
+                <div className="app-container flex items-center justify-between gap-3 py-3 sm:py-4">
+                  <Logo href="/" />
+                  <AppNavLinks className="hidden items-center gap-6 md:flex" />
+                  <div className="flex items-center gap-1 sm:gap-2">
+                    <NotificationBell />
+                    <ThemeToggle className="hidden sm:flex" />
+                    {completion !== undefined && (
+                      <span className="hidden text-xs text-ink-muted md:inline">
+                        Profile {completion}%
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => void signOut()}
+                      className="hidden min-h-11 items-center px-2 text-sm text-ink-muted hover:text-ink md:inline-flex"
+                    >
+                      Sign out
+                    </button>
+                    <MobileAppDrawer
+                      open={menuOpen}
+                      onOpenChange={setMenuOpen}
+                      completionPercent={completion}
+                    />
+                  </div>
                 </div>
-              </div>
-            </header>
+              </header>
 
-            <main
-              className={cn(
-                "app-container flex-1 py-6 sm:py-8 lg:py-10",
-                !hideBottomNav && "pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:pb-8",
+              <main
+                id="main-content"
+                tabIndex={-1}
+                className={cn(
+                  "app-container flex-1 py-6 sm:py-8 lg:py-10 focus:outline-none",
+                  !hideBottomNav && "pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:pb-8",
+                )}
+              >
+                {children}
+              </main>
+
+              {!hideBottomNav && (
+                <MobileBottomNav className="fixed inset-x-0 bottom-0 z-40 md:hidden" />
               )}
-            >
-              {children}
-            </main>
-
-            {!hideBottomNav && (
-              <MobileBottomNav className="fixed inset-x-0 bottom-0 z-40 md:hidden" />
-            )}
-          </div>
-        </PresenceProvider>
-      </ChatRealtimeProvider>
-    </NotificationProvider>
+            </div>
+          </PresenceProvider>
+        </ChatRealtimeProvider>
+      </NotificationProvider>
+    </AppShellContext.Provider>
   );
 }
 
 export function AppShell(props: {
-  children: React.ReactNode;
+  children: ReactNode;
   completionPercent?: number;
 }) {
+  const parent = useContext(AppShellContext);
+
+  // Already inside a shell (the (app) layout): render children only and forward
+  // any completion value to the existing header — no second chrome.
+  if (parent.mounted) {
+    return (
+      <NestedShell completionPercent={props.completionPercent}>
+        {props.children}
+      </NestedShell>
+    );
+  }
+
   return (
     <SessionProvider>
-      <AppShellInner {...props} />
+      <AppShellRoot {...props} />
     </SessionProvider>
   );
 }
