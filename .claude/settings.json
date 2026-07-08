@@ -23,8 +23,7 @@
       "Read(//c/Users/Coach/.claude/projects/e--vmatch-vmatch-update/memory/**)",
       "Bash(ls)",
       "Bash(grep -n \"use App\\\\\\\\\\\\\\\\Models\\\\\\\\\\\\\\\\DiscoverSignal\" backend/app/Services/CuratedDiscoverService.php)",
-      "Bash(node -e \"console.log\\(require\\('next/package.json'\\).version\\)\")",
-      "Bash(grep -v \"set-state-in-effect\\\\|Calling setState\\\\|Subscribe|Update external|Effects are|Learn more|react.dev|^$\")"
+      "Bash(node -e \"console.log\\(require\\('next/package.json'\\).version\\)\")"
     ]
   }
 }

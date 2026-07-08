@@ -69,8 +69,6 @@ export function MessagesThread({
   const [savingEdit, setSavingEdit] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const listScrollRef = useRef<HTMLDivElement>(null);
-  const atBottomRef = useRef(true);
-  const initialScrollDoneRef = useRef(false);
   const loadingOlderRef = useRef(false);
   const [hasMoreOlder, setHasMoreOlder] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -467,8 +465,6 @@ export function MessagesThread({
     pollBackoffUntilRef.current = 0;
     pollInFlightRef.current = false;
     initialLoadDoneRef.current = false;
-    initialScrollDoneRef.current = false;
-    atBottomRef.current = true;
     loadGenerationRef.current += 1;
     setHasMoreOlder(false);
     setError(null);
@@ -560,46 +556,8 @@ export function MessagesThread({
 
   useEffect(() => {
     if (loadingOlderRef.current) return;
-    if (messages.length === 0) return;
-    const el = listScrollRef.current;
-
-    if (!initialScrollDoneRef.current) {
-      // On open, jump straight to the newest message — no animation, no half-scroll.
-      if (el) el.scrollTop = el.scrollHeight;
-      else bottomRef.current?.scrollIntoView();
-      initialScrollDoneRef.current = true;
-      atBottomRef.current = true;
-    } else if (atBottomRef.current) {
-      // Only auto-follow new messages when the user is already at the bottom,
-      // so scrolling up to read history isn't interrupted.
-      if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
-      else bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-    }
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
-
-  // Track the user's position and keep the view pinned to the newest message as
-  // late-loading media (images) grow the thread — but only while at the bottom.
-  useEffect(() => {
-    const el = listScrollRef.current;
-    if (!el) return;
-
-    const updateAtBottom = () => {
-      atBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
-    };
-    const pinIfAtBottom = (event: Event) => {
-      if ((event.target as HTMLElement)?.tagName !== "IMG") return;
-      if (loadingOlderRef.current || !atBottomRef.current) return;
-      el.scrollTop = el.scrollHeight;
-    };
-
-    el.addEventListener("scroll", updateAtBottom, { passive: true });
-    // `load` events don't bubble, so listen in the capture phase.
-    el.addEventListener("load", pinIfAtBottom, true);
-    return () => {
-      el.removeEventListener("scroll", updateAtBottom);
-      el.removeEventListener("load", pinIfAtBottom, true);
-    };
-  }, [conversationId, loadingMessages]);
 
   const sendMessage = useCallback(
     async (text: string, replyToId?: number) => {
@@ -772,7 +730,7 @@ export function MessagesThread({
           </div>
         )}
 
-        <GlassPanel className="mt-4 flex min-h-0 flex-1 flex-col max-h-[calc(100dvh-12rem)] lg:max-h-[calc(100vh-14rem)]">
+        <GlassPanel className="mt-4 flex min-h-0 flex-1 flex-col lg:max-h-[calc(100vh-14rem)]">
           {loadingMessages ? (
             <ThreadSkeleton />
           ) : (
