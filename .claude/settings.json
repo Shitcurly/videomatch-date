@@ -22,7 +22,8 @@
       "Bash(grep -iv \"//\\\\|interested_in_you\")",
       "Read(//c/Users/Coach/.claude/projects/e--vmatch-vmatch-update/memory/**)",
       "Bash(ls)",
-      "Bash(grep -n \"use App\\\\\\\\\\\\\\\\Models\\\\\\\\\\\\\\\\DiscoverSignal\" backend/app/Services/CuratedDiscoverService.php)"
+      "Bash(grep -n \"use App\\\\\\\\\\\\\\\\Models\\\\\\\\\\\\\\\\DiscoverSignal\" backend/app/Services/CuratedDiscoverService.php)",
+      "Bash(node -e \"console.log\\(require\\('next/package.json'\\).version\\)\")"
     ]
   }
 }

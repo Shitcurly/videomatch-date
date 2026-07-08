@@ -19,6 +19,9 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
+  ),
   title: `${APP_NAME} — Where presence replaces swiping`,
   description:
     "Premium video-first dating. Curated introductions, themed salons, and emotionally intelligent matching.",
@@ -41,6 +44,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      data-scroll-behavior="smooth"
       className={`${fraunces.variable} ${inter.variable} h-full`}
       suppressHydrationWarning
     >
