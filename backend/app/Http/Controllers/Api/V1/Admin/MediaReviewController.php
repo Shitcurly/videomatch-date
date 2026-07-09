@@ -2,20 +2,28 @@
 
 namespace App\Http\Controllers\Api\V1\Admin;
 
+use App\Events\PhotoModerated;
 use App\Http\Controllers\Controller;
+use App\Models\AdminActionLog;
 use App\Models\IntroReel;
 use App\Models\Message;
+use App\Models\User;
 use App\Models\UserPhoto;
 use App\Models\UserProfile;
 use App\Services\AdminActionLogger;
+use App\Services\PhotoService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 class MediaReviewController extends Controller
 {
-    public function __construct(private AdminActionLogger $audit) {}
+    public function __construct(
+        private AdminActionLogger $audit,
+        private PhotoService $photos,
+    ) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -106,12 +114,28 @@ class MediaReviewController extends Controller
                 'updated_at' => $photo->updated_at?->toIso8601String(),
             ]);
 
+        // Recent review decisions for an at-a-glance audit trail in the queue UI.
+        $history = AdminActionLog::query()
+            ->where('action', 'media.reviewed')
+            ->orderByDesc('id')
+            ->limit(15)
+            ->get()
+            ->map(fn (AdminActionLog $log) => [
+                'id' => $log->id,
+                'actor' => $log->actor_label,
+                'media_type' => $log->resource_type,
+                'media_id' => $log->resource_id,
+                'decision' => $log->metadata['decision'] ?? null,
+                'created_at' => $log->created_at?->toIso8601String(),
+            ]);
+
         return response()->json([
             'data' => [
                 'avatars' => $avatars,
                 'photos' => $photos,
                 'intro_reels' => $reels,
                 'message_images' => $attachments,
+                'history' => $history,
             ],
             'meta' => [
                 'total' => $avatars->count() + $photos->count()
@@ -127,63 +151,127 @@ class MediaReviewController extends Controller
             'notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
-        $item = match ($type) {
-            'avatar' => $this->decideAvatar($id, $data['decision']),
-            'photo' => $this->decidePhoto($id, $data['decision']),
-            'intro_reel' => $this->decideReel($id, $data['decision']),
-            'message_image' => $this->decideMessageImage($id, $data['decision']),
-            default => null,
-        };
-
-        if (! $item) {
+        if (! in_array($type, ['avatar', 'photo', 'intro_reel', 'message_image'], true)) {
             return response()->json(['message' => 'Unknown media type.'], 422);
         }
 
-        $this->audit->log(
-            $request,
-            'media.reviewed',
-            $type,
-            $id,
-            ['decision' => $data['decision'], 'notes' => $data['notes'] ?? null],
-        );
+        // Optimistic locking: the whole decision runs in one transaction and
+        // takes a row lock on the target. If another moderator already moved it
+        // out of "pending" we bail with 409 so we never double-review or 500 on
+        // an already-deleted row.
+        return DB::transaction(function () use ($request, $type, $id, $data) {
+            if (! $this->lockPending($type, $id)) {
+                return response()->json([
+                    'message' => 'This item was already reviewed by another moderator.',
+                ], 409);
+            }
 
-        return response()->json([
-            'message' => 'Review recorded.',
-            'data' => $item,
-        ]);
+            $item = match ($type) {
+                'avatar' => $this->decideAvatar($id, $data['decision']),
+                'photo' => $this->decidePhoto($id, $data['decision']),
+                'intro_reel' => $this->decideReel($id, $data['decision']),
+                'message_image' => $this->decideMessageImage($id, $data['decision']),
+            };
+
+            $this->audit->log(
+                $request,
+                'media.reviewed',
+                $type,
+                $id,
+                ['decision' => $data['decision'], 'notes' => $data['notes'] ?? null],
+            );
+
+            return response()->json([
+                'message' => 'Review recorded.',
+                'data' => $item,
+            ]);
+        });
+    }
+
+    /**
+     * Row-lock the target and confirm it is still pending. Returns false if the
+     * item is missing or already decided, so a concurrent moderator loses the race.
+     */
+    private function lockPending(string $type, int $id): bool
+    {
+        return match ($type) {
+            'avatar' => optional(
+                UserProfile::where('user_id', $id)->lockForUpdate()->first()
+            )->avatar_review_status === 'pending',
+            'photo' => optional(
+                UserPhoto::whereKey($id)->lockForUpdate()->first()
+            )->review_status === 'pending',
+            'intro_reel' => optional(
+                IntroReel::whereKey($id)->lockForUpdate()->first()
+            )->moderation_status === 'pending',
+            'message_image' => optional(
+                Message::whereKey($id)->lockForUpdate()->first()
+            )->attachment_review_status === 'pending',
+            default => false,
+        };
     }
 
     private function decideAvatar(int $userId, string $decision): array
     {
-        $profile = UserProfile::where('user_id', $userId)->firstOrFail();
+        // The avatar is the user's primary photo. Route the decision through
+        // PhotoService so the primary user_photos row AND the mirrored
+        // avatar_path/avatar_review_status transition together (atomically),
+        // otherwise the gallery keeps showing "In review" after an approval.
+        $user = User::findOrFail($userId);
 
-        if ($decision === 'rejected' && $profile->avatar_path) {
-            Storage::disk('public')->delete($profile->avatar_path);
-            $profile->update([
-                'avatar_path' => null,
-                'avatar_review_status' => 'rejected',
-            ]);
-        } else {
-            $profile->update(['avatar_review_status' => 'approved']);
-        }
+        $profile = $decision === 'rejected'
+            ? $this->photos->rejectAvatar($user)
+            : $this->photos->approveAvatar($user);
 
-        return ['type' => 'avatar', 'id' => $userId, 'status' => $profile->avatar_review_status];
+        $status = $decision === 'rejected'
+            ? 'rejected'
+            : ($profile->avatar_review_status ?? 'approved');
+
+        event(new PhotoModerated($user, 'avatar', $userId, $status));
+
+        return [
+            'type' => 'avatar',
+            'id' => $userId,
+            'status' => $status,
+        ];
     }
 
     private function decidePhoto(int $id, string $decision): array
     {
-        $photo = UserPhoto::findOrFail($id);
+        return DB::transaction(function () use ($id, $decision) {
+            $photo = UserPhoto::findOrFail($id);
+            $user = $photo->user;
 
-        if ($decision === 'rejected') {
-            Storage::disk('public')->delete($photo->path);
-            $photo->delete();
+            if ($decision === 'rejected') {
+                Storage::disk('public')->delete($photo->path);
+                $wasPrimary = (bool) $photo->is_primary;
+                $photo->delete();
 
-            return ['type' => 'photo', 'id' => $id, 'status' => 'rejected'];
-        }
+                // Deleting the primary must promote a new one and re-mirror.
+                if ($wasPrimary && $user) {
+                    $this->photos->syncPrimaryAvatar($user);
+                }
 
-        $photo->update(['review_status' => 'approved']);
+                if ($user) {
+                    event(new PhotoModerated($user, 'photo', $id, 'rejected'));
+                }
 
-        return ['type' => 'photo', 'id' => $id, 'status' => $photo->review_status];
+                return ['type' => 'photo', 'id' => $id, 'status' => 'rejected'];
+            }
+
+            $photo->update(['review_status' => 'approved']);
+
+            // Keep the avatar in sync if the approved photo is the primary.
+            if ($photo->is_primary && $user) {
+                $this->photos->syncPrimaryAvatar($user);
+            }
+
+            if ($user) {
+                event(new PhotoModerated($user, 'photo', $id, 'approved'));
+            }
+
+            return ['type' => 'photo', 'id' => $id, 'status' => $photo->review_status];
+        });
     }
 
     private function decideReel(int $id, string $decision): array

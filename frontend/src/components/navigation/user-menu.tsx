@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -19,6 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { signOut } from "@/lib/auth";
 import { api } from "@/lib/api";
 import { mediaUrl } from "@/lib/media-url";
+import { subscribePrivateChannel } from "@/lib/echo-subscriptions";
 import { useSession } from "@/providers/session-provider";
 import { useNotifications } from "@/providers/notification-provider";
 import { cn } from "@/lib/utils";
@@ -40,13 +41,27 @@ export function UserMenu({
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!user) return;
+  const loadAvatar = useCallback(() => {
     api
       .getProfile()
       .then((r) => setAvatarUrl(r.data.profile?.avatar_url ?? null))
       .catch(() => setAvatarUrl(null));
-  }, [user?.id]);
+  }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    loadAvatar();
+  }, [user?.id, loadAvatar]);
+
+  // Keep the nav avatar in sync when the user's main photo changes (new upload
+  // or a different photo set as main), even across tabs/devices.
+  useEffect(() => {
+    const id = user?.id;
+    if (!id) return;
+    return subscribePrivateChannel(`user.${id}`, "photo.main_changed", () => {
+      loadAvatar();
+    });
+  }, [user?.id, loadAvatar]);
 
   useEffect(() => {
     if (!open) return;

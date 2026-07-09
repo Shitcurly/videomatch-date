@@ -11,6 +11,7 @@ class UserProfile extends Model
         'user_id',
         'avatar_path',
         'avatar_review_status',
+        'main_photo_id',
         'headline',
         'bio',
         'birth_date',
@@ -43,6 +44,12 @@ class UserProfile extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** Canonical main photo. avatar_path mirrors this row's path. */
+    public function mainPhoto(): BelongsTo
+    {
+        return $this->belongsTo(UserPhoto::class, 'main_photo_id');
     }
 
     /** Current age in whole years, or null if no birth date on file. */

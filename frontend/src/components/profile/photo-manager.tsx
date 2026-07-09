@@ -1,13 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Star, X, Plus } from "lucide-react";
 import { GlassPanel } from "@/components/ui/glass-panel";
 import { api, ApiError, type ProfilePhoto } from "@/lib/api";
 import { mediaUrl } from "@/lib/media-url";
+import { subscribePrivateChannel } from "@/lib/echo-subscriptions";
+import { useSession } from "@/providers/session-provider";
 import { cn } from "@/lib/utils";
 
 export function PhotoManager() {
+  const { userId } = useSession();
   const [photos, setPhotos] = useState<ProfilePhoto[]>([]);
   const [max, setMax] = useState(6);
   const [loading, setLoading] = useState(true);
@@ -15,8 +18,9 @@ export function PhotoManager() {
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    api
+  const refresh = useCallback((showSpinner = false) => {
+    if (showSpinner) setLoading(true);
+    return api
       .getPhotos()
       .then((r) => {
         setPhotos(r.data);
@@ -25,6 +29,32 @@ export function PhotoManager() {
       .catch((e: ApiError) => setError(e.message))
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    void refresh(true);
+  }, [refresh]);
+
+  // Moderation happens out-of-band in the admin panel. Prefer a realtime push
+  // so an approval flips "In review" → visible instantly; the tab-focus refetch
+  // below is a fallback for when the socket is unavailable.
+  useEffect(() => {
+    if (!userId) return;
+    return subscribePrivateChannel(`user.${userId}`, "photo.moderated", () => {
+      void refresh(false);
+    });
+  }, [userId, refresh]);
+
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void refresh(false);
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+    };
+  }, [refresh]);
 
   async function onAdd(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];

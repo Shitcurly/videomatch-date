@@ -13,6 +13,7 @@ use App\Models\ModerationCase;
 use App\Models\SafetyReport;
 use App\Models\SupportTicket;
 use App\Models\User;
+use App\Models\UserPhoto;
 use App\Models\UserProfile;
 use Illuminate\Http\JsonResponse;
 
@@ -23,6 +24,7 @@ class AdminDashboardController extends Controller
         $openReports = SafetyReport::query()->where('status', 'open')->count();
         $openAppeals = AccountAppeal::query()->where('status', 'open')->count();
         $pendingMedia = UserProfile::query()->where('avatar_review_status', 'pending')->whereNotNull('avatar_path')->count()
+            + UserPhoto::query()->where('review_status', 'pending')->where('is_primary', false)->count()
             + IntroReel::query()->where('moderation_status', 'pending')->count()
             + Message::query()->where('attachment_review_status', 'pending')->count();
         $reportsToday = SafetyReport::query()->whereDate('created_at', today())->count();

@@ -88,6 +88,38 @@ class PhotoGalleryTest extends TestCase
         $this->assertDatabaseHas('user_profiles', [
             'user_id' => $user->id,
             'avatar_path' => 'photos/b.jpg',
+            // Canonical reference is repointed atomically, not just the cache.
+            'main_photo_id' => $second->id,
+        ]);
+    }
+
+    public function test_setting_primary_repoints_the_main_photo_reference(): void
+    {
+        $user = User::factory()->create();
+        $first = $user->photos()->create(['path' => 'photos/a.jpg', 'position' => 0, 'is_primary' => true]);
+        $second = $user->photos()->create(['path' => 'photos/b.jpg', 'position' => 1]);
+        Sanctum::actingAs($user);
+
+        $this->patchJson("/api/v1/profile/photos/{$second->id}/primary")->assertOk();
+
+        $this->assertDatabaseHas('user_profiles', [
+            'user_id' => $user->id,
+            'main_photo_id' => $second->id,
+        ]);
+    }
+
+    public function test_deleting_the_last_photo_clears_the_avatar_reference(): void
+    {
+        $user = User::factory()->create();
+        $only = $user->photos()->create(['path' => 'photos/a.jpg', 'position' => 0, 'is_primary' => true]);
+        Sanctum::actingAs($user);
+
+        $this->deleteJson("/api/v1/profile/photos/{$only->id}")->assertOk();
+
+        $this->assertDatabaseHas('user_profiles', [
+            'user_id' => $user->id,
+            'avatar_path' => null,
+            'main_photo_id' => null,
         ]);
     }
 

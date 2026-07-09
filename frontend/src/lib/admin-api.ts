@@ -348,13 +348,22 @@ export type ReportMessage = {
 
 export type MediaReviewItem = {
   id: number;
-  type: "avatar" | "intro_reel" | "message_image";
+  type: "avatar" | "photo" | "intro_reel" | "message_image";
   user: { id: number; name: string; email: string };
   url: string | null;
   review_status: string;
   conversation_id?: number;
   source?: string;
   updated_at: string;
+};
+
+export type MediaReviewHistoryItem = {
+  id: number;
+  actor: string | null;
+  media_type: string | null;
+  media_id: number | null;
+  decision: string | null;
+  created_at: string | null;
 };
 
 export type AppealRow = {
@@ -483,14 +492,16 @@ export const adminApi = {
     request<{
       data: {
         avatars: MediaReviewItem[];
+        photos: MediaReviewItem[];
         intro_reels: MediaReviewItem[];
         message_images: MediaReviewItem[];
+        history: MediaReviewHistoryItem[];
       };
       meta: { total: number };
     }>(`/api/v1/admin/moderation/media?status=${status}`),
 
   decideMedia: (
-    type: "avatar" | "intro_reel" | "message_image",
+    type: "avatar" | "photo" | "intro_reel" | "message_image",
     id: number,
     decision: "approved" | "rejected",
   ) =>

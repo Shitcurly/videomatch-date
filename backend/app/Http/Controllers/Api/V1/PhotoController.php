@@ -5,9 +5,10 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\UserPhoto;
-use App\Services\ProfileCompletionService;
+use App\Services\PhotoService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class PhotoController extends Controller
@@ -15,7 +16,7 @@ class PhotoController extends Controller
     public const MAX_PHOTOS = 6;
 
     public function __construct(
-        private ProfileCompletionService $completion,
+        private PhotoService $photos,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -48,14 +49,16 @@ class PhotoController extends Controller
         $isFirst = $user->photos()->count() === 0;
         $path = $request->file('photo')->store('photos/'.$user->id, 'public');
 
-        $user->photos()->create([
-            'path' => $path,
-            'position' => (int) $user->photos()->max('position') + 1,
-            'is_primary' => $isFirst,
-            'review_status' => 'pending',
-        ]);
+        DB::transaction(function () use ($user, $path, $isFirst) {
+            $user->photos()->create([
+                'path' => $path,
+                'position' => (int) $user->photos()->max('position') + 1,
+                'is_primary' => $isFirst,
+                'review_status' => 'pending',
+            ]);
 
-        $this->syncPrimary($user);
+            $this->photos->syncPrimaryAvatar($user);
+        });
 
         return response()->json([
             'message' => 'Photo added.',
@@ -68,10 +71,12 @@ class PhotoController extends Controller
         $user = $request->user();
         $photo = $user->photos()->findOrFail($id);
 
-        $user->photos()->update(['is_primary' => false]);
-        $photo->update(['is_primary' => true]);
+        DB::transaction(function () use ($user, $photo) {
+            $user->photos()->update(['is_primary' => false]);
+            $photo->update(['is_primary' => true]);
 
-        $this->syncPrimary($user);
+            $this->photos->syncPrimaryAvatar($user);
+        });
 
         return response()->json([
             'message' => 'Main photo updated.',
@@ -84,43 +89,23 @@ class PhotoController extends Controller
         $user = $request->user();
         $photo = $user->photos()->findOrFail($id);
 
-        Storage::disk('public')->delete($photo->path);
-        $wasPrimary = $photo->is_primary;
-        $photo->delete();
+        DB::transaction(function () use ($user, $photo) {
+            Storage::disk('public')->delete($photo->path);
+            $wasPrimary = $photo->is_primary;
+            $photo->delete();
 
-        if ($wasPrimary) {
-            $next = $user->photos()->orderBy('position')->first();
-            $next?->update(['is_primary' => true]);
-        }
+            if ($wasPrimary) {
+                $next = $user->photos()->orderBy('position')->first();
+                $next?->update(['is_primary' => true]);
+            }
 
-        $this->syncPrimary($user);
+            $this->photos->syncPrimaryAvatar($user);
+        });
 
         return response()->json([
             'message' => 'Photo removed.',
             'data' => $this->payload($user),
         ]);
-    }
-
-    /**
-     * Mirror the primary photo into the profile's avatar_path so every existing
-     * consumer (discover, salons, admin avatar queue) keeps working unchanged.
-     */
-    private function syncPrimary(User $user): void
-    {
-        $primary = $user->photos()->where('is_primary', true)->first()
-            ?? $user->photos()->orderBy('position')->first();
-
-        if ($primary && ! $primary->is_primary) {
-            $primary->update(['is_primary' => true]);
-        }
-
-        $profile = $user->profile()->firstOrCreate(['user_id' => $user->id]);
-        $profile->update([
-            'avatar_path' => $primary?->path,
-            'avatar_review_status' => $primary?->review_status ?? 'pending',
-        ]);
-
-        $this->completion->sync($profile->fresh(), $user->introReel);
     }
 
     /** @return array<int, array<string, mixed>> */

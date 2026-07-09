@@ -7,15 +7,18 @@ use App\Http\Requests\Api\V1\UpdateProfileRequest;
 use App\Http\Requests\Api\V1\UpdateProfileSectionRequest;
 use App\Models\User;
 use App\Models\UserProfile;
+use App\Services\PhotoService;
 use App\Services\ProfileCompletionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class ProfileController extends Controller
 {
     public function __construct(
         private ProfileCompletionService $completion,
+        private PhotoService $photos,
     ) {}
 
     public function show(Request $request): JsonResponse
@@ -84,30 +87,29 @@ class ProfileController extends Controller
         ]);
 
         $user = $request->user();
-        $profile = $this->ensureProfile($user);
+        $this->ensureProfile($user);
 
         $path = $request->file('avatar')->store('photos/'.$user->id, 'public');
 
-        // The avatar is the user's primary photo. Replace it in the photo gallery
-        // so the two stay consistent; other consumers read avatar_path directly.
-        $primary = $user->photos()->where('is_primary', true)->first();
-        if ($primary) {
-            Storage::disk('public')->delete($primary->path);
-            $primary->update(['path' => $path, 'review_status' => 'pending']);
-        } else {
-            $user->photos()->create([
-                'path' => $path,
-                'position' => (int) $user->photos()->max('position') + 1,
-                'is_primary' => true,
-                'review_status' => 'pending',
-            ]);
-        }
+        // The avatar is the user's primary photo. Replace it in the gallery and
+        // let PhotoService mirror it onto the profile so the nav avatar, the
+        // representative image, and the gallery "Main" star stay in lock-step.
+        DB::transaction(function () use ($user, $path) {
+            $primary = $user->photos()->where('is_primary', true)->first();
+            if ($primary) {
+                Storage::disk('public')->delete($primary->path);
+                $primary->update(['path' => $path, 'review_status' => 'pending']);
+            } else {
+                $user->photos()->create([
+                    'path' => $path,
+                    'position' => (int) $user->photos()->max('position') + 1,
+                    'is_primary' => true,
+                    'review_status' => 'pending',
+                ]);
+            }
 
-        $profile->update([
-            'avatar_path' => $path,
-            'avatar_review_status' => 'pending',
-        ]);
-        $this->completion->sync($profile, $user->introReel);
+            $this->photos->syncPrimaryAvatar($user);
+        });
 
         $user->refresh()->load(['profile', 'introReel']);
 
