@@ -24,11 +24,14 @@ export function MediaImage({
       <div
         className={cn(
           aspect,
-          "rounded-2xl bg-gradient-to-br from-accent-soft via-rose/30 to-canvas flex items-center justify-center",
+          "rounded-2xl bg-gradient-to-br from-accent-soft via-rose/40 to-canvas flex flex-col items-center justify-center gap-2 border border-accent-soft/60",
           className,
         )}
       >
-        <span className="text-sm text-ink-muted px-4 text-center">{alt}</span>
+        <span className="text-xs font-medium uppercase tracking-wider text-ink-muted/80">
+          Image unavailable
+        </span>
+        <span className="text-sm text-ink px-4 text-center">{alt}</span>
       </div>
     );
   }

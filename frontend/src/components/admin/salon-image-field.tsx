@@ -41,7 +41,7 @@ export function SalonImageField({
     return () => URL.revokeObjectURL(url);
   }, [pendingFile]);
 
-  const displayUrl = previewUrl ?? imageUrl ?? salonImageUrl(slug, null);
+  const displayUrl = previewUrl ?? salonImageUrl(slug, imageUrl);
   const hasCustomImage = Boolean(previewUrl || imageUrl);
 
   async function handleFileChange(file: File | null) {

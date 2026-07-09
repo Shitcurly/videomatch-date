@@ -1,11 +1,36 @@
 import { API_URL } from "@/lib/utils";
 
+function withCacheBust(url: string, cacheBust?: number | string): string {
+  if (cacheBust === undefined) return url;
+  const sep = url.includes("?") ? "&" : "?";
+  return `${url}${sep}v=${cacheBust}`;
+}
+
+/** Same-origin path for Laravel public disk files (proxied in next.config). */
+function storageProxyPath(url: string): string | null {
+  if (url.startsWith("/storage/")) return url;
+
+  try {
+    const parsed = new URL(url);
+    if (parsed.pathname.startsWith("/storage/")) {
+      return `${parsed.pathname}${parsed.search}`;
+    }
+  } catch {
+    // fall through
+  }
+
+  return null;
+}
+
 /** Resolve storage URLs from the API so images load on the Next.js origin. */
 export function mediaUrl(
   url: string | null | undefined,
   cacheBust?: number | string,
 ): string | null {
   if (!url) return null;
+
+  const proxied = storageProxyPath(url);
+  if (proxied) return withCacheBust(proxied, cacheBust);
 
   let resolved = url;
 
@@ -27,8 +52,5 @@ export function mediaUrl(
     }
   }
 
-  if (cacheBust === undefined) return resolved;
-
-  const sep = resolved.includes("?") ? "&" : "?";
-  return `${resolved}${sep}v=${cacheBust}`;
+  return withCacheBust(resolved, cacheBust);
 }
