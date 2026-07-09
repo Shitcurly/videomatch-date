@@ -23,7 +23,13 @@
       "Read(//c/Users/Coach/.claude/projects/e--vmatch-vmatch-update/memory/**)",
       "Bash(ls)",
       "Bash(grep -n \"use App\\\\\\\\\\\\\\\\Models\\\\\\\\\\\\\\\\DiscoverSignal\" backend/app/Services/CuratedDiscoverService.php)",
-      "Bash(node -e \"console.log\\(require\\('next/package.json'\\).version\\)\")"
+      "Bash(node -e \"console.log\\(require\\('next/package.json'\\).version\\)\")",
+      "Bash(cd \"e:/vmatch/vmatch-update\" *)",
+      "Bash(sed -n '/\"dependencies\"/,/}/p' frontend/package.json)",
+      "Bash(ls frontend/src/providers/)",
+      "Bash(ls frontend/src/hooks/)",
+      "Bash(ls frontend/src/lib/)",
+      "Bash(cat frontend/next.config.ts)"
     ]
   }
 }
