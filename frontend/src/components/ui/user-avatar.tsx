@@ -24,9 +24,12 @@ export function UserAvatar({
   const initial = name.trim().charAt(0).toUpperCase() || "?";
 
   return (
-    <div className={cn("relative shrink-0", sizeClasses[size], className)}>
+    <div className={cn("relative shrink-0", sizeClasses[size])}>
       <div
-        className="h-full w-full overflow-hidden rounded-full bg-accent-soft"
+        className={cn(
+          "h-full w-full overflow-hidden rounded-full bg-accent-soft",
+          className,
+        )}
         aria-hidden
       >
         {src ? (
