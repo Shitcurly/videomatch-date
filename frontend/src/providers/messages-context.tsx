@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -94,6 +95,9 @@ export function MessagesProvider({ children }: { children: ReactNode }) {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const conversationsRef = useRef<Conversation[]>([]);
+  conversationsRef.current = conversations;
+  const pendingFetchRef = useRef<Set<number>>(new Set());
 
   const refresh = useCallback(async () => {
     try {
@@ -152,11 +156,30 @@ export function MessagesProvider({ children }: { children: ReactNode }) {
     const onMessage = (event: Event) => {
       const payload = (event as CustomEvent<MessageSentPayload>).detail;
       if (!payload) return;
+
+      const known = conversationsRef.current.some(
+        (c) => c.id === payload.conversation_id,
+      );
+
+      // A message can arrive for a conversation that isn't in the inbox yet —
+      // e.g. the first message right after a mutual match is confirmed. Without
+      // this, patchConversations would drop it and the recipient would never see
+      // the new thread until a manual refresh. Pull it in (deduped per id).
+      if (!known) {
+        if (!pendingFetchRef.current.has(payload.conversation_id)) {
+          pendingFetchRef.current.add(payload.conversation_id);
+          void refresh().finally(() => {
+            pendingFetchRef.current.delete(payload.conversation_id);
+          });
+        }
+        return;
+      }
+
       setConversations((prev) => patchConversations(prev, payload));
     };
     window.addEventListener(CHAT_MESSAGE_EVENT, onMessage);
     return () => window.removeEventListener(CHAT_MESSAGE_EVENT, onMessage);
-  }, []);
+  }, [refresh]);
 
   return (
     <MessagesContext.Provider

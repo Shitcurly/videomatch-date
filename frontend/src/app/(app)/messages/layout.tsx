@@ -14,11 +14,18 @@ function MessagesLayoutInner({ children }: { children: React.ReactNode }) {
     <div
       className={cn(
         "mx-auto w-full max-w-6xl",
-        "lg:grid lg:min-h-[calc(100dvh-10rem)] lg:grid-cols-[minmax(280px,300px)_minmax(0,1fr)]",
+        "lg:grid lg:h-[calc(100dvh-10rem)] lg:grid-cols-[minmax(280px,300px)_minmax(0,1fr)] lg:overflow-hidden",
       )}
     >
       <MessagesInbox className={cn(isThread && "max-lg:hidden")} />
-      <div className={cn("min-w-0 px-0 lg:px-6", !isThread && "max-lg:hidden lg:block")}>
+      <div
+        className={cn(
+          "min-w-0 px-0 lg:px-6",
+          isThread
+            ? "lg:flex lg:min-h-0 lg:flex-col lg:overflow-hidden"
+            : "max-lg:hidden lg:block",
+        )}
+      >
         {children}
       </div>
     </div>

@@ -685,8 +685,8 @@ export function MessagesThread({
   }
 
   return (
-    <div className="flex min-h-[70vh] min-w-0 flex-1 flex-col">
-      <div className="flex min-w-0 flex-1 flex-col">
+    <div className="flex min-h-[70vh] min-w-0 flex-1 flex-col lg:min-h-0">
+      <div className="flex min-w-0 flex-1 flex-col lg:min-h-0">
         {loadingDetail && !detail ? (
           <ThreadHeaderSkeleton />
         ) : (

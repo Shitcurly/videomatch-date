@@ -39,28 +39,42 @@ export function MessageBubble({
   const failed = isFailedMessage(m);
   const deleted = isMessageDeleted(m);
 
-  const receipt =
+  const receiptNode =
     showReceipt && m.is_mine ? (
-      <div className="mt-1 flex items-center justify-end gap-1">
-        {failed ? (
-          <button
-            type="button"
-            onClick={onRetry}
-            className="text-xs text-danger underline hover:no-underline"
-          >
-            Failed · Tap to retry
-          </button>
-        ) : (
-          <MessageDeliveryTicks
-            pending={pending}
-            read={!!m.read_at}
-            failed={failed}
-            size={12}
-            className="shrink-0"
-          />
-        )}
-      </div>
+      failed ? (
+        <button
+          type="button"
+          onClick={onRetry}
+          className="text-xs text-danger underline hover:no-underline"
+        >
+          Failed · Tap to retry
+        </button>
+      ) : (
+        <MessageDeliveryTicks
+          pending={pending}
+          read={!!m.read_at}
+          failed={failed}
+          size={12}
+          className="shrink-0"
+        />
+      )
     ) : null;
+
+  const hasMeta = !!receiptNode || !!m.edited_at;
+
+  // Inline meta (edited + delivery ticks) that sits at the end of the last text
+  // line instead of dropping onto its own row below the message.
+  const meta = hasMeta ? (
+    <span
+      className={cn(
+        "ml-auto inline-flex shrink-0 translate-y-0.5 items-center gap-1 self-end whitespace-nowrap align-bottom",
+        m.is_mine ? "text-ink/60" : "text-ink-muted",
+      )}
+    >
+      {m.edited_at && <span className="text-[10px]">Edited</span>}
+      {receiptNode}
+    </span>
+  ) : null;
 
   const pendingStyle = pending ? "opacity-70" : "";
   const failedStyle = failed ? "ring-1 ring-danger/50" : "";
@@ -70,7 +84,7 @@ export function MessageBubble({
       <div className="max-w-sm">
         <ReplyQuote message={m} />
         <MeetLinkMessage message={m} />
-        {receipt}
+        {meta && <div className="mt-1 flex justify-end">{meta}</div>}
       </div>
     );
   }
@@ -98,10 +112,16 @@ export function MessageBubble({
             className="max-h-80 w-full object-cover"
           />
         </a>
-        <div className="bg-surface px-3 py-2">
-          {m.body && <p className="text-sm text-ink">{m.body}</p>}
-          {receipt}
-        </div>
+        {(m.body || meta) && (
+          <div className="flex flex-wrap items-end gap-x-1 bg-surface px-3 py-2">
+            {m.body && (
+              <p className="min-w-0 whitespace-pre-wrap break-words text-sm text-ink">
+                {m.body}
+              </p>
+            )}
+            {meta}
+          </div>
+        )}
       </div>
     );
   }
@@ -118,8 +138,16 @@ export function MessageBubble({
       >
         <ReplyQuote message={m} />
         <audio controls src={m.attachment.url} className="h-10 w-56 max-w-full" />
-        {m.body && <p className="mt-1 text-sm text-ink">{m.body}</p>}
-        {receipt}
+        {(m.body || meta) && (
+          <div className="mt-1 flex flex-wrap items-end gap-x-1">
+            {m.body && (
+              <p className="min-w-0 whitespace-pre-wrap break-words text-sm text-ink">
+                {m.body}
+              </p>
+            )}
+            {meta}
+          </div>
+        )}
       </div>
     );
   }
@@ -152,11 +180,10 @@ export function MessageBubble({
       )}
     >
       <ReplyQuote message={m} />
-      <p className="whitespace-pre-wrap break-words">{m.body}</p>
-      {m.edited_at && (
-        <span className="mt-1 block text-[10px] opacity-60">Edited</span>
-      )}
-      {receipt}
+      <div className="flex flex-wrap items-end gap-x-1">
+        <p className="min-w-0 whitespace-pre-wrap break-words">{m.body}</p>
+        {meta}
+      </div>
     </div>
   );
 }
