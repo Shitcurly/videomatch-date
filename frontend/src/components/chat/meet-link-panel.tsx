@@ -1,17 +1,25 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Clock, Link2, Video } from "lucide-react";
+import { Clock, ExternalLink, Link2, Video } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { api, ApiError, type MeetLink } from "@/lib/api";
+import { cn } from "@/lib/utils";
 
 type MeetLinkPanelProps = {
   conversationId: number;
   disabled?: boolean;
   onShared?: () => void;
+  /** When true, omit outer card chrome (used inside drawers / rails). */
+  embedded?: boolean;
 };
 
-export function MeetLinkPanel({ conversationId, disabled, onShared }: MeetLinkPanelProps) {
+export function MeetLinkPanel({
+  conversationId,
+  disabled,
+  onShared,
+  embedded = false,
+}: MeetLinkPanelProps) {
   const [links, setLinks] = useState<MeetLink[]>([]);
   const [meetingCode, setMeetingCode] = useState("");
   const [expiresIn, setExpiresIn] = useState("1440");
@@ -59,93 +67,118 @@ export function MeetLinkPanel({ conversationId, disabled, onShared }: MeetLinkPa
   }
 
   return (
-    <div className="rounded-2xl border border-accent-soft bg-canvas/60 p-4">
-      <div className="flex items-center gap-2 text-sm font-medium text-ink">
-        <Video size={16} className="text-accent" />
-        Video chat via Google Meet
+    <div
+      className={cn(
+        embedded
+          ? "space-y-4"
+          : "rounded-2xl border border-accent-soft bg-canvas/60 p-4",
+      )}
+    >
+      <div>
+        <div className="flex items-center gap-2 text-sm font-medium text-ink">
+          <Video size={16} className="shrink-0 text-accent" />
+          Google Meet
+        </div>
+        <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
+          Create a meeting at{" "}
+          <a
+            href="https://meet.google.com/new"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-0.5 text-accent hover:underline"
+          >
+            meet.google.com/new
+            <ExternalLink size={12} className="shrink-0" aria-hidden />
+          </a>
+          , then paste the code or link below to share it in this chat.
+        </p>
       </div>
-      <p className="mt-1 text-xs text-ink-muted">
-        Available after mutual interest. Create a Meet at{" "}
-        <a
-          href="https://meet.google.com/new"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-accent hover:underline"
-        >
-          meet.google.com/new
-        </a>
-        , then share the link here.
-      </p>
 
-      <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-        <div className="relative flex-1">
-          <Link2 size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted" />
+      <div className="space-y-3">
+        <div className="relative">
+          <Link2
+            size={14}
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted"
+          />
           <input
             value={meetingCode}
             onChange={(e) => setMeetingCode(e.target.value)}
             placeholder="abc-defg-hij or full Meet URL"
             disabled={disabled || busy}
-            className="w-full rounded-xl border border-accent-soft bg-surface py-2 pl-9 pr-3 text-sm outline-none focus:border-accent"
+            className="w-full rounded-xl border border-accent-soft bg-input py-2.5 pl-9 pr-3 text-sm outline-none focus:border-accent"
           />
         </div>
-        <div className="flex items-center gap-2">
-          <Clock size={14} className="text-ink-muted shrink-0" />
-          <select
-            value={expiresIn}
-            onChange={(e) => setExpiresIn(e.target.value)}
+
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <label className="flex min-h-11 flex-1 items-center gap-2 rounded-xl border border-accent-soft bg-input px-3">
+            <Clock size={14} className="shrink-0 text-ink-muted" aria-hidden />
+            <span className="sr-only">Link expires in</span>
+            <select
+              value={expiresIn}
+              onChange={(e) => setExpiresIn(e.target.value)}
+              disabled={disabled || busy}
+              className="min-w-0 flex-1 bg-transparent py-2 text-sm outline-none"
+            >
+              <option value="60">1 hour</option>
+              <option value="240">4 hours</option>
+              <option value="1440">24 hours</option>
+              <option value="10080">7 days</option>
+            </select>
+          </label>
+          <Button
+            className="min-h-11 w-full shrink-0 sm:w-auto"
             disabled={disabled || busy}
-            className="rounded-xl border border-accent-soft bg-surface px-3 py-2 text-sm"
+            onClick={() => void shareLink()}
           >
-            <option value="60">1 hour</option>
-            <option value="240">4 hours</option>
-            <option value="1440">24 hours</option>
-            <option value="10080">7 days</option>
-          </select>
-          <Button size="sm" disabled={disabled || busy} onClick={shareLink}>
-            {busy ? "Sharing…" : "Share"}
+            {busy ? "Sharing…" : "Share in chat"}
           </Button>
         </div>
       </div>
 
-      {error && <p className="mt-2 text-xs text-danger">{error}</p>}
+      {error && <p className="text-sm text-danger">{error}</p>}
 
       {links.length > 0 && (
-        <ul className="mt-4 space-y-2">
-          {links.map((link) => (
-            <li
-              key={link.id}
-              className="flex items-center justify-between gap-3 rounded-xl border border-accent-soft/80 bg-surface px-3 py-2 text-xs"
-            >
-              <div className="min-w-0">
-                <p className="font-mono text-ink">{link.meeting_code}</p>
-                <p className="text-ink-muted">
-                  {link.is_mine ? "Shared by you" : "Shared with you"}
-                  {link.expires_at &&
-                    ` · expires ${new Date(link.expires_at).toLocaleString()}`}
-                </p>
-              </div>
-              <div className="flex shrink-0 gap-2">
-                <a
-                  href={link.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-accent hover:underline"
-                >
-                  Join
-                </a>
-                {link.is_mine && (
-                  <button
-                    type="button"
-                    onClick={() => revokeLink(link.id)}
-                    className="text-ink-muted hover:text-danger"
+        <div className="space-y-2">
+          <p className="text-xs font-medium uppercase tracking-[0.14em] text-ink-muted">
+            Active links
+          </p>
+          <ul className="space-y-2">
+            {links.map((link) => (
+              <li
+                key={link.id}
+                className="flex items-center justify-between gap-3 rounded-xl border border-accent-soft/80 bg-surface px-3 py-2.5 text-xs"
+              >
+                <div className="min-w-0">
+                  <p className="truncate font-mono text-ink">{link.meeting_code}</p>
+                  <p className="mt-0.5 text-ink-muted">
+                    {link.is_mine ? "Shared by you" : "Shared with you"}
+                    {link.expires_at &&
+                      ` · expires ${new Date(link.expires_at).toLocaleString()}`}
+                  </p>
+                </div>
+                <div className="flex shrink-0 gap-2">
+                  <a
+                    href={link.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-medium text-accent hover:underline"
                   >
-                    Revoke
-                  </button>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
+                    Join
+                  </a>
+                  {link.is_mine && (
+                    <button
+                      type="button"
+                      onClick={() => void revokeLink(link.id)}
+                      className="text-ink-muted hover:text-danger"
+                    >
+                      Revoke
+                    </button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   );

@@ -815,6 +815,7 @@ export function MessagesThread({
             <MeetLinkPanel
               conversationId={conversationId}
               disabled={closed}
+              embedded
               onShared={() => {
                 void loadThreadInitial();
                 setVideoOpen(false);

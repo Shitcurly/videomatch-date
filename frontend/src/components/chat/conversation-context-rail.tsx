@@ -177,7 +177,7 @@ export function ConversationContextRail({
 
       {tab === "video" && !detail.closed_at && (
         <GlassPanel className="flex-1 p-4">
-          <MeetLinkPanel conversationId={convId} onShared={onMeetShared} />
+          <MeetLinkPanel conversationId={convId} embedded onShared={onMeetShared} />
         </GlassPanel>
       )}
 

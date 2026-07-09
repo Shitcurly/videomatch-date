@@ -1,17 +1,18 @@
 "use client";
 
-import { Heart, Monitor, Moon, Sun } from "lucide-react";
+import { Droplets, Heart, Monitor, Moon, Sun } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/components/theme/theme-provider";
 import type { ThemePreference } from "@/lib/theme";
 
-const cycle: ThemePreference[] = ["system", "light", "dark", "blush"];
+const cycle: ThemePreference[] = ["system", "light", "dark", "blush", "ocean"];
 
 const labels: Record<ThemePreference, string> = {
   system: "System theme",
   light: "Light theme",
   dark: "Dark theme",
   blush: "Blush theme",
+  ocean: "Ocean theme",
 };
 
 const icons: Record<ThemePreference, typeof Sun> = {
@@ -19,9 +20,10 @@ const icons: Record<ThemePreference, typeof Sun> = {
   light: Sun,
   dark: Moon,
   blush: Heart,
+  ocean: Droplets,
 };
 
-/** Compact control for headers — cycles system → light → dark → blush. */
+/** Compact control for headers — cycles system → light → dark → blush → ocean. */
 export function ThemeToggle({ className }: { className?: string }) {
   const { preference, setPreference } = useTheme();
   const Icon = icons[preference];

@@ -2,7 +2,7 @@
 
 import { useCallback, useRef } from "react";
 import { motion } from "framer-motion";
-import { Check, Heart, Monitor, Moon, Sun } from "lucide-react";
+import { Check, Droplets, Heart, Monitor, Moon, Sun } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   formatResolvedLabel,
@@ -17,7 +17,44 @@ const icons: Record<ThemePreference, typeof Sun> = {
   light: Sun,
   dark: Moon,
   blush: Heart,
+  ocean: Droplets,
 };
+
+function PalettePreview({ preview }: { preview: "blush" | "ocean" }) {
+  if (preview === "blush") {
+    return (
+      <div className="flex h-20 flex-col gap-1.5 bg-canvas p-2">
+        <div className="flex flex-1 gap-1">
+          <div className="flex-1 rounded-md bg-blush-50" />
+          <div className="flex-1 rounded-md bg-blush-100" />
+          <div className="flex-1 rounded-md bg-blush-200" />
+          <div className="flex-1 rounded-md bg-blush-300" />
+          <div className="flex-1 rounded-md bg-blush-400" />
+        </div>
+        <div className="flex gap-2 px-0.5">
+          <div className="h-2 flex-1 rounded-full bg-ink/70" />
+          <div className="h-4 w-8 rounded-full bg-accent" />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-20 flex-col gap-1.5 bg-canvas p-2">
+      <div className="flex flex-1 gap-1">
+        <div className="flex-1 rounded-md bg-ocean-50" />
+        <div className="flex-1 rounded-md bg-ocean-100" />
+        <div className="flex-1 rounded-md bg-ocean-200" />
+        <div className="flex-1 rounded-md bg-ocean-300" />
+        <div className="flex-1 rounded-md bg-ocean-400" />
+      </div>
+      <div className="flex gap-2 px-0.5">
+        <div className="h-2 flex-1 rounded-full bg-ink/70" />
+        <div className="h-4 w-8 rounded-full bg-accent" />
+      </div>
+    </div>
+  );
+}
 
 function ThemePreview({ preview }: { preview: ResolvedTheme }) {
   return (
@@ -26,22 +63,10 @@ function ThemePreview({ preview }: { preview: ResolvedTheme }) {
       className="pointer-events-none mt-4 overflow-hidden rounded-xl border border-[var(--glass-border)] shadow-[var(--shadow-soft)]"
       aria-hidden
     >
-      {preview === "blush" ? (
-        <div className="flex h-20 flex-col bg-canvas p-2 gap-1.5">
-          <div className="flex flex-1 gap-1">
-            <div className="flex-1 rounded-md bg-blush-50" />
-            <div className="flex-1 rounded-md bg-blush-100" />
-            <div className="flex-1 rounded-md bg-blush-200" />
-            <div className="flex-1 rounded-md bg-blush-300" />
-            <div className="flex-1 rounded-md bg-blush-400" />
-          </div>
-          <div className="flex gap-2 px-0.5">
-            <div className="h-2 flex-1 rounded-full bg-ink/70" />
-            <div className="h-4 w-8 rounded-full bg-accent" />
-          </div>
-        </div>
+      {preview === "blush" || preview === "ocean" ? (
+        <PalettePreview preview={preview} />
       ) : (
-        <div className="flex h-20 bg-canvas p-2.5 gap-2">
+        <div className="flex h-20 gap-2 bg-canvas p-2.5">
           <div className="w-1/3 rounded-md bg-surface shadow-[var(--shadow-soft)]" />
           <div className="flex flex-1 flex-col gap-1.5">
             <div className="h-2 w-3/4 rounded-full bg-ink/80" />
@@ -53,6 +78,15 @@ function ThemePreview({ preview }: { preview: ResolvedTheme }) {
       )}
     </div>
   );
+}
+
+function resolvePreviewTheme(
+  option: ThemePreference,
+  resolved: ResolvedTheme,
+): ResolvedTheme {
+  if (option === "system") return resolved;
+  if (option === "blush" || option === "ocean") return option;
+  return option;
 }
 
 export function AppearanceSettings({ className }: { className?: string }) {
@@ -96,17 +130,12 @@ export function AppearanceSettings({ className }: { className?: string }) {
         ref={groupRef}
         role="radiogroup"
         aria-label="Color theme"
-        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5"
       >
         {THEME_OPTIONS.map((option, index) => {
           const Icon = icons[option.value];
           const selected = preference === option.value;
-          const previewTheme: ResolvedTheme =
-            option.value === "system"
-              ? resolved
-              : option.value === "blush"
-                ? "blush"
-                : option.value;
+          const previewTheme = resolvePreviewTheme(option.value, resolved);
 
           return (
             <motion.button

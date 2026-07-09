@@ -1,5 +1,5 @@
-export type ThemePreference = "system" | "light" | "dark" | "blush";
-export type ResolvedTheme = "light" | "dark" | "blush";
+export type ThemePreference = "system" | "light" | "dark" | "blush" | "ocean";
+export type ResolvedTheme = "light" | "dark" | "blush" | "ocean";
 
 export const THEME_STORAGE_KEY = "videomatch-theme";
 
@@ -10,6 +10,18 @@ export const BLUSH_PALETTE = {
   200: "#ffb3c6",
   300: "#ff8fab",
   400: "#fb6f92",
+} as const;
+
+/** User-facing palette for the Ocean theme */
+export const OCEAN_PALETTE = {
+  50: "#caf0f8",
+  100: "#ade8f4",
+  200: "#90e0ef",
+  300: "#48cae4",
+  400: "#00b4d8",
+  500: "#0096c7",
+  600: "#0077b6",
+  700: "#023e8a",
 } as const;
 
 export const THEME_OPTIONS: {
@@ -37,9 +49,20 @@ export const THEME_OPTIONS: {
     label: "Blush",
     description: "Soft rose palette — warm, romantic, and easy on the eyes.",
   },
+  {
+    value: "ocean",
+    label: "Ocean",
+    description: "Cool cyan and deep blue — calm, crisp, and refreshing.",
+  },
 ];
 
-const STORED_PREFERENCES: ThemePreference[] = ["system", "light", "dark", "blush"];
+const STORED_PREFERENCES: ThemePreference[] = [
+  "system",
+  "light",
+  "dark",
+  "blush",
+  "ocean",
+];
 
 export function getSystemTheme(): ResolvedTheme {
   if (typeof window === "undefined") return "light";
@@ -48,6 +71,7 @@ export function getSystemTheme(): ResolvedTheme {
 
 export function resolveTheme(preference: ThemePreference): ResolvedTheme {
   if (preference === "blush") return "blush";
+  if (preference === "ocean") return "ocean";
   if (preference === "light" || preference === "dark") return preference;
   return getSystemTheme();
 }
@@ -75,7 +99,7 @@ export function persistPreference(preference: ThemePreference): void {
 
 /** Inline script run before paint — must stay in sync with resolveTheme(). */
 export function getThemeInitScript(): string {
-  return `(function(){try{var k=${JSON.stringify(THEME_STORAGE_KEY)};var s=localStorage.getItem(k);var d=window.matchMedia("(prefers-color-scheme: dark)").matches;var t=s==="light"?"light":s==="dark"?"dark":s==="blush"?"blush":d?"dark":"light";var el=document.documentElement;el.setAttribute("data-theme",t);el.style.colorScheme=t==="dark"?"dark":"light";}catch(e){}})();`;
+  return `(function(){try{var k=${JSON.stringify(THEME_STORAGE_KEY)};var s=localStorage.getItem(k);var d=window.matchMedia("(prefers-color-scheme: dark)").matches;var t=s==="light"?"light":s==="dark"?"dark":s==="blush"?"blush":s==="ocean"?"ocean":d?"dark":"light";var el=document.documentElement;el.setAttribute("data-theme",t);el.style.colorScheme=t==="dark"?"dark":"light";}catch(e){}})();`;
 }
 
 export function applyThemeToDocument(resolved: ResolvedTheme): void {
@@ -84,7 +108,13 @@ export function applyThemeToDocument(resolved: ResolvedTheme): void {
   el.style.colorScheme = resolved === "dark" ? "dark" : "light";
 }
 
+const RESOLVED_LABELS: Record<ResolvedTheme, string> = {
+  light: "Light",
+  dark: "Dark",
+  blush: "Blush",
+  ocean: "Ocean",
+};
+
 export function formatResolvedLabel(resolved: ResolvedTheme): string {
-  if (resolved === "blush") return "Blush";
-  return resolved;
+  return RESOLVED_LABELS[resolved];
 }
