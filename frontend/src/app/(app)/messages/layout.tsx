@@ -14,6 +14,8 @@ function MessagesLayoutInner({ children }: { children: React.ReactNode }) {
     <div
       className={cn(
         "mx-auto w-full max-w-6xl",
+        "max-lg:flex max-lg:min-h-0 max-lg:flex-1 max-lg:flex-col",
+        isThread && "max-lg:overflow-hidden",
         "lg:grid lg:h-[calc(100dvh-10rem)] lg:grid-cols-[minmax(280px,300px)_minmax(0,1fr)] lg:overflow-hidden",
       )}
     >
@@ -22,7 +24,7 @@ function MessagesLayoutInner({ children }: { children: React.ReactNode }) {
         className={cn(
           "min-w-0 px-0 lg:px-6",
           isThread
-            ? "lg:flex lg:min-h-0 lg:flex-col lg:overflow-hidden"
+            ? "flex min-h-0 flex-1 flex-col overflow-hidden"
             : "max-lg:hidden lg:block",
         )}
       >

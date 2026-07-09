@@ -103,7 +103,7 @@ export function MessageList({
     <div
       ref={containerRef}
       onScroll={handleScroll}
-      className="flex-1 space-y-4 overflow-y-auto p-4"
+      className="scrollbar-none flex-1 space-y-4 overflow-y-auto p-4"
       role="log"
       aria-live="polite"
       aria-relevant="additions"

@@ -57,84 +57,85 @@ export default function DiscoverPage() {
 
   return (
     <AppShell>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-[0.2em] text-accent">
-            Today&apos;s introductions
-          </p>
-          <h1 className="font-display text-3xl text-ink">Discover</h1>
-          <p className="mt-2 text-sm text-ink-muted">
-            A few curated profiles — no infinite swiping.
-          </p>
-        </div>
-        <Link href="/messages">
-          <Button variant="secondary">Messages</Button>
-        </Link>
-      </div>
-
-      {matchNotice && (
-        <GlassPanel className="mt-6 p-4 flex items-center justify-between gap-4">
-          <span className="flex items-center gap-2 text-ink">
-            <Sparkles className="text-accent" size={20} />
-            {matchNotice}
-          </span>
-          <div className="flex gap-2">
-            <Link href="/messages">
-              <Button size="sm" variant="secondary">
-                Messages
-              </Button>
-            </Link>
-            {matchConversationId ? (
-              <Link href={`/messages/${matchConversationId}`}>
-                <Button size="sm">Open chat</Button>
-              </Link>
-            ) : (
-              <Link href="/messages">
-                <Button size="sm">Open chat</Button>
-              </Link>
-            )}
-          </div>
-        </GlassPanel>
-      )}
-
-      {error && (
-        <p className="mt-6 rounded-lg bg-danger/10 px-4 py-3 text-sm text-danger">{error}</p>
-      )}
-
-      <div className="mt-10 max-w-md mx-auto">
-        {loading && <p className="text-center text-ink-muted">Loading introductions…</p>}
-
-        {!loading && current && (
-          <DiscoverCard
-            profile={current}
-            onCurious={() => handleAction("curious")}
-            onNotNow={() => handleAction("not_now")}
-            disabled={acting}
-          />
-        )}
-
-        {!loading && !current && (
-          <GlassPanel className="p-10 text-center">
-            <p className="font-display text-xl text-ink">You are caught up</p>
-            <p className="mt-3 text-sm text-ink-muted">
-              Check back tomorrow for new curated introductions, or join a salon.
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div className="flex shrink-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-xs font-medium uppercase tracking-[0.2em] text-accent">
+              Today&apos;s introductions
             </p>
-            <div className="mt-6 flex flex-col gap-2">
-              <Link href="/salons">
-                <Button>Browse salons</Button>
+            <h1 className="font-display text-2xl text-ink sm:text-3xl">Discover</h1>
+            <p className="mt-1 text-sm text-ink-muted sm:mt-2">
+              A few curated profiles — no infinite swiping.
+            </p>
+          </div>
+          <Link href="/messages" className="hidden sm:block">
+            <Button variant="secondary">Messages</Button>
+          </Link>
+        </div>
+
+        {matchNotice && (
+          <GlassPanel className="mt-4 flex shrink-0 flex-col gap-3 p-4 sm:mt-6 sm:flex-row sm:items-center sm:justify-between">
+            <span className="flex items-center gap-2 text-ink">
+              <Sparkles className="shrink-0 text-accent" size={20} />
+              {matchNotice}
+            </span>
+            <div className="flex gap-2">
+              <Link href="/messages">
+                <Button size="sm" variant="secondary">
+                  Messages
+                </Button>
               </Link>
-              <Button variant="ghost" onClick={load}>
-                Refresh
-              </Button>
+              {matchConversationId ? (
+                <Link href={`/messages/${matchConversationId}`}>
+                  <Button size="sm">Open chat</Button>
+                </Link>
+              ) : (
+                <Link href="/messages">
+                  <Button size="sm">Open chat</Button>
+                </Link>
+              )}
             </div>
           </GlassPanel>
         )}
 
-        {!loading && profiles.length > 0 && (
-          <p className="mt-4 text-center text-xs text-ink-muted">
-            {index + 1} of {profiles.length} today
+        {error && (
+          <p className="mt-4 shrink-0 rounded-lg bg-danger/10 px-4 py-3 text-sm text-danger sm:mt-6">
+            {error}
           </p>
         )}
+
+        <div className="mx-auto mt-3 flex min-h-0 w-full max-w-md flex-1 flex-col sm:mt-6">
+          {loading && (
+            <p className="py-10 text-center text-ink-muted">Loading introductions…</p>
+          )}
+
+          {!loading && current && (
+            <DiscoverCard
+              profile={current}
+              onCurious={() => handleAction("curious")}
+              onNotNow={() => handleAction("not_now")}
+              disabled={acting}
+              progressLabel={`${index + 1} of ${profiles.length} today`}
+            />
+          )}
+
+          {!loading && !current && (
+            <GlassPanel className="p-8 text-center sm:p-10">
+              <p className="font-display text-xl text-ink">You are caught up</p>
+              <p className="mt-3 text-sm text-ink-muted">
+                Check back tomorrow for new curated introductions, or join a salon.
+              </p>
+              <div className="mt-6 flex flex-col gap-2">
+                <Link href="/salons">
+                  <Button>Browse salons</Button>
+                </Link>
+                <Button variant="ghost" onClick={load}>
+                  Refresh
+                </Button>
+              </div>
+            </GlassPanel>
+          )}
+        </div>
       </div>
     </AppShell>
   );

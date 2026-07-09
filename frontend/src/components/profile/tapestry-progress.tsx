@@ -24,12 +24,12 @@ export function TapestryProgress({
           style={{ width: `${percent}%` }}
         />
       </div>
-      <ul className="grid gap-2 sm:grid-cols-2">
+      <ul className="grid grid-cols-2 gap-1.5 sm:gap-2">
         {Object.entries(sections).map(([key, section]) => (
           <li
             key={key}
             className={cn(
-              "flex items-center gap-2 rounded-xl px-3 py-2 text-sm",
+              "flex items-center gap-1.5 rounded-xl px-2 py-1.5 text-xs sm:gap-2 sm:px-3 sm:py-2 sm:text-sm",
               section.complete
                 ? "bg-muted-fill text-ink"
                 : "bg-input text-ink-muted",

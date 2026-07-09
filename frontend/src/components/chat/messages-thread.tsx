@@ -685,8 +685,8 @@ export function MessagesThread({
   }
 
   return (
-    <div className="flex min-h-[70vh] min-w-0 flex-1 flex-col lg:min-h-0">
-      <div className="flex min-w-0 flex-1 flex-col lg:min-h-0">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {loadingDetail && !detail ? (
           <ThreadHeaderSkeleton />
         ) : (
@@ -730,7 +730,7 @@ export function MessagesThread({
           </div>
         )}
 
-        <GlassPanel className="mt-4 flex min-h-0 flex-1 flex-col lg:max-h-[calc(100vh-14rem)]">
+        <GlassPanel className="mt-4 flex min-h-0 flex-1 flex-col">
           {loadingMessages ? (
             <ThreadSkeleton />
           ) : (

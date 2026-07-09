@@ -142,7 +142,15 @@ function AppShellRoot({
       <NotificationProvider userId={userId}>
         <ChatRealtimeProvider userId={userId}>
           <PresenceProvider userId={userId}>
-            <div className="flex min-h-dvh flex-col bg-canvas">
+            <div
+              className={cn(
+                "flex flex-col bg-canvas",
+                // Mobile: lock to the viewport so the document never gets a stray
+                // scrollbar when content fits; only <main> scrolls when needed.
+                "h-dvh max-h-dvh overflow-hidden",
+                "md:h-auto md:max-h-none md:min-h-dvh md:overflow-visible",
+              )}
+            >
               <a
                 href="#main-content"
                 className="sr-only rounded-full focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:bg-accent focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-[var(--accent-fg,#1a1614)] focus:shadow-[var(--shadow-lift)] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
@@ -151,7 +159,7 @@ function AppShellRoot({
               </a>
               <NotificationToasts />
               <EmailVerificationBanner />
-              <header className="sticky top-0 z-40 glass-panel border-b border-accent-soft/50 safe-area-inset-t">
+              <header className="sticky top-0 z-40 shrink-0 glass-panel border-b border-accent-soft/50 safe-area-inset-t">
                 <div className="app-container flex items-center justify-between gap-3 py-3 sm:py-4">
                   <Logo href="/" />
                   <AppNavLinks className="hidden items-center gap-6 md:flex" />
@@ -183,8 +191,11 @@ function AppShellRoot({
                 id="main-content"
                 tabIndex={-1}
                 className={cn(
-                  "app-container flex-1 py-6 sm:py-8 lg:py-10 focus:outline-none",
-                  !hideBottomNav && "pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:pb-8",
+                  "app-container flex min-h-0 flex-1 flex-col focus:outline-none",
+                  "overflow-y-auto overscroll-contain md:overflow-visible",
+                  "py-3 sm:py-6 md:py-8 lg:py-10",
+                  !hideBottomNav &&
+                    "pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:pb-8",
                 )}
               >
                 {children}

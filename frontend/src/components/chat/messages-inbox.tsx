@@ -105,7 +105,7 @@ export function MessagesInbox({ className }: { className?: string }) {
   return (
     <aside
       className={cn(
-        "flex h-full min-h-[70vh] flex-col border-accent-soft lg:border-r",
+        "flex min-h-0 flex-1 flex-col border-accent-soft lg:h-full lg:flex-none lg:border-r",
         className,
       )}
     >
@@ -132,7 +132,7 @@ export function MessagesInbox({ className }: { className?: string }) {
         <InboxFilterChips active={filter} counts={filterCounts} onChange={setFilter} />
       </div>
 
-      <div className="flex-1 overflow-y-auto px-2 py-2">
+      <div className="scrollbar-none flex-1 overflow-y-auto px-2 py-2">
         {showLoading && <InboxSkeleton rows={searchResults ? 3 : 5} />}
 
         {error && (
