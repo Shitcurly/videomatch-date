@@ -3,7 +3,6 @@
 import { usePathname } from "next/navigation";
 import { AppShell } from "@/components/app/app-shell";
 import { MessagesInbox } from "@/components/chat/messages-inbox";
-import { MessagesProvider } from "@/providers/messages-context";
 import { cn } from "@/lib/utils";
 
 function MessagesLayoutInner({ children }: { children: React.ReactNode }) {
@@ -37,9 +36,7 @@ function MessagesLayoutInner({ children }: { children: React.ReactNode }) {
 export default function MessagesLayout({ children }: { children: React.ReactNode }) {
   return (
     <AppShell>
-      <MessagesProvider>
-        <MessagesLayoutInner>{children}</MessagesLayoutInner>
-      </MessagesProvider>
+      <MessagesLayoutInner>{children}</MessagesLayoutInner>
     </AppShell>
   );
 }

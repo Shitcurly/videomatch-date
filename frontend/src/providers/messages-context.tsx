@@ -197,3 +197,13 @@ export function useMessagesInbox() {
   }
   return ctx;
 }
+
+export function useMessagesInboxOptional() {
+  return useContext(MessagesContext);
+}
+
+export function useUnreadMessageCount(): number {
+  const ctx = useMessagesInboxOptional();
+  if (!ctx) return 0;
+  return ctx.conversations.reduce((sum, c) => sum + c.unread_count, 0);
+}

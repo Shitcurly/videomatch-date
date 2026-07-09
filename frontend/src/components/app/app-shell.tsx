@@ -10,12 +10,12 @@ import {
   type ReactNode,
 } from "react";
 import { usePathname } from "next/navigation";
-import { signOut } from "@/lib/auth";
 import { Logo } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { AppNavLinks } from "@/components/navigation/app-nav-links";
 import { MobileAppDrawer } from "@/components/navigation/mobile-app-drawer";
 import { MobileBottomNav } from "@/components/navigation/mobile-bottom-nav";
+import { UserMenu } from "@/components/navigation/user-menu";
 import { NotificationBell } from "@/components/app/notification-bell";
 import { NotificationToasts } from "@/components/app/notification-toasts";
 import { NotificationProvider } from "@/providers/notification-provider";
@@ -24,6 +24,7 @@ import { registerServiceWorker } from "@/lib/push";
 import { ChatRealtimeProvider } from "@/providers/chat-realtime-provider";
 import { PresenceProvider } from "@/providers/presence-provider";
 import { SessionProvider, useSession } from "@/providers/session-provider";
+import { MessagesProvider, useUnreadMessageCount } from "@/providers/messages-context";
 import { AUTH_CHANGED_EVENT, isAuthenticated } from "@/lib/auth";
 import { disconnectEcho, getEcho, refreshEchoAuth } from "@/lib/echo";
 import { flushPendingListeners } from "@/lib/echo-subscriptions";
@@ -47,6 +48,11 @@ const AppShellContext = createContext<AppShellContextValue>({
 function useHideMobileBottomNav(): boolean {
   const pathname = usePathname();
   return /^\/messages\/\d+/.test(pathname);
+}
+
+function useSalonsBrowseLayout(): boolean {
+  const pathname = usePathname();
+  return pathname === "/salons";
 }
 
 /**
@@ -84,25 +90,21 @@ function NestedShell({
   return <>{children}</>;
 }
 
-function AppShellRoot({
+function AppShellChrome({
   children,
-  completionPercent: initialCompletion,
+  completion,
 }: {
   children: ReactNode;
-  completionPercent?: number;
+  completion: number | undefined;
 }) {
   const { userId } = useSession();
   const pathname = usePathname();
+  const messageUnread = useUnreadMessageCount();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [completion, setCompletion] = useState<number | undefined>(initialCompletion);
   const hideBottomNav = useHideMobileBottomNav();
+  const salonsBrowse = useSalonsBrowseLayout();
   useInboxSearchHotkey();
   useRouteFocus(pathname);
-
-  const chrome = useMemo<AppShellContextValue>(
-    () => ({ mounted: true, setCompletion }),
-    [],
-  );
 
   useEffect(() => {
     void registerServiceWorker();
@@ -138,76 +140,100 @@ function AppShellRoot({
   }, []);
 
   return (
-    <AppShellContext.Provider value={chrome}>
-      <NotificationProvider userId={userId}>
-        <ChatRealtimeProvider userId={userId}>
-          <PresenceProvider userId={userId}>
-            <div
+    <NotificationProvider userId={userId}>
+      <ChatRealtimeProvider userId={userId}>
+        <PresenceProvider userId={userId}>
+          <div
+            className={cn(
+              "flex flex-col bg-canvas",
+              "h-dvh max-h-dvh overflow-hidden",
+              salonsBrowse
+                ? "md:h-dvh md:max-h-dvh md:overflow-hidden"
+                : "md:h-auto md:max-h-none md:min-h-dvh md:overflow-visible",
+            )}
+          >
+            <a
+              href="#main-content"
+              className="sr-only rounded-full focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:bg-accent focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-[var(--accent-fg,#1a1614)] focus:shadow-[var(--shadow-lift)] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+            >
+              Skip to content
+            </a>
+            <NotificationToasts />
+            <EmailVerificationBanner />
+            <header className="sticky top-0 z-40 shrink-0 glass-panel border-b border-accent-soft/50 safe-area-inset-t">
+              <div className="app-container flex items-center justify-between gap-3 py-3 sm:py-4">
+                <Logo href="/dashboard" />
+                <AppNavLinks className="hidden items-center gap-5 lg:flex xl:gap-6" />
+                <div className="flex items-center gap-0.5 sm:gap-1">
+                  <NotificationBell />
+                  <ThemeToggle className="hidden sm:flex" />
+                  <UserMenu
+                    completionPercent={completion}
+                    messageUnread={messageUnread}
+                    className="hidden md:block"
+                  />
+                  <MobileAppDrawer
+                    open={menuOpen}
+                    onOpenChange={setMenuOpen}
+                    completionPercent={completion}
+                    messageUnread={messageUnread}
+                  />
+                </div>
+              </div>
+            </header>
+
+            <main
+              id="main-content"
+              tabIndex={-1}
               className={cn(
-                "flex flex-col bg-canvas",
-                // Mobile: lock to the viewport so the document never gets a stray
-                // scrollbar when content fits; only <main> scrolls when needed.
-                "h-dvh max-h-dvh overflow-hidden",
-                "md:h-auto md:max-h-none md:min-h-dvh md:overflow-visible",
+                "app-container flex min-h-0 flex-1 flex-col focus:outline-none",
+                salonsBrowse
+                  ? cn(
+                      "overflow-y-auto overscroll-contain scrollbar-none md:overflow-hidden",
+                      "py-3 sm:py-4 md:py-4 md:pb-4",
+                      !hideBottomNav &&
+                        "pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:pb-4",
+                    )
+                  : cn(
+                      "overflow-y-auto overscroll-contain md:overflow-visible",
+                      "py-3 sm:py-6 md:py-8 lg:py-10",
+                      !hideBottomNav &&
+                        "pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:pb-8",
+                    ),
               )}
             >
-              <a
-                href="#main-content"
-                className="sr-only rounded-full focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:bg-accent focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-[var(--accent-fg,#1a1614)] focus:shadow-[var(--shadow-lift)] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
-              >
-                Skip to content
-              </a>
-              <NotificationToasts />
-              <EmailVerificationBanner />
-              <header className="sticky top-0 z-40 shrink-0 glass-panel border-b border-accent-soft/50 safe-area-inset-t">
-                <div className="app-container flex items-center justify-between gap-3 py-3 sm:py-4">
-                  <Logo href="/" />
-                  <AppNavLinks className="hidden items-center gap-6 md:flex" />
-                  <div className="flex items-center gap-1 sm:gap-2">
-                    <NotificationBell />
-                    <ThemeToggle className="hidden sm:flex" />
-                    {completion !== undefined && (
-                      <span className="hidden text-xs text-ink-muted md:inline">
-                        Profile {completion}%
-                      </span>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => void signOut()}
-                      className="hidden min-h-11 items-center px-2 text-sm text-ink-muted hover:text-ink md:inline-flex"
-                    >
-                      Sign out
-                    </button>
-                    <MobileAppDrawer
-                      open={menuOpen}
-                      onOpenChange={setMenuOpen}
-                      completionPercent={completion}
-                    />
-                  </div>
-                </div>
-              </header>
+              {children}
+            </main>
 
-              <main
-                id="main-content"
-                tabIndex={-1}
-                className={cn(
-                  "app-container flex min-h-0 flex-1 flex-col focus:outline-none",
-                  "overflow-y-auto overscroll-contain md:overflow-visible",
-                  "py-3 sm:py-6 md:py-8 lg:py-10",
-                  !hideBottomNav &&
-                    "pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:pb-8",
-                )}
-              >
-                {children}
-              </main>
+            {!hideBottomNav && (
+              <MobileBottomNav className="fixed inset-x-0 bottom-0 z-40 md:hidden" />
+            )}
+          </div>
+        </PresenceProvider>
+      </ChatRealtimeProvider>
+    </NotificationProvider>
+  );
+}
 
-              {!hideBottomNav && (
-                <MobileBottomNav className="fixed inset-x-0 bottom-0 z-40 md:hidden" />
-              )}
-            </div>
-          </PresenceProvider>
-        </ChatRealtimeProvider>
-      </NotificationProvider>
+function AppShellRoot({
+  children,
+  completionPercent: initialCompletion,
+}: {
+  children: ReactNode;
+  completionPercent?: number;
+}) {
+  const [completion, setCompletion] = useState<number | undefined>(initialCompletion);
+
+  const chrome = useMemo<AppShellContextValue>(
+    () => ({ mounted: true, setCompletion }),
+    [],
+  );
+
+  return (
+    <AppShellContext.Provider value={chrome}>
+      <MessagesProvider>
+        <AppShellChrome completion={completion}>{children}</AppShellChrome>
+      </MessagesProvider>
     </AppShellContext.Provider>
   );
 }

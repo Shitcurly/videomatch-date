@@ -2,16 +2,20 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
-import { SalonCard } from "@/components/salons/salon-card";
+import { SalonCarousel } from "@/components/salons/salon-carousel";
 import { Button } from "@/components/ui/button";
 import { api, type Salon } from "@/lib/api";
 
 export function SalonsPreview() {
   const [salons, setSalons] = useState<Salon[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    api.getSalons().then((r) => setSalons(r.data.slice(0, 3))).catch(() => {});
+    api
+      .getSalons()
+      .then((r) => setSalons(r.data))
+      .catch(() => setSalons([]))
+      .finally(() => setLoading(false));
   }, []);
 
   return (
@@ -34,18 +38,12 @@ export function SalonsPreview() {
           </Link>
         </div>
 
-        <div className="mt-12 grid gap-6 md:grid-cols-3">
-          {salons.map((salon, i) => (
-            <motion.div
-              key={salon.id}
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ delay: i * 0.08 }}
-            >
-              <SalonCard salon={salon} />
-            </motion.div>
-          ))}
+        <div className="mt-12 -mx-2 sm:mx-0">
+          <SalonCarousel
+            salons={salons}
+            loading={loading}
+            label="Featured salon experiences"
+          />
         </div>
       </div>
     </section>

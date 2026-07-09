@@ -832,6 +832,105 @@ html.auth-scroll-locked body {
   }
 }
 
+/* ─── Premium carousel edge fades ─── */
+.carousel-fade-edges {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 2rem,
+    #000 calc(100% - 2rem),
+    transparent
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 2rem,
+    #000 calc(100% - 2rem),
+    transparent
+  );
+}
+
+@media (max-width: 640px) {
+  .carousel-fade-edges {
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 1rem,
+      #000 calc(100% - 1rem),
+      transparent
+    );
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 1rem,
+      #000 calc(100% - 1rem),
+      transparent
+    );
+  }
+}
+
+/* Shimmer skeleton for premium loading states */
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--accent-soft) 40%, transparent) 0%,
+    color-mix(in srgb, var(--accent-soft) 70%, var(--surface)) 50%,
+    color-mix(in srgb, var(--accent-soft) 40%, transparent) 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-shimmer {
+    animation: none;
+  }
+}
+
+/* Salons browse: lock to viewport — no document scrollbar on desktop */
+@media (min-width: 768px) {
+  html:has([data-page="salons"]),
+  body:has([data-page="salons"]) {
+    overflow: hidden;
+    height: 100%;
+  }
+
+  #main-content:has([data-page="salons"]) {
+    overflow: hidden !important;
+    padding-top: 1rem;
+    padding-bottom: 1rem;
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
+  }
+
+  #main-content:has([data-page="salons"])::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+  }
+}
+
+/* Mobile salons: scroll inside main if needed, but hide the scrollbar */
+#main-content:has([data-page="salons"]) {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+
+#main-content:has([data-page="salons"])::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
 [data-theme="light"] .auth-mobile-logo,
 [data-theme="blush"] .auth-mobile-logo,
 [data-theme="ocean"] .auth-mobile-logo {

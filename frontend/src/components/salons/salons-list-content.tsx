@@ -1,16 +1,48 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Search, X } from "lucide-react";
-import { SalonCard } from "@/components/salons/salon-card";
+import { SalonCarousel } from "@/components/salons/salon-carousel";
 import { Button } from "@/components/ui/button";
 import { api, ApiError, type Salon } from "@/lib/api";
-import { isAuthenticated } from "@/lib/auth";
+import { useAuthSession } from "@/hooks/use-auth-session";
+import { cn } from "@/lib/utils";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
+function FilterChip({
+  active,
+  onClick,
+  children,
+  size = "md",
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: ReactNode;
+  size?: "sm" | "md";
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "shrink-0 rounded-full font-medium transition-all duration-300 ease-[var(--ease-premium)]",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas",
+        "active:scale-[0.98] motion-reduce:active:scale-100",
+        size === "sm" ? "px-3 py-1.5 text-xs" : "px-4 py-1.5 text-sm",
+        active
+          ? "bg-accent text-[var(--accent-fg,#1a1614)] shadow-[var(--shadow-accent)]"
+          : "bg-accent-soft/60 text-ink-muted hover:bg-accent-soft hover:text-ink",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
 export function SalonsListContent() {
+  const { ready, authed } = useAuthSession();
   const [salons, setSalons] = useState<Salon[]>([]);
   const [filterDay, setFilterDay] = useState<number | undefined>();
   const [query, setQuery] = useState("");
@@ -48,140 +80,126 @@ export function SalonsListContent() {
   }, [salons, query, filterCategory]);
 
   return (
-    <>
-      <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+    <div
+      className="flex min-h-0 flex-1 flex-col overflow-hidden"
+      data-page="salons"
+    >
+      <div className="flex shrink-0 flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div>
-          <h1 className="font-display text-4xl text-ink">Salons</h1>
-          <p className="mt-3 max-w-xl text-ink-muted">
+          <h1 className="font-display text-2xl text-ink md:text-3xl">Salons</h1>
+          <p className="mt-1 max-w-xl text-sm text-ink-muted">
             Themed virtual rooms — real schedules, limited seats.
           </p>
         </div>
-        {isAuthenticated() && (
-          <Link href="/bookings">
-            <Button variant="secondary">My bookings</Button>
+        {ready && authed && (
+          <Link href="/bookings" className="shrink-0">
+            <Button size="sm" variant="secondary">
+              My bookings
+            </Button>
           </Link>
         )}
       </div>
 
-      <div className="mt-8 flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={() => setFilterDay(undefined)}
-          className={`rounded-full px-4 py-1.5 text-sm ${
-            filterDay === undefined
-              ? "bg-accent text-ink"
-              : "bg-accent-soft/60 text-ink-muted"
-          }`}
-        >
-          All
-        </button>
-        {DAYS.map((label, i) => (
-          <button
-            key={label}
-            type="button"
-            onClick={() => setFilterDay(i)}
-            className={`rounded-full px-4 py-1.5 text-sm ${
-              filterDay === i
-                ? "bg-accent text-ink"
-                : "bg-accent-soft/60 text-ink-muted"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      <div className="mt-4 rounded-2xl border border-accent-soft/60 bg-surface/70 p-4">
-        <div className="relative">
-          <Search
-            size={16}
-            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted"
-          />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search salons by title, theme, or description"
-            className="h-11 w-full rounded-xl border border-accent-soft/70 bg-input pl-9 pr-9 text-sm text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-          />
-          {query ? (
-            <button
-              type="button"
-              onClick={() => setQuery("")}
-              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1 text-ink-muted hover:text-ink"
-              aria-label="Clear salon search"
-            >
-              <X size={16} />
-            </button>
-          ) : null}
+      <div className="mt-4 shrink-0 space-y-2 border-b border-accent-soft/40 pb-3 md:mt-4 md:pb-3">
+        <div className="flex gap-2 overflow-x-auto pb-0.5 scrollbar-none">
+          <FilterChip active={filterDay === undefined} onClick={() => setFilterDay(undefined)}>
+            All days
+          </FilterChip>
+          {DAYS.map((label, i) => (
+            <FilterChip key={label} active={filterDay === i} onClick={() => setFilterDay(i)}>
+              {label}
+            </FilterChip>
+          ))}
         </div>
 
-        {categories.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => setFilterCategory(null)}
-              className={`rounded-full px-3 py-1.5 text-xs ${
-                filterCategory === null
-                  ? "bg-accent text-ink"
-                  : "bg-accent-soft/60 text-ink-muted"
-              }`}
-            >
-              All themes
-            </button>
-            {categories.map((category) => (
+        <div className="rounded-2xl border border-accent-soft/60 bg-surface/70 p-3 shadow-[var(--shadow-soft)] md:p-3.5">
+          <div className="relative">
+            <Search
+              size={16}
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted"
+            />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search salons by title, theme, or description"
+              aria-label="Search salons"
+              className="h-10 w-full rounded-xl border border-accent-soft/70 bg-input pl-9 pr-9 text-sm text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+            />
+            {query ? (
               <button
-                key={category}
                 type="button"
-                onClick={() => setFilterCategory(category)}
-                className={`rounded-full px-3 py-1.5 text-xs ${
-                  filterCategory === category
-                    ? "bg-accent text-ink"
-                    : "bg-accent-soft/60 text-ink-muted"
-                }`}
+                onClick={() => setQuery("")}
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1 text-ink-muted hover:text-ink"
+                aria-label="Clear salon search"
               >
-                {category}
+                <X size={16} />
               </button>
-            ))}
+            ) : null}
           </div>
-        )}
 
-        {!loading && !error && (
-          <p className="mt-3 text-xs text-ink-muted">
-            Showing {filteredSalons.length} of {salons.length} salons
-          </p>
-        )}
+          {categories.length > 0 && (
+            <div className="mt-2 flex gap-2 overflow-x-auto pb-0.5 scrollbar-none">
+              <FilterChip
+                active={filterCategory === null}
+                onClick={() => setFilterCategory(null)}
+                size="sm"
+              >
+                All themes
+              </FilterChip>
+              {categories.map((category) => (
+                <FilterChip
+                  key={category}
+                  active={filterCategory === category}
+                  onClick={() => setFilterCategory(category)}
+                  size="sm"
+                >
+                  {category}
+                </FilterChip>
+              ))}
+            </div>
+          )}
+
+          {!loading && !error && (
+            <p className="mt-2 text-xs text-ink-muted">
+              Showing {filteredSalons.length} of {salons.length} salons
+            </p>
+          )}
+        </div>
       </div>
 
       {error && (
-        <p className="mt-6 rounded-lg bg-danger/10 px-4 py-3 text-sm text-danger">
+        <p className="mt-3 shrink-0 rounded-lg bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
           {error}. Is the API running?
         </p>
       )}
 
-      {loading ? (
-        <p className="mt-12 text-ink-muted">Loading salons…</p>
-      ) : (
-        <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {filteredSalons.map((salon) => (
-            <SalonCard key={salon.id} salon={salon} />
-          ))}
+      <div className="flex min-h-0 flex-1 flex-col justify-center overflow-hidden pt-4 md:pt-5">
+        <SalonCarousel
+          salons={filteredSalons}
+          loading={loading}
+          skeletonCount={4}
+          label="Browse salon experiences"
+          className="min-h-0"
+        />
+      </div>
+
+      {!loading && filteredSalons.length === 0 && !error && (
+        <div className="mt-4 shrink-0 rounded-2xl border border-accent-soft/60 bg-surface/60 px-6 py-8 text-center">
+          <p className="font-display text-lg text-ink">No salons match your filters</p>
+          <p className="mt-2 text-sm text-ink-muted">
+            Try another day, theme, or keyword.
+          </p>
         </div>
       )}
 
-      {!loading && filteredSalons.length === 0 && !error && (
-        <p className="mt-12 text-ink-muted">
-          No salons match your filters. Try another day, theme, or keyword.
-        </p>
-      )}
-
-      {!isAuthenticated() && (
-        <div className="mt-16 text-center">
+      {ready && !authed && (
+        <div className="mt-6 shrink-0 pb-2 text-center md:hidden">
           <Link href="/register">
             <Button size="lg">Create account to reserve</Button>
           </Link>
         </div>
       )}
-    </>
+    </div>
   );
 }

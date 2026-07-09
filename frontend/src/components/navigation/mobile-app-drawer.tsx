@@ -1,30 +1,48 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import { AppNavLinks } from "@/components/navigation/app-nav-links";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { UserAvatar } from "@/components/ui/user-avatar";
+import { Badge } from "@/components/ui/badge";
 import { signOut } from "@/lib/auth";
+import { api } from "@/lib/api";
+import { mediaUrl } from "@/lib/media-url";
+import { useSession } from "@/providers/session-provider";
 import { cn } from "@/lib/utils";
 
 type MobileAppDrawerProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   completionPercent?: number;
+  messageUnread?: number;
 };
 
 export function MobileAppDrawer({
   open,
   onOpenChange,
   completionPercent,
+  messageUnread = 0,
 }: MobileAppDrawerProps) {
   const pathname = usePathname();
   const panelRef = useRef<HTMLDivElement>(null);
+  const { user } = useSession();
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
 
   useEffect(() => {
     onOpenChange(false);
   }, [pathname, onOpenChange]);
+
+  useEffect(() => {
+    if (!user) return;
+    api
+      .getProfile()
+      .then((r) => setAvatarUrl(r.data.profile?.avatar_url ?? null))
+      .catch(() => setAvatarUrl(null));
+  }, [user?.id]);
 
   useEffect(() => {
     if (!open) return;
@@ -42,6 +60,8 @@ export function MobileAppDrawer({
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [open, onOpenChange]);
+
+  const displayName = user?.first_name?.trim() || user?.name || "Account";
 
   return (
     <>
@@ -72,7 +92,34 @@ export function MobileAppDrawer({
             aria-label="App navigation"
             className="absolute inset-y-0 right-0 flex w-[min(100%,20rem)] flex-col glass-panel border-l border-accent-soft/60 shadow-[var(--shadow-lift)] safe-area-inset-r"
           >
-            <div className="flex items-center justify-between border-b border-accent-soft/50 px-4 py-4">
+            {user && (
+              <div className="border-b border-accent-soft/50 px-4 py-4">
+                <div className="flex items-center gap-3">
+                  <UserAvatar
+                    src={mediaUrl(avatarUrl)}
+                    name={displayName}
+                    size="md"
+                    online
+                  />
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-ink">{displayName}</p>
+                    <p className="truncate text-xs text-ink-muted">{user.email}</p>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      <Badge
+                        variant={user.membership_tier === "atelier" ? "accent" : "muted"}
+                      >
+                        {user.membership_tier_label}
+                      </Badge>
+                      {messageUnread > 0 && (
+                        <Badge variant="muted">{messageUnread} unread</Badge>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between border-b border-accent-soft/50 px-4 py-3">
               <p className="font-display text-lg text-ink">Menu</p>
               <button
                 type="button"
@@ -100,6 +147,13 @@ export function MobileAppDrawer({
                 <span className="text-sm text-ink-muted">Theme</span>
                 <ThemeToggle />
               </div>
+              <Link
+                href="/profile"
+                onClick={() => onOpenChange(false)}
+                className="flex min-h-11 w-full items-center rounded-xl px-3 text-sm text-ink hover:bg-accent-soft/40"
+              >
+                View profile
+              </Link>
               <button
                 type="button"
                 onClick={() => {

@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 export function Skeleton({ className }: { className?: string }) {
   return (
     <div
-      className={cn("animate-pulse rounded-lg bg-accent-soft/50", className)}
+      className={cn("skeleton-shimmer rounded-lg", className)}
       aria-hidden
     />
   );

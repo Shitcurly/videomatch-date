@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Script from "next/script";
 import { Fraunces, Inter } from "next/font/google";
 import { ThemeProvider } from "@/components/theme/theme-provider";
 import { APP_NAME, LOGO_MARK_SRC } from "@/lib/brand";
@@ -48,12 +47,12 @@ export default function RootLayout({
       className={`${fraunces.variable} ${inter.variable} h-full`}
       suppressHydrationWarning
     >
-      <body className="min-h-full font-sans antialiased">
-        <Script
-          id="theme-init"
-          strategy="beforeInteractive"
+      <head>
+        <script
           dangerouslySetInnerHTML={{ __html: getThemeInitScript() }}
         />
+      </head>
+      <body className="min-h-full font-sans antialiased">
         <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>
