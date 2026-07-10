@@ -216,15 +216,15 @@ export function ProfileSummary({
   const [openIds, setOpenIds] = useState<Set<string> | null>(null);
   const [tapestryOpen, setTapestryOpen] = useState(false);
 
-  const resolvedOpenIds = useMemo(() => {
-    if (openIds) return openIds;
-    return new Set(sections.map((s) => s.id));
-  }, [openIds, sections]);
+  const resolvedOpenIds = useMemo(
+    () => openIds ?? new Set<string>(),
+    [openIds],
+  );
 
   const toggleSection = useCallback(
     (id: string) => {
       setOpenIds((prev) => {
-        const base = prev ?? new Set(sections.map((s) => s.id));
+        const base = prev ?? new Set<string>();
         const next = new Set(base);
         if (next.has(id)) next.delete(id);
         else next.add(id);
