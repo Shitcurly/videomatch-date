@@ -1,5 +1,8 @@
 export type NotificationType = "match" | "meet_link" | "message" | "interest" | "support";
 
+/** Window event that asks the NotificationBell to open its panel. */
+export const OPEN_NOTIFICATIONS_EVENT = "videomatch:open-notifications";
+
 export type InboxNotification = {
   id: string;
   type: NotificationType;

@@ -8,7 +8,6 @@ import {
   useRef,
   useState,
   type ReactNode,
-  type WheelEvent,
 } from "react";
 import useEmblaCarousel from "embla-carousel-react";
 import Autoplay from "embla-carousel-autoplay";
@@ -91,6 +90,17 @@ export function Carousel({
   const scrollPrev = useCallback(() => emblaApi?.scrollPrev(), [emblaApi]);
   const scrollNext = useCallback(() => emblaApi?.scrollNext(), [emblaApi]);
 
+  // Keep a handle on the Embla viewport node so we can attach a non-passive
+  // wheel listener (see the wheel effect below).
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const setViewportNode = useCallback(
+    (node: HTMLDivElement | null) => {
+      emblaRef(node);
+      viewportRef.current = node;
+    },
+    [emblaRef],
+  );
+
   const onSelect = useCallback(() => {
     if (!emblaApi) return;
     setCanScrollPrev(emblaApi.canScrollPrev());
@@ -112,19 +122,27 @@ export function Carousel({
     };
   }, [emblaApi, onSelect, onSlideChange]);
 
-  const onWheel = useCallback(
-    (event: WheelEvent<HTMLDivElement>) => {
-      if (!emblaApi) return;
-      const dominant = Math.abs(event.deltaX) > Math.abs(event.deltaY)
-        ? event.deltaX
-        : event.deltaY;
+  // Translate wheel gestures into carousel scrolling. Attached natively as a
+  // non-passive listener because React binds `onWheel` as passive, which makes
+  // event.preventDefault() a no-op (and logs a console warning).
+  useEffect(() => {
+    const node = viewportRef.current;
+    if (!node || !emblaApi) return;
+
+    const onWheel = (event: globalThis.WheelEvent) => {
+      const dominant =
+        Math.abs(event.deltaX) > Math.abs(event.deltaY)
+          ? event.deltaX
+          : event.deltaY;
       if (Math.abs(dominant) < 8) return;
       event.preventDefault();
       if (dominant > 0) emblaApi.scrollNext();
       else emblaApi.scrollPrev();
-    },
-    [emblaApi],
-  );
+    };
+
+    node.addEventListener("wheel", onWheel, { passive: false });
+    return () => node.removeEventListener("wheel", onWheel);
+  }, [emblaApi]);
 
   return (
     <CarouselContext.Provider
@@ -137,8 +155,7 @@ export function Carousel({
       >
         <div
           className="carousel-fade-edges overflow-hidden overscroll-x-contain"
-          ref={emblaRef}
-          onWheel={onWheel}
+          ref={setViewportNode}
         >
           <div
             className="flex items-stretch touch-pan-x"

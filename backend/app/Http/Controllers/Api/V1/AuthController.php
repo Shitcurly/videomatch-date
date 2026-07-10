@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\GoogleAuthService;
 use App\Services\UserLoginTracker;
 use App\Support\AuthCookie;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -332,6 +333,9 @@ class AuthController extends Controller
             'email_verified' => $user->hasVerifiedEmail(),
             'membership_tier' => $user->membership_tier ?? 'guest',
             'membership_tier_label' => $user->membershipTierLabel(),
+            'avatar_url' => $user->profile?->avatar_path
+                ? url(Storage::disk('public')->url($user->profile->avatar_path))
+                : null,
         ];
     }
 

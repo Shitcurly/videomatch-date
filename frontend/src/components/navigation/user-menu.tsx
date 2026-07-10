@@ -18,8 +18,8 @@ import { UserAvatar } from "@/components/ui/user-avatar";
 import { Badge } from "@/components/ui/badge";
 import { MenuSurface } from "@/components/ui/select";
 import { signOut } from "@/lib/auth";
-import { api } from "@/lib/api";
 import { mediaUrl } from "@/lib/media-url";
+import { OPEN_NOTIFICATIONS_EVENT } from "@/lib/notifications";
 import { subscribePrivateChannel } from "@/lib/echo-subscriptions";
 import { useSession } from "@/providers/session-provider";
 import { useNotifications } from "@/providers/notification-provider";
@@ -39,30 +39,71 @@ export function UserMenu({
   const { user } = useSession();
   const { unreadCount: notificationUnread } = useNotifications();
   const [open, setOpen] = useState(false);
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  // The avatar comes from the session (/auth/me) so we don't refetch on every
+  // navigation. This override only holds a fresher URL pushed by the realtime
+  // "main photo changed" event, so the nav updates without a reload or fetch.
+  const [avatarOverride, setAvatarOverride] = useState<string | null>(null);
+  const avatarUrl = avatarOverride ?? user?.avatar_url ?? null;
   const panelRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
-  const loadAvatar = useCallback(() => {
-    api
-      .getProfile()
-      .then((r) => setAvatarUrl(r.data.profile?.avatar_url ?? null))
-      .catch(() => setAvatarUrl(null));
+  const focusMenuItem = useCallback((index: number) => {
+    const items = menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]');
+    if (!items || items.length === 0) return;
+    const clamped = ((index % items.length) + items.length) % items.length;
+    items[clamped]?.focus();
   }, []);
 
+  // Roving focus between menu items, per the menu/menuitem ARIA pattern.
+  const onMenuKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLDivElement>) => {
+      const items = Array.from(
+        menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [],
+      );
+      if (items.length === 0) return;
+      const current = items.indexOf(document.activeElement as HTMLElement);
+      switch (event.key) {
+        case "ArrowDown":
+          event.preventDefault();
+          focusMenuItem(current + 1);
+          break;
+        case "ArrowUp":
+          event.preventDefault();
+          focusMenuItem(current - 1);
+          break;
+        case "Home":
+          event.preventDefault();
+          focusMenuItem(0);
+          break;
+        case "End":
+          event.preventDefault();
+          focusMenuItem(items.length - 1);
+          break;
+        default:
+          break;
+      }
+    },
+    [focusMenuItem],
+  );
+
+  // Move focus into the menu when it opens (keyboard users land on the first item).
   useEffect(() => {
-    if (!user) return;
-    loadAvatar();
-  }, [user?.id, loadAvatar]);
+    if (!open) return;
+    const raf = requestAnimationFrame(() => focusMenuItem(0));
+    return () => cancelAnimationFrame(raf);
+  }, [open, focusMenuItem]);
 
   // Keep the nav avatar in sync when the user's main photo changes (new upload
-  // or a different photo set as main), even across tabs/devices.
+  // or a different photo set as main), even across tabs/devices. The event
+  // payload carries the new URL, so no follow-up fetch is needed.
   useEffect(() => {
     const id = user?.id;
     if (!id) return;
-    return subscribePrivateChannel(`user.${id}`, "photo.main_changed", () => {
-      loadAvatar();
+    return subscribePrivateChannel(`user.${id}`, "photo.main_changed", (payload) => {
+      const url = (payload as { avatar_url?: string | null })?.avatar_url ?? null;
+      setAvatarOverride(url);
     });
-  }, [user?.id, loadAvatar]);
+  }, [user?.id]);
 
   useEffect(() => {
     if (!open) return;
@@ -141,7 +182,7 @@ export function UserMenu({
           : undefined,
       onClick: () => {
         setOpen(false);
-        document.querySelector<HTMLButtonElement>('[aria-label^="Notifications"]')?.click();
+        window.dispatchEvent(new CustomEvent(OPEN_NOTIFICATIONS_EVENT));
       },
     },
   ];
@@ -189,6 +230,8 @@ export function UserMenu({
       <AnimatePresence>
         {open && (
           <motion.div
+            ref={menuRef}
+            onKeyDown={onMenuKeyDown}
             initial={{ opacity: 0, y: -8, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6, scale: 0.98 }}

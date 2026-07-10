@@ -83,6 +83,7 @@ export type AuthUser = {
   email_verified: boolean;
   membership_tier: "guest" | "member" | "atelier";
   membership_tier_label: string;
+  avatar_url: string | null;
 };
 
 export type ProfilePhoto = {

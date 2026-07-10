@@ -14,6 +14,7 @@ import {
 import {
   formatNotificationTime,
   notificationIcon,
+  OPEN_NOTIFICATIONS_EVENT,
   type InboxNotification,
 } from "@/lib/notifications";
 import { cn } from "@/lib/utils";
@@ -25,6 +26,14 @@ export function NotificationBell() {
     useNotifications();
   const [open, setOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
+
+  // Let other chrome (e.g. the account menu) open this panel without reaching
+  // into the DOM.
+  useEffect(() => {
+    const openPanel = () => setOpen(true);
+    window.addEventListener(OPEN_NOTIFICATIONS_EVENT, openPanel);
+    return () => window.removeEventListener(OPEN_NOTIFICATIONS_EVENT, openPanel);
+  }, []);
 
   useEffect(() => {
     if (!open) return;

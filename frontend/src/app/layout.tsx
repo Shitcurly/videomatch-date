@@ -9,12 +9,17 @@ const fraunces = Fraunces({
   variable: "--font-fraunces",
   subsets: ["latin"],
   display: "swap",
+  // Applied via CSS variable, so let the browser fetch it when the CSS
+  // references it rather than eagerly preloading (which the browser flags as
+  // "preloaded but not used" on text-light / client-rendered routes).
+  preload: false,
 });
 
 const inter = Inter({
   variable: "--font-inter",
   subsets: ["latin"],
   display: "swap",
+  preload: false,
 });
 
 export const metadata: Metadata = {

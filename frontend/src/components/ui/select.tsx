@@ -62,6 +62,8 @@ export function Select({
   const rootRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const listboxId = useId();
+  const typeBufferRef = useRef("");
+  const typeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const selected = options.find((o) => o.value === value);
   const enabledIndexes = options
@@ -117,6 +119,32 @@ export function Select({
     });
   }
 
+  // Native <select> style type-ahead: jump to the option whose label starts
+  // with the recently typed characters.
+  const typeAhead = useCallback(
+    (char: string) => {
+      if (typeTimerRef.current) clearTimeout(typeTimerRef.current);
+      typeBufferRef.current += char.toLowerCase();
+      typeTimerRef.current = setTimeout(() => {
+        typeBufferRef.current = "";
+      }, 600);
+
+      const buffer = typeBufferRef.current;
+      const match = options.findIndex(
+        (o) => !o.disabled && o.label.toLowerCase().startsWith(buffer),
+      );
+      if (match >= 0) setActiveIndex(match);
+    },
+    [options],
+  );
+
+  useEffect(
+    () => () => {
+      if (typeTimerRef.current) clearTimeout(typeTimerRef.current);
+    },
+    [],
+  );
+
   function onTriggerKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
     if (disabled) return;
 
@@ -154,6 +182,15 @@ export function Select({
         }
         break;
       default:
+        if (
+          event.key.length === 1 &&
+          !event.metaKey &&
+          !event.ctrlKey &&
+          !event.altKey
+        ) {
+          if (!open) openList();
+          typeAhead(event.key);
+        }
         break;
     }
   }
@@ -165,6 +202,7 @@ export function Select({
       <button
         type="button"
         id={id}
+        role="combobox"
         disabled={disabled}
         aria-label={ariaLabel}
         aria-labelledby={ariaLabelledBy}
@@ -175,6 +213,12 @@ export function Select({
         aria-controls={listboxId}
         onClick={() => (open ? close() : openList())}
         onKeyDown={onTriggerKeyDown}
+        onBlur={(event) => {
+          // Close when focus leaves the component entirely (e.g. Tab). Option
+          // clicks keep focus on the trigger (mousedown is prevented), so this
+          // doesn't fire mid-selection.
+          if (!rootRef.current?.contains(event.relatedTarget as Node)) close();
+        }}
         className={cn(
           "flex w-full items-center gap-2 rounded-xl border bg-input text-left outline-none transition-all",
           "focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30",

@@ -10,6 +10,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 class PhotoController extends Controller
 {
@@ -40,25 +41,40 @@ class PhotoController extends Controller
 
         $user = $request->user();
 
+        // Fast path: reject before touching disk when already at the cap.
         if ($user->photos()->count() >= self::MAX_PHOTOS) {
             return response()->json([
                 'message' => 'You can have up to '.self::MAX_PHOTOS.' photos. Remove one first.',
             ], 422);
         }
 
-        $isFirst = $user->photos()->count() === 0;
         $path = $request->file('photo')->store('photos/'.$user->id, 'public');
 
-        DB::transaction(function () use ($user, $path, $isFirst) {
-            $user->photos()->create([
-                'path' => $path,
-                'position' => (int) $user->photos()->max('position') + 1,
-                'is_primary' => $isFirst,
-                'review_status' => 'pending',
-            ]);
+        try {
+            DB::transaction(function () use ($user, $path) {
+                // Re-check under a row lock so concurrent uploads can't exceed the
+                // cap (check-then-insert would otherwise race).
+                $count = $user->photos()->lockForUpdate()->count();
+                if ($count >= self::MAX_PHOTOS) {
+                    throw ValidationException::withMessages([
+                        'photo' => 'You can have up to '.self::MAX_PHOTOS.' photos. Remove one first.',
+                    ]);
+                }
 
-            $this->photos->syncPrimaryAvatar($user);
-        });
+                $user->photos()->create([
+                    'path' => $path,
+                    'position' => (int) $user->photos()->max('position') + 1,
+                    'is_primary' => $count === 0,
+                    'review_status' => 'pending',
+                ]);
+
+                $this->photos->syncPrimaryAvatar($user);
+            });
+        } catch (\Throwable $e) {
+            // The DB write rolled back — don't leave the uploaded file orphaned.
+            Storage::disk('public')->delete($path);
+            throw $e;
+        }
 
         return response()->json([
             'message' => 'Photo added.',
