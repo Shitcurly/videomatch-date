@@ -2,19 +2,20 @@
 
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { Play } from "lucide-react";
+import { ChevronDown, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { useAuthSession } from "@/hooks/use-auth-session";
 
 export function Hero() {
   const { ready, authed } = useAuthSession();
+
   return (
-    <section className="relative min-h-[92vh] overflow-hidden pt-28">
-      {/* Video background — add hero-loop.mp4 per docs/MEDIA_PROMPTS.md */}
-      <div className="absolute inset-0 hero-gradient">
+    <section className="relative flex min-h-dvh flex-col overflow-hidden">
+      {/* Full-bleed media */}
+      <div className="absolute inset-0">
+        <div className="absolute inset-0 hero-gradient" />
         <video
-          className="h-full w-full object-cover opacity-90"
+          className="absolute inset-0 h-full w-full object-cover"
           autoPlay
           muted
           loop
@@ -26,58 +27,93 @@ export function Hero() {
         >
           <source src="/media/hero-loop.mp4" type="video/mp4" />
         </video>
-        <div className="absolute inset-0 bg-gradient-to-b from-canvas/30 via-canvas/50 to-canvas" />
+        {/* Soft vignette — keeps photography visible, no flat gray slab */}
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              "linear-gradient(180deg, color-mix(in srgb, var(--canvas) 55%, transparent) 0%, color-mix(in srgb, var(--canvas) 25%, transparent) 38%, color-mix(in srgb, var(--canvas) 45%, transparent) 72%, var(--canvas) 100%)",
+          }}
+        />
       </div>
 
-      <div className="relative mx-auto flex max-w-6xl flex-col items-center px-6 pb-24 pt-16 text-center">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-        >
-          <Badge className="mb-6">Premium video-first connection</Badge>
-          <h1 className="font-display max-w-4xl text-4xl leading-tight tracking-tight text-ink sm:text-5xl md:text-6xl lg:text-7xl">
-            Where presence replaces{" "}
-            <span className="text-gradient-gold">swiping</span>
-          </h1>
-          <p className="mx-auto mt-6 max-w-2xl text-lg text-ink-muted md:text-xl">
-            Curated video introductions, themed live salons, and emotionally
-            intelligent matching — designed for people who want real chemistry,
-            not a marketplace.
-          </p>
-        </motion.div>
+      {/* Content — fills viewport under the fixed header */}
+      <div className="relative z-10 flex flex-1 flex-col px-5 pb-8 pt-24 sm:px-6 sm:pb-10 sm:pt-28">
+        <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col items-center justify-center text-center">
+          <motion.div
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+            className="w-full"
+          >
+            <p className="mb-4 inline-flex items-center rounded-full border border-accent-soft/50 bg-surface/40 px-3.5 py-1 text-[11px] font-medium uppercase tracking-[0.16em] text-ink backdrop-blur-md sm:mb-5 sm:text-xs">
+              Premium video-first connection
+            </p>
 
-        <motion.div
-          className="mt-10 flex flex-wrap items-center justify-center gap-4"
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2, duration: 0.6 }}
-        >
-          {ready && authed ? (
-            <Link href="/dashboard">
-              <Button size="lg">Open your atelier</Button>
-            </Link>
-          ) : (
-            <Link href="/register">
-              <Button size="lg">Begin your introduction</Button>
-            </Link>
-          )}
-          <Link href="#how-it-works">
-            <Button variant="secondary" size="lg" className="gap-2">
-              <Play size={16} className="fill-ink" />
-              See how it works
-            </Button>
-          </Link>
-        </motion.div>
+            <h1 className="font-display text-[2.35rem] leading-[1.08] tracking-tight text-ink sm:text-5xl md:text-6xl lg:text-[4.25rem]">
+              Where presence replaces{" "}
+              <span className="text-gradient-gold">swiping</span>
+            </h1>
 
-        <motion.p
-          className="mt-12 text-sm text-ink-muted"
+            <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-ink-muted sm:mt-5 sm:text-lg md:max-w-2xl md:text-xl">
+              Curated video introductions, themed live salons, and emotionally
+              intelligent matching — designed for people who want real chemistry,
+              not a marketplace.
+            </p>
+          </motion.div>
+
+          <motion.div
+            className="mt-7 flex w-full max-w-md flex-col items-stretch gap-3 sm:mt-9 sm:max-w-none sm:flex-row sm:items-center sm:justify-center sm:gap-4"
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.15, duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+          >
+            {ready && authed ? (
+              <Link href="/dashboard" className="sm:w-auto">
+                <Button size="lg" className="w-full sm:w-auto">
+                  Open your atelier
+                </Button>
+              </Link>
+            ) : (
+              <Link href="/register" className="sm:w-auto">
+                <Button size="lg" className="w-full sm:w-auto">
+                  Begin your introduction
+                </Button>
+              </Link>
+            )}
+            <Link href="#how-it-works" className="sm:w-auto">
+              <Button
+                variant="secondary"
+                size="lg"
+                className="w-full gap-2 bg-surface/35 backdrop-blur-md sm:w-auto"
+              >
+                <Play size={16} className="fill-ink" />
+                See how it works
+              </Button>
+            </Link>
+          </motion.div>
+
+          <motion.p
+            className="mt-6 text-[11px] tracking-wide text-ink-muted sm:mt-8 sm:text-sm"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.35, duration: 0.5 }}
+          >
+            No infinite swipe decks · Verified community · Live moments
+          </motion.p>
+        </div>
+
+        <motion.a
+          href="#philosophy"
+          className="mx-auto mt-6 flex flex-col items-center gap-1 text-ink-muted transition-colors hover:text-ink sm:mt-4"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          transition={{ delay: 0.5 }}
+          transition={{ delay: 0.55, duration: 0.5 }}
+          aria-label="Scroll to philosophy"
         >
-          No infinite swipe decks · Verified community · Live moments
-        </motion.p>
+          <span className="text-[10px] uppercase tracking-[0.18em]">Explore</span>
+          <ChevronDown size={18} className="animate-bounce" aria-hidden />
+        </motion.a>
       </div>
     </section>
   );

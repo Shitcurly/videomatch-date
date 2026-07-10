@@ -27,16 +27,16 @@ const pillars = [
 
 export function Philosophy() {
   return (
-    <section id="philosophy" className="py-24 md:py-32">
+    <section id="philosophy" className="relative -mt-2 py-16 sm:py-20 md:py-28">
       <div className="mx-auto max-w-6xl px-6">
         <p className="text-center text-sm font-medium uppercase tracking-[0.2em] text-accent">
           Philosophy
         </p>
-        <h2 className="font-display mt-4 text-center text-3xl text-ink md:text-4xl">
+        <h2 className="font-display mt-3 text-center text-3xl text-ink md:mt-4 md:text-4xl">
           Connection, not consumption
         </h2>
 
-        <div className="mt-16 grid gap-6 md:grid-cols-3">
+        <div className="mt-10 grid gap-5 md:mt-14 md:grid-cols-3 md:gap-6">
           {pillars.map((pillar, i) => (
             <motion.div
               key={pillar.title}
