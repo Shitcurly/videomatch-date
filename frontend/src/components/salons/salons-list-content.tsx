@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Search, X } from "lucide-react";
 import { SalonCarousel } from "@/components/salons/salon-carousel";
+import { SalonMobileReserveBar } from "@/components/salons/salon-mobile-reserve-bar";
 import { Button } from "@/components/ui/button";
 import { api, ApiError, type Salon } from "@/lib/api";
 import { useAuthSession } from "@/hooks/use-auth-session";
@@ -49,6 +50,7 @@ export function SalonsListContent() {
   const [filterCategory, setFilterCategory] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [activeSalon, setActiveSalon] = useState<Salon | null>(null);
 
   useEffect(() => {
     setLoading(true);
@@ -81,7 +83,12 @@ export function SalonsListContent() {
 
   return (
     <div
-      className="flex min-h-0 flex-1 flex-col overflow-hidden"
+      className={cn(
+        "flex flex-col",
+        "md:min-h-0 md:flex-1 md:overflow-hidden",
+        // Room for the fixed mobile reserve bar above the bottom nav.
+        filteredSalons.length > 0 && "pb-32 md:pb-0",
+      )}
       data-page="salons"
     >
       <div className="flex shrink-0 flex-col gap-3 md:flex-row md:items-end md:justify-between">
@@ -174,13 +181,14 @@ export function SalonsListContent() {
         </p>
       )}
 
-      <div className="flex min-h-0 flex-1 flex-col justify-center overflow-hidden pt-4 md:pt-5">
+      <div className="pt-4 md:flex md:min-h-0 md:flex-1 md:flex-col md:justify-center md:overflow-hidden md:pt-5">
         <SalonCarousel
           salons={filteredSalons}
           loading={loading}
           skeletonCount={4}
           label="Browse salon experiences"
           className="min-h-0"
+          onActiveSalonChange={(salon) => setActiveSalon(salon)}
         />
       </div>
 
@@ -193,12 +201,14 @@ export function SalonsListContent() {
         </div>
       )}
 
-      {ready && !authed && (
-        <div className="mt-6 shrink-0 pb-2 text-center md:hidden">
-          <Link href="/register">
-            <Button size="lg">Create account to reserve</Button>
-          </Link>
-        </div>
+      {activeSalon && !loading && filteredSalons.length > 0 && (
+        <SalonMobileReserveBar
+          title={activeSalon.title}
+          subtitle={`${activeSalon.price_formatted} per seat · ${activeSalon.schedule_label}`}
+          href={`/salons/${activeSalon.slug}`}
+          actionLabel="Reserve"
+          aboveBottomNav={ready && authed}
+        />
       )}
     </div>
   );

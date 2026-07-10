@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { SalonCard } from "@/components/salons/salon-card";
 import { SalonCardSkeleton } from "@/components/salons/salon-card-skeleton";
 import {
@@ -20,6 +20,7 @@ type SalonCarouselProps = {
   autoplay?: boolean;
   className?: string;
   label?: string;
+  onActiveSalonChange?: (salon: Salon | null, index: number) => void;
 };
 
 export function SalonCarousel({
@@ -29,21 +30,29 @@ export function SalonCarousel({
   autoplay = true,
   className,
   label = "Salon experiences",
+  onActiveSalonChange,
 }: SalonCarouselProps) {
   const slides = useMemo(() => {
     if (loading) {
       return Array.from({ length: skeletonCount }, (_, i) => (
-        <CarouselSlide key={`sk-${i}`} gap={20} className={cn(SLIDE_WIDTH, "self-stretch")}>
+        <CarouselSlide key={`sk-${i}`} gap={20} className={cn(SLIDE_WIDTH, "md:self-stretch")}>
           <SalonCardSkeleton />
         </CarouselSlide>
       ));
     }
     return salons.map((salon) => (
-      <CarouselSlide key={salon.id} gap={20} className={cn(SLIDE_WIDTH, "self-stretch")}>
+      <CarouselSlide key={salon.id} gap={20} className={cn(SLIDE_WIDTH, "md:self-stretch")}>
         <SalonCard salon={salon} elevated />
       </CarouselSlide>
     ));
   }, [loading, salons, skeletonCount]);
+
+  const handleSlideChange = useCallback(
+    (index: number) => {
+      onActiveSalonChange?.(salons[index] ?? null, index);
+    },
+    [onActiveSalonChange, salons],
+  );
 
   if (!loading && salons.length === 0) {
     return null;
@@ -58,6 +67,7 @@ export function SalonCarousel({
       label={label}
       gap={20}
       showControls={!loading && salons.length > 1}
+      onSlideChange={!loading ? handleSlideChange : undefined}
     >
       {slides}
     </Carousel>

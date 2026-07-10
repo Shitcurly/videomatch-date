@@ -47,6 +47,8 @@ type CarouselProps = {
   label?: string;
   /** Show prev/next arrow controls */
   showControls?: boolean;
+  /** Fired when the active slide changes */
+  onSlideChange?: (index: number) => void;
 };
 
 export function Carousel({
@@ -59,6 +61,7 @@ export function Carousel({
   gap = 24,
   label = "Carousel",
   showControls = false,
+  onSlideChange,
 }: CarouselProps) {
   const autoplayRef = useRef(
     Autoplay({
@@ -96,14 +99,18 @@ export function Carousel({
 
   useEffect(() => {
     if (!emblaApi) return;
-    onSelect();
-    emblaApi.on("select", onSelect);
-    emblaApi.on("reInit", onSelect);
-    return () => {
-      emblaApi.off("select", onSelect);
-      emblaApi.off("reInit", onSelect);
+    const sync = () => {
+      onSelect();
+      onSlideChange?.(emblaApi.selectedScrollSnap());
     };
-  }, [emblaApi, onSelect]);
+    sync();
+    emblaApi.on("select", sync);
+    emblaApi.on("reInit", sync);
+    return () => {
+      emblaApi.off("select", sync);
+      emblaApi.off("reInit", sync);
+    };
+  }, [emblaApi, onSelect, onSlideChange]);
 
   const onWheel = useCallback(
     (event: WheelEvent<HTMLDivElement>) => {

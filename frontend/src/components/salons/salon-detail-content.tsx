@@ -11,6 +11,7 @@ import { api, ApiError, type Salon, type SalonOccurrence } from "@/lib/api";
 import { salonImageUrl } from "@/lib/salon-images";
 import { isAuthenticated } from "@/lib/auth";
 import { cn } from "@/lib/utils";
+import { SalonMobileReserveBar } from "@/components/salons/salon-mobile-reserve-bar";
 
 export function SalonDetailContent({ slug }: { slug: string }) {
   const router = useRouter();
@@ -80,8 +81,27 @@ export function SalonDetailContent({ slug }: { slug: string }) {
     );
   }
 
+  const authed = isAuthenticated();
+  const selectedOcc = occurrences.find((o) => o.id === selectedId) ?? null;
+  const reserveLabel = checkingOut
+    ? "Processing…"
+    : authed
+      ? "Reserve seat — checkout"
+      : "Sign in to reserve";
+  const reserveLabelCompact = checkingOut
+    ? "Processing…"
+    : authed
+      ? "Reserve"
+      : "Sign in";
+
   return (
-    <div className={cn(!isAuthenticated() && "mx-auto max-w-4xl")}>
+    <div
+      className={cn(
+        // Room so the fixed mobile reserve bar never hides the last content.
+        "pb-28 md:pb-0",
+        !authed && "mx-auto max-w-4xl",
+      )}
+    >
       <Link
         href="/salons"
         className="inline-flex items-center gap-2 text-sm text-ink-muted hover:text-ink"
@@ -161,18 +181,27 @@ export function SalonDetailContent({ slug }: { slug: string }) {
         </ul>
 
         <Button
-          className="mt-8 w-full"
+          className="mt-8 hidden w-full md:inline-flex"
           size="lg"
           disabled={!selectedId || checkingOut}
           onClick={handleReserve}
         >
-          {checkingOut
-            ? "Processing…"
-            : isAuthenticated()
-              ? "Reserve seat — checkout"
-              : "Sign in to reserve"}
+          {reserveLabel}
         </Button>
       </GlassPanel>
+
+      <SalonMobileReserveBar
+        title={selectedOcc ? selectedOcc.starts_at_label : "Select a date"}
+        subtitle={
+          selectedOcc
+            ? `${selectedOcc.seats_available} seats left · ${selectedOcc.price_formatted}`
+            : `${salon.price_formatted} per seat`
+        }
+        actionLabel={reserveLabelCompact}
+        onClick={handleReserve}
+        disabled={!selectedId || checkingOut}
+        aboveBottomNav={authed}
+      />
     </div>
   );
 }
