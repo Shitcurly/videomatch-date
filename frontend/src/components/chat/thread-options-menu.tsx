@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 
 const REPORT_REASONS: { value: string; label: string }[] = [
   { value: "harassment", label: "Harassment or bullying" },
@@ -258,17 +259,14 @@ export function ThreadOptionsMenu({
           ) : (
             <div className="p-1">
               <p className="px-2 py-1 text-xs font-medium text-ink">Report {userName}</p>
-              <select
+              <Select
+                size="sm"
                 value={reason}
-                onChange={(e) => setReason(e.target.value)}
-                className="mt-2 w-full rounded-xl border border-accent-soft bg-canvas px-3 py-2 text-sm outline-none focus:border-accent"
-              >
-                {REPORT_REASONS.map((r) => (
-                  <option key={r.value} value={r.value}>
-                    {r.label}
-                  </option>
-                ))}
-              </select>
+                onChange={setReason}
+                options={REPORT_REASONS}
+                className="mt-2"
+                aria-label="Report reason"
+              />
               <textarea
                 value={details}
                 onChange={(e) => setDetails(e.target.value)}

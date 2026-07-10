@@ -1,10 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Clock, ExternalLink, Link2, Video } from "lucide-react";
+import { ExternalLink, Link2, Video } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 import { api, ApiError, type MeetLink } from "@/lib/api";
 import { cn } from "@/lib/utils";
+
+const EXPIRE_OPTIONS = [
+  { value: "60", label: "Expires in 1 hour" },
+  { value: "240", label: "Expires in 4 hours" },
+  { value: "1440", label: "Expires in 24 hours" },
+  { value: "10080", label: "Expires in 7 days" },
+];
 
 type MeetLinkPanelProps = {
   conversationId: number;
@@ -110,21 +118,15 @@ export function MeetLinkPanel({
         </div>
 
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <label className="flex min-h-11 flex-1 items-center gap-2 rounded-xl border border-accent-soft bg-input px-3">
-            <Clock size={14} className="shrink-0 text-ink-muted" aria-hidden />
-            <span className="sr-only">Link expires in</span>
-            <select
-              value={expiresIn}
-              onChange={(e) => setExpiresIn(e.target.value)}
-              disabled={disabled || busy}
-              className="min-w-0 flex-1 bg-transparent py-2 text-sm outline-none"
-            >
-              <option value="60">1 hour</option>
-              <option value="240">4 hours</option>
-              <option value="1440">24 hours</option>
-              <option value="10080">7 days</option>
-            </select>
-          </label>
+          <Select
+            size="sm"
+            value={expiresIn}
+            onChange={setExpiresIn}
+            options={EXPIRE_OPTIONS}
+            disabled={disabled || busy}
+            className="flex-1"
+            aria-label="Link expires in"
+          />
           <Button
             className="min-h-11 w-full shrink-0 sm:w-auto"
             disabled={disabled || busy}

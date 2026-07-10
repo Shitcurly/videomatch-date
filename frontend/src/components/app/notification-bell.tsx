@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { AnimatePresence, motion } from "framer-motion";
 import { Bell, BellRing, X } from "lucide-react";
 import { useNotifications } from "@/providers/notification-provider";
 import {
@@ -17,6 +18,7 @@ import {
 } from "@/lib/notifications";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { MenuSurface } from "@/components/ui/select";
 
 export function NotificationBell() {
   const { inbox, unreadCount, loading, markRead, markAllRead, remove, clearAll } =
@@ -33,8 +35,16 @@ export function NotificationBell() {
       }
     }
 
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+
     document.addEventListener("mousedown", onPointerDown);
-    return () => document.removeEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
   }, [open]);
 
   async function handleOpenItem(notification: InboxNotification) {
@@ -49,9 +59,15 @@ export function NotificationBell() {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="relative rounded-full p-2 text-ink-muted transition-colors hover:bg-accent-soft/50 hover:text-ink"
+        className={cn(
+          "relative rounded-full p-2 text-ink-muted transition-all",
+          "hover:bg-accent-soft/50 hover:text-ink",
+          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+          open && "bg-accent-soft/50 text-ink",
+        )}
         aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ""}`}
         aria-expanded={open}
+        aria-haspopup="dialog"
       >
         <Bell size={18} />
         {unreadCount > 0 && (
@@ -61,69 +77,79 @@ export function NotificationBell() {
         )}
       </button>
 
-      {open && (
-        <div className="absolute right-0 top-full z-50 mt-2 w-[min(100vw-2rem,22rem)] overflow-hidden rounded-2xl border border-accent-soft bg-surface/98 shadow-[var(--shadow-lift)] backdrop-blur-md">
-          <div className="flex items-center justify-between border-b border-accent-soft/60 px-4 py-3">
-            <p className="text-sm font-medium text-ink">Notifications</p>
-            <div className="flex items-center gap-3">
-              {unreadCount > 0 && (
-                <button
-                  type="button"
-                  onClick={() => void markAllRead()}
-                  className="text-xs font-medium text-accent hover:underline"
-                >
-                  Mark all read
-                </button>
-              )}
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0, y: -8, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -6, scale: 0.98 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            className="absolute right-0 top-full z-50 mt-2 w-[min(100vw-2rem,22rem)]"
+          >
+            <MenuSurface role="dialog" aria-label="Notifications">
+              <div className="flex items-center justify-between border-b border-accent-soft/50 px-4 py-3">
+                <p className="text-sm font-medium text-ink">Notifications</p>
+                <div className="flex items-center gap-3">
+                  {unreadCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => void markAllRead()}
+                      className="text-xs font-medium text-accent hover:underline"
+                    >
+                      Mark all read
+                    </button>
+                  )}
+                  {inbox.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => void clearAll()}
+                      className="text-xs font-medium text-ink-muted hover:text-danger hover:underline"
+                    >
+                      Clear all
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <PushOptIn />
+
+              <div className="max-h-80 overflow-y-auto scrollbar-none">
+                {loading && inbox.length === 0 && (
+                  <p className="px-4 py-6 text-center text-sm text-ink-muted">Loading…</p>
+                )}
+
+                {!loading && inbox.length === 0 && (
+                  <p className="px-4 py-8 text-center text-sm text-ink-muted">
+                    You&apos;re all caught up.
+                  </p>
+                )}
+
+                {inbox.map((notification) => (
+                  <NotificationRow
+                    key={notification.id}
+                    notification={notification}
+                    onOpen={() => void handleOpenItem(notification)}
+                    onDelete={() => void remove(notification.id)}
+                  />
+                ))}
+              </div>
+
               {inbox.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => void clearAll()}
-                  className="text-xs font-medium text-ink-muted hover:text-danger hover:underline"
-                >
-                  Clear all
-                </button>
+                <div className="border-t border-accent-soft/50 px-4 py-2">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="w-full"
+                    onClick={() => setOpen(false)}
+                  >
+                    Close
+                  </Button>
+                </div>
               )}
-            </div>
-          </div>
-
-          <PushOptIn />
-
-          <div className="max-h-80 overflow-y-auto">
-            {loading && inbox.length === 0 && (
-              <p className="px-4 py-6 text-center text-sm text-ink-muted">Loading…</p>
-            )}
-
-            {!loading && inbox.length === 0 && (
-              <p className="px-4 py-6 text-center text-sm text-ink-muted">
-                You&apos;re all caught up.
-              </p>
-            )}
-
-            {inbox.map((notification) => (
-              <NotificationRow
-                key={notification.id}
-                notification={notification}
-                onOpen={() => void handleOpenItem(notification)}
-                onDelete={() => void remove(notification.id)}
-              />
-            ))}
-          </div>
-
-          {inbox.length > 0 && (
-            <div className="border-t border-accent-soft/60 px-4 py-2">
-              <Button
-                size="sm"
-                variant="ghost"
-                className="w-full"
-                onClick={() => setOpen(false)}
-              >
-                Close
-              </Button>
-            </div>
-          )}
-        </div>
-      )}
+            </MenuSurface>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

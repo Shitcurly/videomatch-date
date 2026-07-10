@@ -5,6 +5,7 @@ import { LifeBuoy } from "lucide-react";
 import { api, ApiError, type SupportTicketDetail, type SupportTicketSummary } from "@/lib/api";
 import { GlassPanel } from "@/components/ui/glass-panel";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
 const CATEGORIES = [
@@ -158,22 +159,18 @@ export function SupportForm() {
           </div>
         ) : (
           <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-            <label className="block">
+            <div className="block">
               <span className="text-xs font-medium uppercase tracking-[0.14em] text-ink-muted">
                 Category
               </span>
-              <select
+              <Select
                 value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-accent-soft bg-canvas px-3 py-2.5 text-sm outline-none focus:border-accent"
-              >
-                {CATEGORIES.map((c) => (
-                  <option key={c.value} value={c.value}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+                onChange={setCategory}
+                options={[...CATEGORIES]}
+                className="mt-1.5"
+                aria-label="Category"
+              />
+            </div>
 
             <label className="block">
               <span className="text-xs font-medium uppercase tracking-[0.14em] text-ink-muted">

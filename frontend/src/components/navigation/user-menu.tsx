@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { Badge } from "@/components/ui/badge";
+import { MenuSurface } from "@/components/ui/select";
 import { signOut } from "@/lib/auth";
 import { api } from "@/lib/api";
 import { mediaUrl } from "@/lib/media-url";
@@ -192,11 +193,10 @@ export function UserMenu({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6, scale: 0.98 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="absolute right-0 top-full z-50 mt-2 w-[min(100vw-2rem,18rem)] overflow-hidden rounded-2xl border border-accent-soft bg-surface/98 shadow-[var(--shadow-lift)] backdrop-blur-md"
-            role="menu"
-            aria-label="Account"
+            className="absolute right-0 top-full z-50 mt-2 w-[min(100vw-2rem,18rem)]"
           >
-            <div className="border-b border-accent-soft/60 px-4 py-4">
+            <MenuSurface aria-label="Account">
+            <div className="border-b border-accent-soft/50 bg-gradient-to-br from-accent-soft/25 to-transparent px-4 py-4">
               <div className="flex items-center gap-3">
                 <UserAvatar
                   src={mediaUrl(avatarUrl)}
@@ -224,10 +224,12 @@ export function UserMenu({
                 const Icon = item.icon;
                 const content = (
                   <>
-                    <Icon size={16} className="shrink-0 text-ink-muted" aria-hidden />
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft/40 text-ink-muted">
+                      <Icon size={15} aria-hidden />
+                    </span>
                     <span className="flex-1 text-left">{item.label}</span>
                     {item.badge && (
-                      <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-medium text-ink">
+                      <span className="rounded-full bg-accent-soft/70 px-2 py-0.5 text-[10px] font-medium text-ink">
                         {item.badge}
                       </span>
                     )}
@@ -235,8 +237,8 @@ export function UserMenu({
                 );
 
                 const rowClass = cn(
-                  "mx-1.5 flex min-h-10 items-center gap-3 rounded-xl px-3 py-2 text-sm text-ink",
-                  "transition-colors hover:bg-accent-soft/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                  "mx-1.5 flex min-h-10 items-center gap-3 rounded-xl px-2.5 py-1.5 text-sm text-ink",
+                  "transition-colors hover:bg-accent-soft/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
                 );
 
                 if (item.onClick) {
@@ -267,7 +269,7 @@ export function UserMenu({
               })}
             </div>
 
-            <div className="border-t border-accent-soft/60 p-1.5">
+            <div className="border-t border-accent-soft/50 p-1.5">
               <button
                 type="button"
                 role="menuitem"
@@ -276,15 +278,18 @@ export function UserMenu({
                   void signOut();
                 }}
                 className={cn(
-                  "flex min-h-10 w-full items-center gap-3 rounded-xl px-3 py-2 text-sm text-ink-muted",
+                  "flex min-h-10 w-full items-center gap-3 rounded-xl px-2.5 py-1.5 text-sm text-ink-muted",
                   "transition-colors hover:bg-danger/10 hover:text-danger",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
                 )}
               >
-                <LogOut size={16} aria-hidden />
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-danger/10 text-danger">
+                  <LogOut size={15} aria-hidden />
+                </span>
                 Sign out
               </button>
             </div>
+            </MenuSurface>
           </motion.div>
         )}
       </AnimatePresence>

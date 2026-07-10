@@ -5,6 +5,7 @@ import {
   optionsWithCurrentValue,
   type SelectOption,
 } from "@/lib/profile-field-options";
+import { Select } from "@/components/ui/select";
 
 export type ProfileFieldType = "text" | "date" | "textarea" | "select";
 
@@ -39,10 +40,14 @@ export function ProfileField({
   placeholder?: string;
 }) {
   const invalid = Boolean(error);
+  const labelId = `${name}-label`;
 
   return (
-    <label className="block">
-      <span className="text-xs font-medium uppercase tracking-wider text-ink-muted">
+    <div className="block">
+      <span
+        id={labelId}
+        className="text-xs font-medium uppercase tracking-wider text-ink-muted"
+      >
         {label}
       </span>
       {type === "textarea" ? (
@@ -53,24 +58,22 @@ export function ProfileField({
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
           aria-invalid={invalid}
+          aria-labelledby={labelId}
           aria-describedby={invalid ? `${name}-error` : undefined}
           className={inputClass(invalid)}
         />
       ) : type === "select" && options ? (
-        <select
+        <Select
           name={name}
           value={value}
-          onChange={(e) => onChange(e.target.value)}
-          aria-invalid={invalid}
+          onChange={onChange}
+          options={optionsWithCurrentValue(options, value)}
+          placeholder={placeholder ?? "Select…"}
+          invalid={invalid}
+          aria-labelledby={labelId}
           aria-describedby={invalid ? `${name}-error` : undefined}
-          className={inputClass(invalid)}
-        >
-          {optionsWithCurrentValue(options, value).map((opt) => (
-            <option key={opt.value || "__empty"} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
+          className="mt-1"
+        />
       ) : (
         <input
           name={name}
@@ -79,6 +82,7 @@ export function ProfileField({
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
           aria-invalid={invalid}
+          aria-labelledby={labelId}
           aria-describedby={invalid ? `${name}-error` : undefined}
           className={inputClass(invalid)}
         />
@@ -88,6 +92,6 @@ export function ProfileField({
           {error}
         </p>
       )}
-    </label>
+    </div>
   );
 }

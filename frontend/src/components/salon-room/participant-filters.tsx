@@ -3,6 +3,7 @@
 import { Search, SlidersHorizontal, X } from "lucide-react";
 import { GlassPanel } from "@/components/ui/glass-panel";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 import type { SalonRoomParticipant } from "@/lib/api";
 import {
   EMPTY_TRAIT_FILTERS,
@@ -25,21 +26,17 @@ function TraitSelect({
   onChange: (value: string) => void;
 }) {
   return (
-    <label className="block text-xs">
-      <span className="mb-1 block font-medium text-ink-muted">{label}</span>
-      <select
+    <div className="block text-xs">
+      <span className="mb-1.5 block font-medium text-ink-muted">{label}</span>
+      <Select
+        size="sm"
         value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="h-9 w-full rounded-lg border border-accent-soft/60 bg-input px-2 text-sm text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-      >
-        <option value="">Any</option>
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-    </label>
+        onChange={onChange}
+        aria-label={label}
+        options={[{ value: "", label: "Any" }, ...options]}
+        placeholder="Any"
+      />
+    </div>
   );
 }
 

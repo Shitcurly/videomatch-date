@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { cn } from "@/lib/utils";
+import { Select } from "@/components/ui/select";
 
 export function AuthAlert({
   message,
@@ -101,31 +103,70 @@ export function AuthSelect({
   label,
   options,
   loading,
+  name,
+  required,
+  disabled,
+  defaultValue = "",
+  value: controlledValue,
+  onChange,
   ...props
 }: {
   label: string;
   options: { value: string; label: string }[];
   loading?: boolean;
-} & React.SelectHTMLAttributes<HTMLSelectElement>) {
+} & Omit<React.SelectHTMLAttributes<HTMLSelectElement>, "children" | "size">) {
+  const isControlled = controlledValue !== undefined;
+  const [internal, setInternal] = useState(String(defaultValue ?? ""));
+  const value = isControlled ? String(controlledValue) : internal;
+
+  function handleChange(next: string) {
+    if (!isControlled) setInternal(next);
+    onChange?.({
+      target: { value: next, name: name ?? "" },
+    } as React.ChangeEvent<HTMLSelectElement>);
+  }
+
+  const selectOptions = [
+    { value: "", label: loading ? "Loading…" : "Select…", disabled: true },
+    ...options,
+  ];
+
   return (
-    <label className="block">
+    <div className="relative block">
       <AuthLabel>{label}</AuthLabel>
-      <select
-        {...props}
-        disabled={loading || props.disabled}
-        defaultValue=""
-        className="auth-input mt-1.5 w-full rounded-xl px-4 py-3 text-sm disabled:opacity-50"
-      >
-        <option value="" disabled>
-          {loading ? "Loading…" : "Select…"}
-        </option>
-        {options.map((o) => (
-          <option key={o.value} value={o.value} className="bg-[var(--auth-option-bg)]">
-            {o.label}
+      <Select
+        name={name}
+        value={value}
+        onChange={handleChange}
+        options={selectOptions}
+        placeholder={loading ? "Loading…" : "Select…"}
+        disabled={loading || disabled}
+        className="mt-1.5"
+        triggerClassName="auth-input border-[var(--auth-border)] bg-[var(--auth-input-bg,transparent)]"
+        aria-label={label}
+        {...(props.id ? { id: props.id } : {})}
+      />
+      {/* Native control for HTML5 required validation on form submit */}
+      {required ? (
+        <select
+          required
+          value={value}
+          onChange={() => {}}
+          tabIndex={-1}
+          aria-hidden
+          className="pointer-events-none absolute bottom-0 left-0 h-px w-px opacity-0"
+        >
+          <option value="" disabled>
+            Select…
           </option>
-        ))}
-      </select>
-    </label>
+          {options.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      ) : null}
+    </div>
   );
 }
 
