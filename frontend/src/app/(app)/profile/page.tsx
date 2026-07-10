@@ -2,15 +2,22 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Camera, ChevronDown, Video } from "lucide-react";
+import {
+  ChevronDown,
+  GraduationCap,
+  Heart,
+  Palette,
+  Sparkles,
+  Video,
+} from "lucide-react";
 import { AppShell } from "@/components/app/app-shell";
 import { GlassPanel } from "@/components/ui/glass-panel";
 import { Button } from "@/components/ui/button";
 import { FormErrors } from "@/components/ui/form-errors";
 import { ProfileField } from "@/components/profile/profile-field";
+import { EditBasicsCard } from "@/components/profile/edit-basics-card";
 import { PhotoManager } from "@/components/profile/photo-manager";
 import { ProfileSummary } from "@/components/profile/profile-summary";
-import { TapestryProgress } from "@/components/profile/tapestry-progress";
 import {
   basicsPayload,
   draftFromProfileData,
@@ -24,7 +31,6 @@ import {
   DRINK_OPTIONS,
   EDUCATION_OPTIONS,
   EYE_COLOR_OPTIONS,
-  GENDER_OPTIONS,
   HAIR_COLOR_OPTIONS,
   HEIGHT_OPTIONS,
   LOOKING_FOR_OPTIONS,
@@ -58,12 +64,21 @@ type SectionFieldConfig = {
   placeholder?: string;
 };
 
+type EditPanel = "basics" | "photos" | ProfileSectionKey;
+
 const SECTION_CONFIG: Record<
   ProfileSectionKey,
-  { title: string; fields: SectionFieldConfig[] }
+  {
+    title: string;
+    description: string;
+    icon: typeof Palette;
+    fields: SectionFieldConfig[];
+  }
 > = {
   appearance: {
     title: "Physical attributes",
+    description: "Height, build, and features",
+    icon: Palette,
     fields: [
       { key: "height", label: "Height", type: "select", options: HEIGHT_OPTIONS },
       { key: "weight", label: "Weight range", type: "select", options: WEIGHT_OPTIONS },
@@ -74,6 +89,8 @@ const SECTION_CONFIG: Record<
   },
   education: {
     title: "Education & beliefs",
+    description: "Background and worldview",
+    icon: GraduationCap,
     fields: [
       { key: "education", label: "Education", type: "select", options: EDUCATION_OPTIONS },
       { key: "religion", label: "Religion", type: "select", options: RELIGION_OPTIONS },
@@ -86,7 +103,9 @@ const SECTION_CONFIG: Record<
     ],
   },
   personality: {
-    title: "More about you",
+    title: "Lifestyle",
+    description: "Social style and preferences",
+    icon: Heart,
     fields: [
       {
         key: "social_level",
@@ -105,7 +124,9 @@ const SECTION_CONFIG: Record<
     ],
   },
   skills: {
-    title: "What you are really good at",
+    title: "Strengths",
+    description: "What you are really good at",
+    icon: Sparkles,
     fields: [
       {
         key: "strengths",
@@ -117,10 +138,26 @@ const SECTION_CONFIG: Record<
   },
 };
 
+const BASICS_KEYS = ["headline", "bio", "birth_date", "gender"] as const;
+
 function errorList(fieldErrors: Record<string, string>): string[] {
   return Object.entries(fieldErrors).map(
     ([key, msg]) => `${fieldLabel(key)}: ${msg}`,
   );
+}
+
+function sectionFilledCount(
+  draft: ProfileDraft,
+  section: ProfileSectionKey,
+): { filled: number; total: number } {
+  const fields = SECTION_CONFIG[section].fields;
+  const filled = fields.filter((f) => Boolean(draft[section][f.key]?.trim())).length;
+  return { filled, total: fields.length };
+}
+
+function basicsFilledCount(draft: ProfileDraft): { filled: number; total: number } {
+  const filled = BASICS_KEYS.filter((k) => Boolean(draft[k]?.trim())).length;
+  return { filled, total: BASICS_KEYS.length };
 }
 
 export default function ProfilePage() {
@@ -129,7 +166,7 @@ export default function ProfilePage() {
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<string | null>(null);
-  const [openSections, setOpenSections] = useState<ProfileSectionKey[]>([]);
+  const [openPanels, setOpenPanels] = useState<EditPanel[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [avatarToken, setAvatarToken] = useState(0);
@@ -142,7 +179,7 @@ export default function ProfilePage() {
       .then((r) => {
         setData(r.data);
         setDraft(draftFromProfileData(r.data));
-        setOpenSections(Object.keys(SECTION_CONFIG) as ProfileSectionKey[]);
+        setOpenPanels([]);
       })
       .catch((e: ApiError) => {
         setError(e.message);
@@ -160,6 +197,51 @@ export default function ProfilePage() {
       if (avatarPreview) URL.revokeObjectURL(avatarPreview);
     };
   }, [avatarPreview]);
+
+  // Open panels that need attention after validation errors.
+  useEffect(() => {
+    const keys = Object.keys(fieldErrors);
+    if (keys.length === 0) return;
+
+    setOpenPanels((prev) => {
+      const next = new Set(prev);
+      if (keys.some((k) => [...BASICS_KEYS, "avatar"].includes(k))) {
+        next.add("basics");
+      }
+      for (const section of Object.keys(SECTION_CONFIG) as ProfileSectionKey[]) {
+        if (SECTION_CONFIG[section].fields.some((f) => fieldErrors[f.key])) {
+          next.add(section);
+        }
+      }
+      return Array.from(next);
+    });
+
+    const target = keys.some((k) => [...BASICS_KEYS, "avatar"].includes(k))
+      ? "edit-basics"
+      : undefined;
+    if (target) {
+      requestAnimationFrame(() => {
+        document.getElementById(target)?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      });
+    }
+  }, [fieldErrors]);
+
+  // Deep-link: #edit-basics / #edit-photos / #edit-appearance opens that panel.
+  useEffect(() => {
+    const hash = window.location.hash.replace("#", "");
+    if (!hash.startsWith("edit-")) return;
+    const panel = hash.slice("edit-".length) as EditPanel;
+    const valid: EditPanel[] = [
+      "basics",
+      "photos",
+      ...(Object.keys(SECTION_CONFIG) as ProfileSectionKey[]),
+    ];
+    if (!valid.includes(panel)) return;
+    setOpenPanels((prev) => (prev.includes(panel) ? prev : [...prev, panel]));
+  }, []);
 
   function handleApiError(err: unknown, fallback: string) {
     if (err instanceof ApiError && err.errors) {
@@ -284,10 +366,20 @@ export default function ProfilePage() {
     avatarPreview ?? mediaUrl(profile?.avatar_url ?? null, avatarToken);
   const bannerErrors = error ? errorList(fieldErrors) : [];
 
-  function toggleSection(section: ProfileSectionKey) {
-    setOpenSections((prev) =>
-      prev.includes(section) ? prev.filter((s) => s !== section) : [...prev, section],
+  function togglePanel(panel: EditPanel) {
+    setOpenPanels((prev) =>
+      prev.includes(panel) ? prev.filter((p) => p !== panel) : [...prev, panel],
     );
+  }
+
+  function openAndScroll(panel: EditPanel) {
+    setOpenPanels((prev) => (prev.includes(panel) ? prev : [...prev, panel]));
+    requestAnimationFrame(() => {
+      document.getElementById(`edit-${panel}`)?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    });
   }
 
   if (loading && !draft) {
@@ -302,208 +394,191 @@ export default function ProfilePage() {
     return null;
   }
 
+  const basicsFill = basicsFilledCount(draft);
+
   return (
     <AppShell completionPercent={percent}>
-      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="font-display text-3xl text-ink">Your profile</h1>
-          <p className="mt-2 text-ink-muted">
-            Edit any section, then save that section — or save everything at once.
+      <div className="flex w-full min-w-0 shrink-0 flex-col pb-6 md:pb-0">
+        <header className="mb-4 flex shrink-0 items-center justify-between gap-3 sm:mb-6">
+          <div className="min-w-0">
+            <h1 className="font-display text-2xl text-ink sm:text-3xl">Your profile</h1>
+            <p className="mt-0.5 text-xs text-ink-muted sm:text-sm">
+              Expand a section to edit · {percent}% complete
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <Button size="sm" onClick={saveAll} disabled={saving}>
+              {saving ? "Saving…" : "Save all"}
+            </Button>
+            <Link href="/profile/intro-reel">
+              <Button size="sm" variant="secondary" className="gap-1.5 px-3">
+                <Video size={16} />
+                <span className="hidden sm:inline">Intro</span>
+              </Button>
+            </Link>
+          </div>
+        </header>
+
+        {message && (
+          <p
+            className="mb-3 rounded-xl border border-accent-soft/50 bg-muted-fill px-4 py-2.5 text-sm text-ink"
+            role="status"
+          >
+            {message}
           </p>
+        )}
+        {error && (
+          <FormErrors
+            className="mb-3"
+            messages={bannerErrors.length > 0 ? bannerErrors : [error]}
+          />
+        )}
+
+        {data && (
+          <ProfileSummary
+            data={data}
+            onEditBasics={() => openAndScroll("basics")}
+          />
+        )}
+
+        <div className="mb-2.5 mt-1 flex items-center gap-3">
+          <h2 className="shrink-0 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+            Edit
+          </h2>
+          <div className="h-px flex-1 bg-accent-soft/50" />
         </div>
-        <div className="flex flex-wrap gap-3">
-          <Button onClick={saveAll} disabled={saving}>
-            Save all
-          </Button>
-          <Link href="/settings">
-            <Button variant="secondary">Theme</Button>
-          </Link>
-          <Link href="/profile/intro-reel">
-            <Button variant="secondary" className="gap-2">
-              <Video size={18} />
-              Intro reel
-            </Button>
-          </Link>
-        </div>
-      </div>
 
-      {message && (
-        <p className="mb-4 rounded-lg bg-muted-fill px-4 py-3 text-sm text-ink">{message}</p>
-      )}
-      {error && (
-        <FormErrors className="mb-4" messages={bannerErrors.length > 0 ? bannerErrors : [error]} />
-      )}
+        <div className="shrink-0 space-y-2 sm:space-y-2.5">
+          <EditBasicsCard
+            open={openPanels.includes("basics")}
+            onToggle={() => togglePanel("basics")}
+            filled={basicsFill.filled}
+            total={basicsFill.total}
+            headline={draft.headline}
+            bio={draft.bio}
+            birthDate={draft.birth_date}
+            gender={draft.gender}
+            avatarSrc={avatarSrc}
+            fieldErrors={fieldErrors}
+            saving={saving}
+            onHeadlineChange={(v) => setDraft((d) => (d ? { ...d, headline: v } : d))}
+            onBioChange={(v) => setDraft((d) => (d ? { ...d, bio: v } : d))}
+            onBirthDateChange={(v) => setDraft((d) => (d ? { ...d, birth_date: v } : d))}
+            onGenderChange={(v) => setDraft((d) => (d ? { ...d, gender: v } : d))}
+            onAvatarChange={onAvatarChange}
+            onSave={saveBasics}
+          />
 
-      {data && (
-        <>
-          <GlassPanel className="mb-8 p-6">
-            <TapestryProgress
-              percent={data.completion.percent}
-              sections={data.completion.sections}
-            />
-          </GlassPanel>
-          <ProfileSummary data={data} />
-        </>
-      )}
+          <PhotoManager
+            open={openPanels.includes("photos")}
+            onToggle={() => togglePanel("photos")}
+          />
 
-      <GlassPanel className="mb-8 p-8">
-        <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-start">
-          <div className="flex flex-col items-center gap-2">
-            <label className="group relative cursor-pointer">
-              <div
-                className={cn(
-                  "h-28 w-28 overflow-hidden rounded-full bg-accent-soft/60 ring-2",
-                  fieldErrors.avatar ? "ring-danger" : "ring-accent-soft",
-                )}
+          {(Object.keys(SECTION_CONFIG) as ProfileSectionKey[]).map((section) => {
+            const config = SECTION_CONFIG[section];
+            const isOpen = openPanels.includes(section);
+            const sectionHasError = config.fields.some((f) => fieldErrors[f.key]);
+            const { filled, total } = sectionFilledCount(draft, section);
+            const Icon = config.icon;
+
+            return (
+              <GlassPanel
+                key={section}
+                id={`edit-${section}`}
+                className="shrink-0 scroll-mt-24 overflow-hidden p-0"
               >
-                {avatarSrc ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={avatarSrc}
-                    alt="Avatar"
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center text-ink-muted">
-                    <Camera size={32} />
-                  </div>
-                )}
-              </div>
-              <span className="absolute inset-0 flex items-center justify-center rounded-full bg-ink/0 text-xs text-surface opacity-0 transition group-hover:bg-ink/40 group-hover:opacity-100">
-                Change
-              </span>
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                className="sr-only"
-                onChange={onAvatarChange}
-                disabled={saving}
-              />
-            </label>
-            {fieldErrors.avatar && (
-              <p className="max-w-[11rem] text-center text-xs text-danger" role="alert">
-                {fieldErrors.avatar}
-              </p>
-            )}
-          </div>
-
-          <div className="flex-1 space-y-4 w-full">
-            <ProfileField
-              label="Headline"
-              name="headline"
-              value={draft.headline}
-              onChange={(v) => setDraft((d) => (d ? { ...d, headline: v } : d))}
-              error={fieldErrors.headline}
-              placeholder="One line that captures you"
-            />
-            <ProfileField
-              label="Bio"
-              name="bio"
-              type="textarea"
-              rows={3}
-              value={draft.bio}
-              onChange={(v) => setDraft((d) => (d ? { ...d, bio: v } : d))}
-              error={fieldErrors.bio}
-              placeholder="Tell your story in a few sentences"
-            />
-            <div className="grid gap-4 sm:grid-cols-2">
-              <ProfileField
-                label="Birth date"
-                name="birth_date"
-                type="date"
-                value={draft.birth_date}
-                onChange={(v) => setDraft((d) => (d ? { ...d, birth_date: v } : d))}
-                error={fieldErrors.birth_date}
-              />
-              <ProfileField
-                label="Gender"
-                name="gender"
-                type="select"
-                value={draft.gender}
-                onChange={(v) => setDraft((d) => (d ? { ...d, gender: v } : d))}
-                error={fieldErrors.gender}
-                options={GENDER_OPTIONS}
-              />
-            </div>
-            <Button type="button" disabled={saving} onClick={saveBasics}>
-              Save basics
-            </Button>
-          </div>
-        </div>
-      </GlassPanel>
-
-      <PhotoManager />
-
-      <div className="space-y-4">
-        {(Object.keys(SECTION_CONFIG) as ProfileSectionKey[]).map((section) => {
-          const config = SECTION_CONFIG[section];
-          const isOpen = openSections.includes(section);
-          const sectionHasError = config.fields.some((f) => fieldErrors[f.key]);
-
-          return (
-            <GlassPanel key={section} className="overflow-hidden">
-              <button
-                type="button"
-                className="flex w-full items-center justify-between p-6 text-left"
-                onClick={() => toggleSection(section)}
-              >
-                <span className="font-display text-lg text-ink">
-                  {config.title}
-                  {sectionHasError && (
-                    <span className="ml-2 text-sm font-sans text-danger">· needs attention</span>
-                  )}
-                </span>
-                <ChevronDown
-                  className={cn("text-ink-muted transition", isOpen && "rotate-180")}
-                  size={20}
-                />
-              </button>
-              {isOpen && (
-                <div className="space-y-4 border-t border-accent-soft/60 px-6 pb-6 pt-2">
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    {config.fields.map((field) => (
-                      <div
-                        key={field.key}
-                        className={field.type === "textarea" ? "sm:col-span-2" : undefined}
-                      >
-                        <ProfileField
-                          label={field.label}
-                          name={field.key}
-                          type={field.type ?? "text"}
-                          options={field.options}
-                          placeholder={field.placeholder}
-                          rows={field.type === "textarea" ? 4 : undefined}
-                          value={draft[section][field.key] ?? ""}
-                          onChange={(v) =>
-                            setDraft((d) =>
-                              d
-                                ? {
-                                    ...d,
-                                    [section]: { ...d[section], [field.key]: v },
-                                  }
-                                : d,
-                            )
-                          }
-                          error={fieldErrors[field.key]}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                  <Button
-                    type="button"
-                    size="sm"
-                    disabled={saving}
-                    onClick={() => saveSection(section)}
+                <button
+                  type="button"
+                  className="flex w-full items-center gap-3 px-4 py-3.5 text-left sm:gap-4 sm:px-5 sm:py-4"
+                  onClick={() => togglePanel(section)}
+                  aria-expanded={isOpen}
+                >
+                  <span
+                    className={cn(
+                      "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl",
+                      sectionHasError
+                        ? "bg-danger/15 text-danger"
+                        : filled === total
+                          ? "bg-accent-soft/70 text-ink"
+                          : "bg-input text-ink-muted",
+                    )}
                   >
-                    Save {config.title.toLowerCase()}
-                  </Button>
-                </div>
-              )}
-            </GlassPanel>
-          );
-        })}
+                    <Icon size={18} aria-hidden />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-2">
+                      <span className="font-display text-base text-ink sm:text-lg">
+                        {config.title}
+                      </span>
+                      {sectionHasError && (
+                        <span className="rounded-full bg-danger/15 px-2 py-0.5 text-[10px] font-medium text-danger">
+                          Needs attention
+                        </span>
+                      )}
+                    </span>
+                    <span className="mt-0.5 block text-xs text-ink-muted">
+                      {config.description} · {filled}/{total} filled
+                    </span>
+                  </span>
+                  <ChevronDown
+                    className={cn(
+                      "shrink-0 text-ink-muted transition-transform duration-200",
+                      isOpen && "rotate-180",
+                    )}
+                    size={18}
+                    aria-hidden
+                  />
+                </button>
 
-        <BlockedUsersPanel />
+                {isOpen && (
+                  <div className="space-y-3.5 border-t border-accent-soft/50 px-4 pb-4 pt-3 sm:px-5 sm:pb-5">
+                    <div className="grid gap-3 sm:grid-cols-2 sm:gap-3.5">
+                      {config.fields.map((field) => (
+                        <div
+                          key={field.key}
+                          className={field.type === "textarea" ? "sm:col-span-2" : undefined}
+                        >
+                          <ProfileField
+                            label={field.label}
+                            name={field.key}
+                            type={field.type ?? "text"}
+                            options={field.options}
+                            placeholder={field.placeholder}
+                            rows={field.type === "textarea" ? 4 : undefined}
+                            value={draft[section][field.key] ?? ""}
+                            onChange={(v) =>
+                              setDraft((d) =>
+                                d
+                                  ? {
+                                      ...d,
+                                      [section]: { ...d[section], [field.key]: v },
+                                    }
+                                  : d,
+                              )
+                            }
+                            error={fieldErrors[field.key]}
+                          />
+                        </div>
+                      ))}
+                    </div>
+                    <div className="flex justify-end">
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={saving}
+                        onClick={() => saveSection(section)}
+                      >
+                        {saving ? "Saving…" : `Save ${config.title.toLowerCase()}`}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </GlassPanel>
+            );
+          })}
+
+          <BlockedUsersPanel />
+        </div>
       </div>
     </AppShell>
   );

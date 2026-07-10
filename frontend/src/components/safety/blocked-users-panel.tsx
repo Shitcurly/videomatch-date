@@ -45,8 +45,10 @@ export function BlockedUsersPanel() {
 
   if (loading) {
     return (
-      <GlassPanel className="p-6">
-        <p className="text-sm text-ink-muted">Loading blocked users…</p>
+      <GlassPanel className="shrink-0 overflow-hidden p-0">
+        <div className="px-4 py-4 sm:px-5">
+          <p className="text-sm text-ink-muted">Loading blocked users…</p>
+        </div>
       </GlassPanel>
     );
   }
@@ -56,16 +58,18 @@ export function BlockedUsersPanel() {
   }
 
   return (
-    <GlassPanel className="p-6">
-      <h2 className="font-display text-lg text-ink">Blocked users</h2>
-      <p className="mt-1 text-sm text-ink-muted">
-        People you have blocked. Unblock to message or see them again.
-      </p>
-      <ul className="mt-4 space-y-2">
+    <GlassPanel className="shrink-0 overflow-hidden p-0">
+      <div className="border-b border-accent-soft/40 px-4 py-3.5 sm:px-5 sm:py-4">
+        <h2 className="font-display text-lg text-ink">Blocked users</h2>
+        <p className="mt-0.5 text-xs text-ink-muted sm:text-sm">
+          Unblock to message or see them again.
+        </p>
+      </div>
+      <ul className="divide-y divide-accent-soft/40">
         {users.map((user) => (
           <li
             key={user.user_id}
-            className="flex items-center justify-between gap-3 rounded-xl border border-accent-soft px-3 py-2.5"
+            className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5"
           >
             <span className="text-sm font-medium text-ink">{user.first_name}</span>
             <Button
@@ -79,7 +83,11 @@ export function BlockedUsersPanel() {
           </li>
         ))}
       </ul>
-      {error && <p className="mt-3 text-sm text-danger">{error}</p>}
+      {error && (
+        <p className="border-t border-accent-soft/40 px-4 py-3 text-sm text-danger sm:px-5" role="alert">
+          {error}
+        </p>
+      )}
     </GlassPanel>
   );
 }

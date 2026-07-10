@@ -10,7 +10,8 @@ export type ProfileFieldType = "text" | "date" | "textarea" | "select";
 
 const inputClass = (invalid: boolean) =>
   cn(
-    "mt-1 w-full rounded-xl border bg-input px-4 py-3 text-ink outline-none transition-colors focus:border-accent",
+    "mt-1 w-full rounded-xl border bg-input px-3.5 py-2.5 text-sm text-ink outline-none transition-colors sm:px-4 sm:py-3 sm:text-base",
+    "focus:border-accent focus-visible:ring-2 focus-visible:ring-accent/30",
     invalid
       ? "border-danger ring-2 ring-danger/25 focus:border-danger"
       : "border-accent-soft",
