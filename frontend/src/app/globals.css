@@ -37,6 +37,9 @@
   --surface-tint: color-mix(in srgb, var(--accent-soft) 35%, var(--surface));
   --shadow-accent: 0 4px 20px rgba(196, 165, 116, 0.35);
   --ease-premium: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Translucent wash laid over the page background image so text/glass panels
+     stay readable. Lower the opacity to reveal more of the photo. */
+  --bg-overlay: color-mix(in srgb, var(--canvas) 64%, transparent);
 }
 
 /* ─── Blush theme (full rose palette) ─── */
@@ -90,6 +93,7 @@
   --input-bg: color-mix(in srgb, var(--blush-50) 55%, #ffffff);
   --badge-bg: color-mix(in srgb, var(--blush-200) 55%, var(--blush-100));
   --accent-fg: #ffffff;
+  --bg-overlay: color-mix(in srgb, var(--blush-50) 66%, transparent);
 }
 
 /* ─── Ocean theme (cyan → deep blue palette) ─── */
@@ -144,6 +148,7 @@
   --input-bg: color-mix(in srgb, var(--ocean-50) 55%, #ffffff);
   --badge-bg: color-mix(in srgb, var(--ocean-200) 55%, var(--ocean-100));
   --accent-fg: #ffffff;
+  --bg-overlay: color-mix(in srgb, var(--ocean-50) 66%, transparent);
 }
 
 /* ─── Dark theme ─── */
@@ -181,6 +186,8 @@
   --badge-bg: color-mix(in srgb, var(--accent-soft) 35%, var(--surface));
   --surface-tint: color-mix(in srgb, var(--accent-soft) 20%, var(--surface));
   --shadow-accent: 0 4px 20px rgba(212, 184, 150, 0.25);
+  /* Darker wash still lets the photo read while preserving contrast in dark mode. */
+  --bg-overlay: color-mix(in srgb, var(--canvas) 74%, transparent);
 }
 
 @theme inline {
@@ -315,7 +322,12 @@ body {
 }
 
 body {
-  background: var(--canvas);
+  /* Layers, top → bottom: readability wash (theme-aware, translucent) over the
+     fixed cover photo, with the theme canvas colour as the final fallback. */
+  background:
+    linear-gradient(var(--bg-overlay), var(--bg-overlay)),
+    url("/media/background-image.jpg") center center / cover no-repeat fixed,
+    var(--canvas);
   color: var(--ink);
   font-family: var(--font-inter), system-ui, sans-serif;
   transition:
@@ -323,20 +335,23 @@ body {
     color 250ms var(--ease-premium);
 }
 
-/* Blush: layered palette wash across the viewport */
+/* Blush / Ocean keep their palette tint via --bg-overlay above; the extra
+   radial washes layer on top of the photo without hiding it. */
 [data-theme="blush"] body {
   background:
-    radial-gradient(ellipse 90% 55% at 0% 0%, var(--blush-100) 0%, transparent 55%),
-    radial-gradient(ellipse 70% 50% at 100% 20%, var(--blush-200) 0%, transparent 50%),
-    radial-gradient(ellipse 60% 45% at 50% 100%, var(--blush-300) 0%, transparent 48%),
+    radial-gradient(ellipse 90% 55% at 0% 0%, color-mix(in srgb, var(--blush-100) 55%, transparent) 0%, transparent 55%),
+    radial-gradient(ellipse 60% 45% at 50% 100%, color-mix(in srgb, var(--blush-300) 45%, transparent) 0%, transparent 48%),
+    linear-gradient(var(--bg-overlay), var(--bg-overlay)),
+    url("/media/background-image.jpg") center center / cover no-repeat fixed,
     var(--blush-50);
 }
 
 [data-theme="ocean"] body {
   background:
-    radial-gradient(ellipse 90% 55% at 0% 0%, var(--ocean-100) 0%, transparent 55%),
-    radial-gradient(ellipse 70% 50% at 100% 20%, var(--ocean-200) 0%, transparent 50%),
-    radial-gradient(ellipse 60% 45% at 50% 100%, var(--ocean-300) 0%, transparent 48%),
+    radial-gradient(ellipse 90% 55% at 0% 0%, color-mix(in srgb, var(--ocean-100) 55%, transparent) 0%, transparent 55%),
+    radial-gradient(ellipse 60% 45% at 50% 100%, color-mix(in srgb, var(--ocean-300) 45%, transparent) 0%, transparent 48%),
+    linear-gradient(var(--bg-overlay), var(--bg-overlay)),
+    url("/media/background-image.jpg") center center / cover no-repeat fixed,
     var(--ocean-50);
 }
 

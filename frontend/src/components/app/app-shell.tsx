@@ -145,7 +145,7 @@ function AppShellChrome({
         <PresenceProvider userId={userId}>
           <div
             className={cn(
-              "flex flex-col bg-canvas",
+              "flex flex-col",
               "h-dvh max-h-dvh overflow-hidden",
               salonsBrowse
                 ? "md:h-dvh md:max-h-dvh md:overflow-hidden"
