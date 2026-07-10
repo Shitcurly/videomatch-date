@@ -38,8 +38,8 @@ export function DiscoverCard({
   const actionsDisabled = Boolean(disabled || gated);
 
   return (
-    <GlassPanel className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="scrollbar-none min-h-0 flex-1 overflow-y-auto overscroll-contain">
+    <GlassPanel className="flex h-full flex-col overflow-hidden">
+      <div className="flex-1">
         {/* Identity — small avatar, name, headline */}
         <div className="flex items-start gap-3 border-b border-accent-soft/60 p-4">
           <div className="relative shrink-0">
@@ -174,8 +174,8 @@ export function DiscoverCard({
         </div>
       </div>
 
-      {/* Pinned actions — always visible above the bottom nav on mobile */}
-      <div className="shrink-0 border-t border-accent-soft/60 bg-surface/95 p-4 backdrop-blur-md">
+      {/* Actions — pinned to the bottom of each card so the grid stays aligned */}
+      <div className="mt-auto shrink-0 border-t border-accent-soft/60 bg-surface/95 p-4 backdrop-blur-md">
         {progressLabel && (
           <p className="mb-3 text-center text-xs text-ink-muted">{progressLabel}</p>
         )}

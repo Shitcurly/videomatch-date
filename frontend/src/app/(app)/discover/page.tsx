@@ -6,14 +6,13 @@ import { Sparkles } from "lucide-react";
 import { AppShell } from "@/components/app/app-shell";
 import { GlassPanel } from "@/components/ui/glass-panel";
 import { Button } from "@/components/ui/button";
-import { DiscoverCard } from "@/components/discover/discover-card";
+import { DiscoverCarousel } from "@/components/discover/discover-carousel";
 import { api, ApiError, type DiscoverProfile } from "@/lib/api";
 
 export default function DiscoverPage() {
   const [profiles, setProfiles] = useState<DiscoverProfile[]>([]);
-  const [index, setIndex] = useState(0);
+  const [actingId, setActingId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
-  const [acting, setActing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [matchNotice, setMatchNotice] = useState<string | null>(null);
   const [matchConversationId, setMatchConversationId] = useState<number | null>(null);
@@ -22,10 +21,7 @@ export default function DiscoverPage() {
     setLoading(true);
     api
       .getDiscoverToday()
-      .then((r) => {
-        setProfiles(r.data);
-        setIndex(0);
-      })
+      .then((r) => setProfiles(r.data))
       .catch((e: ApiError) => setError(e.message))
       .finally(() => setLoading(false));
   }, []);
@@ -34,38 +30,42 @@ export default function DiscoverPage() {
     load();
   }, [load]);
 
-  const current = profiles[index];
+  const remaining = profiles.length;
 
-  async function handleAction(action: "curious" | "not_now") {
-    if (!current) return;
-    setActing(true);
+  async function handleAction(profile: DiscoverProfile, action: "curious" | "not_now") {
+    setActingId(profile.id);
     setMatchNotice(null);
     setMatchConversationId(null);
     try {
-      const res = await api.discoverAction(current.id, action);
-      if (res.match?.matched) {
-        setMatchNotice("Mutual interest! View them in Matches or start chatting.");
+      const res = await api.discoverAction(profile.id, action);
+      if (action === "curious" && res.match?.matched) {
+        setMatchNotice(
+          `Mutual interest with ${profile.first_name}! View them in Matches or start chatting.`,
+        );
         setMatchConversationId(res.match.conversation_id ?? null);
       }
-      setIndex((i) => i + 1);
+      // Remove the acted profile so the flow reflows around it.
+      setProfiles((prev) => prev.filter((p) => p.id !== profile.id));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Action failed");
     } finally {
-      setActing(false);
+      setActingId(null);
     }
   }
 
   return (
     <AppShell>
-      <div className="flex min-h-0 flex-1 flex-col">
-        <div className="flex shrink-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-xs font-medium uppercase tracking-[0.2em] text-accent">
               Today&apos;s introductions
             </p>
             <h1 className="font-display text-2xl text-ink sm:text-3xl">Discover</h1>
             <p className="mt-1 text-sm text-ink-muted sm:mt-2">
-              A few curated profiles — no infinite swiping.
+              {!loading && remaining > 0
+                ? `${remaining} curated ${remaining === 1 ? "profile" : "profiles"} — no infinite swiping.`
+                : "A few curated profiles — no infinite swiping."}
             </p>
           </div>
           <Link href="/messages" className="hidden sm:block">
@@ -74,7 +74,7 @@ export default function DiscoverPage() {
         </div>
 
         {matchNotice && (
-          <GlassPanel className="mt-4 flex shrink-0 flex-col gap-3 p-4 sm:mt-6 sm:flex-row sm:items-center sm:justify-between">
+          <GlassPanel className="mt-4 flex flex-col gap-3 p-4 sm:mt-6 sm:flex-row sm:items-center sm:justify-between">
             <span className="flex items-center gap-2 text-ink">
               <Sparkles className="shrink-0 text-accent" size={20} />
               {matchNotice}
@@ -99,43 +99,40 @@ export default function DiscoverPage() {
         )}
 
         {error && (
-          <p className="mt-4 shrink-0 rounded-lg bg-danger/10 px-4 py-3 text-sm text-danger sm:mt-6">
+          <p className="mt-4 rounded-lg bg-danger/10 px-4 py-3 text-sm text-danger sm:mt-6">
             {error}
           </p>
         )}
 
-        <div className="mx-auto mt-3 flex min-h-0 w-full max-w-md flex-1 flex-col sm:mt-6">
-          {loading && (
-            <p className="py-10 text-center text-ink-muted">Loading introductions…</p>
-          )}
+        {loading && (
+          <p className="py-10 text-center text-ink-muted">Loading introductions…</p>
+        )}
 
-          {!loading && current && (
-            <DiscoverCard
-              profile={current}
-              onCurious={() => handleAction("curious")}
-              onNotNow={() => handleAction("not_now")}
-              disabled={acting}
-              progressLabel={`${index + 1} of ${profiles.length} today`}
-            />
-          )}
+        {!loading && remaining > 0 && (
+          <DiscoverCarousel
+            className="mt-6"
+            profiles={profiles}
+            onAction={handleAction}
+            actingId={actingId}
+          />
+        )}
 
-          {!loading && !current && (
-            <GlassPanel className="p-8 text-center sm:p-10">
-              <p className="font-display text-xl text-ink">You are caught up</p>
-              <p className="mt-3 text-sm text-ink-muted">
-                Check back tomorrow for new curated introductions, or join a salon.
-              </p>
-              <div className="mt-6 flex flex-col gap-2">
-                <Link href="/salons">
-                  <Button>Browse salons</Button>
-                </Link>
-                <Button variant="ghost" onClick={load}>
-                  Refresh
-                </Button>
-              </div>
-            </GlassPanel>
-          )}
-        </div>
+        {!loading && remaining === 0 && (
+          <GlassPanel className="mx-auto mt-6 max-w-md p-8 text-center sm:p-10">
+            <p className="font-display text-xl text-ink">You are caught up</p>
+            <p className="mt-3 text-sm text-ink-muted">
+              Check back tomorrow for new curated introductions, or join a salon.
+            </p>
+            <div className="mt-6 flex flex-col gap-2">
+              <Link href="/salons">
+                <Button>Browse salons</Button>
+              </Link>
+              <Button variant="ghost" onClick={load}>
+                Refresh
+              </Button>
+            </div>
+          </GlassPanel>
+        )}
       </div>
     </AppShell>
   );
