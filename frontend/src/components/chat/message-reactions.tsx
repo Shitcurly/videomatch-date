@@ -21,13 +21,15 @@ export function MessageReactions({
 }) {
   const [pickerOpen, setPickerOpen] = useState(false);
 
-  if (!interactive && reactions.length === 0) return null;
+  // Empty row is reserved for desktop hover actions / mobile long-press sheet.
+  // Never leave a lone SmilePlus under every bubble on small screens.
+  if (reactions.length === 0) return null;
 
   return (
     <div
       className={cn(
-        "mt-1 flex flex-wrap items-center gap-1",
-        align === "end" ? "justify-end" : "justify-start",
+        "mt-0.5 flex w-fit max-w-full flex-wrap items-center gap-1",
+        align === "end" ? "self-end justify-end" : "self-start justify-start",
         className,
       )}
     >
@@ -64,7 +66,7 @@ export function MessageReactions({
             type="button"
             onClick={() => setPickerOpen((v) => !v)}
             aria-label="Add reaction"
-            className="flex h-8 w-8 items-center justify-center rounded-full text-ink-muted hover:bg-accent-soft/40 hover:text-ink"
+            className="flex h-7 w-7 items-center justify-center rounded-full text-ink-muted hover:bg-accent-soft/40 hover:text-ink"
           >
             <SmilePlus size={14} />
           </button>

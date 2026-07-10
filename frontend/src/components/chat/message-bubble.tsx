@@ -81,9 +81,9 @@ export function MessageBubble({
 
   if (m.type === "meet_link") {
     return (
-      <div className="max-w-sm">
+      <div className="w-[min(100%,20rem)] max-w-full">
         <ReplyQuote message={m} />
-        <MeetLinkMessage message={m} />
+        <MeetLinkMessage message={m} className="w-full max-w-none" />
         {meta && <div className="mt-1 flex justify-end">{meta}</div>}
       </div>
     );

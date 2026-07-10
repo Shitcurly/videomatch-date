@@ -56,8 +56,6 @@ export function MessagesThread({
   const [loadingMessages, setLoadingMessages] = useState(true);
   const [loadingDetail, setLoadingDetail] = useState(true);
   const [body, setBody] = useState("");
-  const [starters, setStarters] = useState<string[]>([]);
-  const [suggestions, setSuggestions] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -468,8 +466,6 @@ export function MessagesThread({
     loadGenerationRef.current += 1;
     setHasMoreOlder(false);
     setError(null);
-    setSuggestions([]);
-    setStarters([]);
     setEditingMessageId(null);
     const savedDraft = getDraft(conversationId);
     setBody(savedDraft);
@@ -500,31 +496,6 @@ export function MessagesThread({
     api.markConversationRead(conversationId).catch(() => {});
     clearUnread(conversationId);
   }, [conversationId, loadThreadInitial, clearUnread, reconcileMessage]);
-
-  useEffect(() => {
-    if (loadingMessages || !conversationId) return;
-
-    let active = true;
-    const timer = window.setTimeout(() => {
-      api
-        .getStarters(conversationId)
-        .then((r) => {
-          if (active) setStarters(r.data);
-        })
-        .catch(() => {});
-      api
-        .getSuggestions(conversationId)
-        .then((r) => {
-          if (active) setSuggestions(r.data);
-        })
-        .catch(() => {});
-    }, 0);
-
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [conversationId, loadingMessages]);
 
   useEffect(() => {
     debouncedSaveDraft(conversationId, body);
@@ -780,15 +751,11 @@ export function MessagesThread({
               onBodyChange={setBody}
               onTyping={notifyTyping}
               onSend={() => void send()}
-              onSendStarter={(s) => void send(s)}
               onUpload={(file) => void uploadAttachment(file)}
               onVideoChat={() => setVideoOpen(true)}
               replyingTo={replyingTo}
               onCancelReply={() => setReplyingTo(null)}
               otherUserName={detail?.other_user.first_name}
-              starters={starters}
-              suggestions={suggestions}
-              messageCount={messages.length}
               sending={sending}
               uploading={uploading}
               error={error}

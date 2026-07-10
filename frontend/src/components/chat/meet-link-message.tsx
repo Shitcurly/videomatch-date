@@ -25,7 +25,12 @@ export function MeetLinkMessage({
   const link: MeetLink | undefined = message.meet_link;
   if (!link) {
     return (
-      <div className={cn("rounded-2xl bg-surface border border-accent-soft px-4 py-3 text-sm", className)}>
+      <div
+        className={cn(
+          "w-full max-w-sm rounded-2xl border border-accent-soft bg-surface px-4 py-3 text-sm",
+          className,
+        )}
+      >
         {message.body}
       </div>
     );
@@ -36,7 +41,7 @@ export function MeetLinkMessage({
   return (
     <div
       className={cn(
-        "max-w-sm rounded-2xl border border-accent-soft bg-gradient-to-br from-surface to-accent-soft/30 p-4 shadow-sm",
+        "w-[min(100%,20rem)] rounded-2xl border border-accent-soft bg-gradient-to-br from-surface to-accent-soft/30 p-3.5 shadow-sm sm:p-4",
         className,
       )}
     >
@@ -46,10 +51,16 @@ export function MeetLinkMessage({
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium text-ink">Google Meet</p>
-          <p className="mt-1 text-xs leading-relaxed text-ink-muted">{message.body}</p>
-          <p className="mt-2 font-mono text-xs text-ink">{link.meeting_code}</p>
+          <p className="mt-1 text-xs leading-relaxed break-words text-ink-muted">
+            {message.body}
+          </p>
+          <p className="mt-2 truncate font-mono text-xs tracking-wide text-ink">
+            {link.meeting_code}
+          </p>
           {expiry && (
-            <p className="mt-1 text-[10px] text-ink-muted">Expires {expiry}</p>
+            <p className="mt-1 text-[10px] leading-snug text-ink-muted">
+              Expires {expiry}
+            </p>
           )}
         </div>
       </div>
@@ -58,16 +69,21 @@ export function MeetLinkMessage({
           href={link.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="mt-4 block"
+          className="mt-3.5 block"
         >
-          <Button size="sm" className="w-full gap-2">
-            <ExternalLink size={14} />
-            Join video chat
+          <Button
+            size="sm"
+            className="h-auto min-h-9 w-full gap-2 whitespace-normal px-3 py-2"
+          >
+            <ExternalLink size={14} className="shrink-0" />
+            <span>Join video chat</span>
           </Button>
         </a>
       )}
       {!link.is_active && (
-        <p className="mt-3 text-xs text-ink-muted">This link has expired or been revoked.</p>
+        <p className="mt-3 text-xs text-ink-muted">
+          This link has expired or been revoked.
+        </p>
       )}
     </div>
   );

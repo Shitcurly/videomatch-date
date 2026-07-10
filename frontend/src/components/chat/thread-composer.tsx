@@ -18,15 +18,11 @@ type ThreadComposerProps = {
   onBodyChange: (value: string) => void;
   onTyping: () => void;
   onSend: () => void;
-  onSendStarter: (text: string) => void;
   onUpload: (file: File) => void;
   onVideoChat: () => void;
   replyingTo: Message | null;
   onCancelReply: () => void;
   otherUserName?: string;
-  starters: string[];
-  suggestions: string[];
-  messageCount: number;
   sending: boolean;
   uploading: boolean;
   error: string | null;
@@ -40,15 +36,11 @@ export function ThreadComposer({
   onBodyChange,
   onTyping,
   onSend,
-  onSendStarter,
   onUpload,
   onVideoChat,
   replyingTo,
   onCancelReply,
   otherUserName,
-  starters,
-  suggestions,
-  messageCount,
   sending,
   uploading,
   error,
@@ -90,30 +82,8 @@ export function ThreadComposer({
     [body, onBodyChange],
   );
 
-  const suggestionChips = messageCount <= 2 ? starters : suggestions;
-  const useSendOnTap = messageCount <= 2;
-
   return (
     <>
-      {suggestionChips.length > 0 && !body.trim() && (
-        <div className="border-t border-accent-soft px-4 py-2.5">
-          <div className="flex flex-wrap gap-1.5">
-            {suggestionChips.map((s) => (
-              <button
-                key={s}
-                type="button"
-                onClick={() =>
-                  useSendOnTap ? onSendStarter(s) : onBodyChange(s)
-                }
-                className="rounded-full bg-accent-soft/60 px-3 py-1 text-xs text-ink hover:bg-accent-soft"
-              >
-                {s.length > 56 ? `${s.slice(0, 56)}…` : s}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
       {error && <p className="px-4 text-sm text-danger">{error}</p>}
 
       <div className="border-t border-accent-soft">
