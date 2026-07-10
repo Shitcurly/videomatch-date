@@ -48,6 +48,8 @@ export function DiscoverCard({
               <img
                 src={avatarSrc}
                 alt=""
+                loading="lazy"
+                decoding="async"
                 className="h-12 w-12 rounded-full object-cover ring-2 ring-accent-soft"
               />
             ) : (
@@ -139,6 +141,8 @@ export function DiscoverCard({
                   key={ph.id}
                   src={mediaUrl(ph.url) ?? ph.url}
                   alt=""
+                  loading="lazy"
+                  decoding="async"
                   className="h-16 w-16 shrink-0 rounded-lg object-cover ring-1 ring-accent-soft sm:h-20 sm:w-20"
                 />
               ))}

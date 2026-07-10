@@ -33,6 +33,13 @@ class CuratedDiscoverService
         $matchedIds = $this->matchedUserIds($user->id);
         $hiddenIds = $this->safety->hiddenUserIds($user->id);
 
+        // People who already expressed interest in the viewer — surfaced first so
+        // the scarce daily slots go to the highest-likelihood connections.
+        $admirerIds = DiscoverSignal::where('target_id', $user->id)
+            ->where('action', 'curious')
+            ->pluck('actor_id')
+            ->flip();
+
         $candidates = User::query()
             ->where('id', '!=', $user->id)
             ->where(function ($q): void {
@@ -60,10 +67,12 @@ class CuratedDiscoverService
             ->whereNotIn('id', $matchedIds)
             ->whereNotIn('id', $hiddenIds)
             ->with(['profile', 'introReel', 'photos'])
+            // Random order is only the tie-breaker; ranking below is the real order.
             ->inRandomOrder()
             ->limit(self::CANDIDATE_POOL)
             ->get()
             ->filter(fn (User $candidate) => $this->wantsBack($candidate, $viewerGender, $viewerAge))
+            ->sortByDesc(fn (User $candidate) => $this->rankScore($user, $candidate, $admirerIds))
             ->take(self::DAILY_LIMIT)
             ->values();
 
@@ -99,6 +108,49 @@ class CuratedDiscoverService
         }
 
         return true;
+    }
+
+    /**
+     * Compatibility score used to order the daily deck. Higher surfaces first;
+     * random pool order breaks ties so the feed still feels fresh.
+     *
+     * @param  \Illuminate\Support\Collection<int, int>  $admirerIds  actor_id => index
+     */
+    private function rankScore(User $viewer, User $candidate, Collection $admirerIds): int
+    {
+        $score = 0;
+
+        // Already interested in you — by far the strongest signal.
+        if ($admirerIds->has($candidate->id)) {
+            $score += 100;
+        }
+
+        if ($viewer->country_code && $viewer->country_code === $candidate->country_code) {
+            $score += 10;
+        }
+
+        if ($viewer->ethnicity_slug && $viewer->ethnicity_slug === $candidate->ethnicity_slug) {
+            $score += 10;
+        }
+
+        $profile = $candidate->profile;
+
+        // Shared relationship intent.
+        $viewerLooking = $viewer->profile?->personality['looking_for'] ?? null;
+        $candidateLooking = $profile?->personality['looking_for'] ?? null;
+        if ($viewerLooking && $viewerLooking === $candidateLooking) {
+            $score += 15;
+        }
+
+        // Reward complete, effortful profiles (0–10).
+        $score += (int) round(($profile?->completion_percent ?? 0) / 10);
+
+        // A ready intro reel is the core of the experience.
+        if ($candidate->introReel?->status === 'ready') {
+            $score += 10;
+        }
+
+        return $score;
     }
 
     /**

@@ -158,6 +158,8 @@ export function PhotoManager({ open, onToggle }: PhotoManagerProps) {
                   <img
                     src={mediaUrl(p.url) ?? p.url}
                     alt=""
+                    loading="lazy"
+                    decoding="async"
                     className="h-full w-full object-cover"
                   />
 

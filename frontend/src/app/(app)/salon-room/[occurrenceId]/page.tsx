@@ -250,7 +250,7 @@ export default function SalonRoomPage() {
                     <div className="h-14 w-14 rounded-full bg-accent-soft overflow-hidden">
                       {p.avatar_url ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={p.avatar_url} alt="" className="h-full w-full object-cover" />
+                        <img src={p.avatar_url} alt="" className="h-full w-full object-cover" loading="lazy" decoding="async" />
                       ) : (
                         <div className="flex h-full items-center justify-center font-display text-xl text-accent">
                           {p.first_name[0]}

@@ -268,6 +268,8 @@ export function ProfileSummary({
             <img
               src={avatar}
               alt=""
+              loading="lazy"
+              decoding="async"
               className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-accent-soft sm:h-16 sm:w-16"
             />
           ) : (

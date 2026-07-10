@@ -93,6 +93,8 @@ export function ConversationContextRail({
                   <img
                     src={profile.avatar_url}
                     alt={`${profile.first_name}'s avatar`}
+                    loading="lazy"
+                    decoding="async"
                     className="h-full w-full object-cover"
                   />
                 ) : (

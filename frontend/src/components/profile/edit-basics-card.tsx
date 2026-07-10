@@ -111,6 +111,8 @@ export function EditBasicsCard({
                     <img
                       src={avatarSrc}
                       alt="Your profile photo"
+                      loading="lazy"
+                      decoding="async"
                       className="h-full w-full object-cover"
                     />
                   ) : (

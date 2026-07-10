@@ -103,6 +103,8 @@ export function ConversationInboxRow({
                   <img
                     src={conversation.other_user.avatar_url}
                     alt={`${conversation.other_user.first_name}'s avatar`}
+                    loading="lazy"
+                    decoding="async"
                     className="h-full w-full object-cover"
                   />
                 ) : (

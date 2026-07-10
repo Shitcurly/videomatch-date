@@ -109,6 +109,8 @@ export function MessageBubble({
           <img
             src={m.attachment.url}
             alt={m.attachment.name ?? "Shared image"}
+            loading="lazy"
+            decoding="async"
             className="max-h-80 w-full object-cover"
           />
         </a>

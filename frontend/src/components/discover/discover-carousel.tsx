@@ -1,13 +1,15 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { DiscoverCard } from "@/components/discover/discover-card";
 import { Carousel, CarouselSlide } from "@/components/ui/carousel";
 import type { DiscoverProfile } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-const SLIDE_WIDTH =
-  "w-[min(88vw,24rem)] sm:w-[min(46vw,24rem)] lg:w-[min(32vw,24rem)]";
+// One dominant, centered card at a time — with just a faint peek of the
+// neighbours to signal there's more — so each profile gets a deliberate look
+// rather than becoming one tile in an endless row.
+const SLIDE_WIDTH = "w-[min(90vw,26rem)]";
 
 type DiscoverCarouselProps = {
   profiles: DiscoverProfile[];
@@ -30,6 +32,7 @@ export function DiscoverCarousel({
   className,
   label = "Curated introductions",
 }: DiscoverCarouselProps) {
+  const [active, setActive] = useState(0);
   const slides = useMemo(
     () =>
       profiles.map((profile) => (
@@ -52,16 +55,25 @@ export function DiscoverCarousel({
   if (profiles.length === 0) return null;
 
   return (
-    <Carousel
-      className={className}
-      loop={profiles.length > 1}
-      autoplayMs={0}
-      pauseOnHover
-      label={label}
-      gap={20}
-      showControls={profiles.length > 1}
-    >
-      {slides}
-    </Carousel>
+    <div className={className}>
+      <Carousel
+        loop={profiles.length > 1}
+        autoplayMs={0}
+        pauseOnHover
+        align="center"
+        label={label}
+        gap={20}
+        showControls={profiles.length > 1}
+        onSlideChange={setActive}
+      >
+        {slides}
+      </Carousel>
+
+      {profiles.length > 1 && (
+        <p className="mt-4 text-center text-xs text-ink-muted" aria-live="polite">
+          {Math.min(active + 1, profiles.length)} of {profiles.length}
+        </p>
+      )}
+    </div>
   );
 }

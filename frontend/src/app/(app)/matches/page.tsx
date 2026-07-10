@@ -21,7 +21,7 @@ function Avatar({ src, name }: { src: string | null; name: string }) {
     <div className="h-16 w-16 shrink-0 overflow-hidden rounded-full bg-accent-soft">
       {url ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={url} alt="" className="h-full w-full object-cover" />
+        <img src={url} alt="" className="h-full w-full object-cover" loading="lazy" decoding="async" />
       ) : (
         <div className="flex h-full w-full items-center justify-center font-display text-2xl text-accent">
           {name.charAt(0).toUpperCase()}
