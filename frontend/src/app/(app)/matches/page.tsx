@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Heart, X, Sparkles, MessageCircle } from "lucide-react";
+import { Heart, X, Sparkles, MessageCircle, ChevronRight } from "lucide-react";
 import { AppShell } from "@/components/app/app-shell";
 import { GlassPanel } from "@/components/ui/glass-panel";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { MatchProfileModal } from "@/components/matches/match-profile-modal";
 import { mediaUrl } from "@/lib/media-url";
 import {
   api,
@@ -14,6 +15,10 @@ import {
   type DiscoverProfile,
   type UserMatch,
 } from "@/lib/api";
+
+type PreviewState =
+  | { kind: "match"; profile: DiscoverProfile; conversationId: number | null }
+  | { kind: "like"; profile: DiscoverProfile };
 
 function Avatar({ src, name }: { src: string | null; name: string }) {
   const url = mediaUrl(src);
@@ -42,6 +47,7 @@ export default function MatchesPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [actingId, setActingId] = useState<number | null>(null);
+  const [preview, setPreview] = useState<PreviewState | null>(null);
 
   const loadMatches = useCallback(
     () => api.getMatches().then((r) => setMatches(r.data)),
@@ -124,7 +130,11 @@ export default function MatchesPage() {
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 {likes.map((p) => (
                   <GlassPanel key={p.id} className="p-5">
-                    <div className="flex items-start gap-4">
+                    <button
+                      type="button"
+                      onClick={() => setPreview({ kind: "like", profile: p })}
+                      className="flex w-full items-start gap-4 text-left"
+                    >
                       <Avatar src={p.avatar_url} name={p.first_name} />
                       <div className="min-w-0 flex-1">
                         <p className="font-display text-lg text-ink">
@@ -135,8 +145,12 @@ export default function MatchesPage() {
                             {p.headline}
                           </p>
                         )}
+                        <span className="mt-1 inline-flex items-center gap-0.5 text-xs font-medium text-accent">
+                          View profile
+                          <ChevronRight size={13} />
+                        </span>
                       </div>
-                    </div>
+                    </button>
                     <div className="mt-4 flex gap-2">
                       <Button
                         variant="ghost"
@@ -178,41 +192,68 @@ export default function MatchesPage() {
               </GlassPanel>
             ) : (
               <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {matches.map((m) => {
-                  const href = m.conversation_id
-                    ? `/messages/${m.conversation_id}`
-                    : "/messages";
-                  return (
-                    <Link key={m.id} href={href} className="block">
-                      <GlassPanel className="p-5 transition-colors hover:bg-ink/[0.03]">
-                        <div className="flex items-center gap-4">
-                          <Avatar
-                            src={m.other_user.avatar_url}
-                            name={m.other_user.first_name}
-                          />
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-2">
-                              <p className="font-display text-lg text-ink">
-                                {nameWithAge(m.other_user.first_name, m.other_user.age)}
-                              </p>
-                              {!m.has_messages && (
-                                <Badge className="bg-accent-soft text-accent">New</Badge>
-                              )}
-                            </div>
-                            <p className="text-xs capitalize text-ink-muted">
-                              {m.source} match
+                {matches.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() =>
+                      setPreview({
+                        kind: "match",
+                        profile: m.other_user,
+                        conversationId: m.conversation_id,
+                      })
+                    }
+                    className="block w-full text-left"
+                  >
+                    <GlassPanel className="p-5 transition-colors hover:bg-ink/[0.03]">
+                      <div className="flex items-center gap-4">
+                        <Avatar
+                          src={m.other_user.avatar_url}
+                          name={m.other_user.first_name}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <p className="font-display text-lg text-ink">
+                              {nameWithAge(m.other_user.first_name, m.other_user.age)}
                             </p>
+                            {!m.has_messages && (
+                              <Badge className="bg-accent-soft text-accent">New</Badge>
+                            )}
                           </div>
+                          <p className="text-xs capitalize text-ink-muted">
+                            {m.source} match
+                          </p>
                         </div>
-                      </GlassPanel>
-                    </Link>
-                  );
-                })}
+                        <ChevronRight size={18} className="shrink-0 text-ink-muted" />
+                      </div>
+                    </GlassPanel>
+                  </button>
+                ))}
               </div>
             )}
           </section>
         </>
       )}
+
+      <MatchProfileModal
+        profile={preview?.profile ?? null}
+        conversationId={
+          preview?.kind === "match" ? preview.conversationId : undefined
+        }
+        onLikeBack={
+          preview?.kind === "like"
+            ? async () => {
+                const p = preview.profile;
+                await respond(p, "curious");
+                setPreview(null);
+              }
+            : undefined
+        }
+        likeBackBusy={
+          preview?.kind === "like" && actingId === preview.profile.id
+        }
+        onClose={() => setPreview(null)}
+      />
     </AppShell>
   );
 }

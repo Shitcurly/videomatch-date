@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
-import { AnimatePresence, motion } from "framer-motion";
-import { Bell, BellRing, X } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { Bell, BellRing, CheckCheck, X } from "lucide-react";
 import { useNotifications } from "@/providers/notification-provider";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import {
   pushState,
   pushSupported,
@@ -18,14 +20,18 @@ import {
   type InboxNotification,
 } from "@/lib/notifications";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
 import { MenuSurface } from "@/components/ui/select";
 
 export function NotificationBell() {
   const { inbox, unreadCount, loading, markRead, markAllRead, remove, clearAll } =
     useNotifications();
   const [open, setOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
+  const isMobile = useMediaQuery("(max-width: 767px)");
+  const reduceMotion = useReducedMotion();
+
+  useEffect(() => setMounted(true), []);
 
   // Let other chrome (e.g. the account menu) open this panel without reaching
   // into the DOM.
@@ -38,23 +44,28 @@ export function NotificationBell() {
   useEffect(() => {
     if (!open) return;
 
-    function onPointerDown(event: MouseEvent) {
-      if (!panelRef.current?.contains(event.target as Node)) {
-        setOpen(false);
-      }
-    }
-
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") setOpen(false);
     }
-
-    document.addEventListener("mousedown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
+
+    // On mobile the sheet renders in a portal-like fixed overlay outside the
+    // trigger's box, so its own backdrop handles dismissal instead.
+    function onPointerDown(event: MouseEvent) {
+      if (!panelRef.current?.contains(event.target as Node)) setOpen(false);
+    }
+    if (!isMobile) document.addEventListener("mousedown", onPointerDown);
+
+    // Lock background scroll while the mobile sheet is up.
+    const prevOverflow = document.body.style.overflow;
+    if (isMobile) document.body.style.overflow = "hidden";
+
     return () => {
-      document.removeEventListener("mousedown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("mousedown", onPointerDown);
+      document.body.style.overflow = prevOverflow;
     };
-  }, [open]);
+  }, [open, isMobile]);
 
   async function handleOpenItem(notification: InboxNotification) {
     if (!notification.read_at) {
@@ -62,6 +73,80 @@ export function NotificationBell() {
     }
     setOpen(false);
   }
+
+  const body = (
+    <>
+      <div className="flex items-center justify-between gap-3 border-b border-accent-soft/50 px-4 py-3">
+        <div className="flex items-center gap-2">
+          <p className="font-display text-base text-ink sm:text-sm sm:font-medium">
+            Notifications
+          </p>
+          {unreadCount > 0 && (
+            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1.5 text-[11px] font-semibold text-[var(--accent-fg,#1a1614)]">
+              {unreadCount > 9 ? "9+" : unreadCount}
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-1">
+          {unreadCount > 0 && (
+            <button
+              type="button"
+              onClick={() => void markAllRead()}
+              className="flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-accent hover:bg-accent-soft/40"
+            >
+              <CheckCheck size={13} aria-hidden />
+              Mark all read
+            </button>
+          )}
+          {inbox.length > 0 && (
+            <button
+              type="button"
+              onClick={() => void clearAll()}
+              className="rounded-full px-2 py-1 text-xs font-medium text-ink-muted hover:bg-danger/10 hover:text-danger"
+            >
+              Clear all
+            </button>
+          )}
+        </div>
+      </div>
+
+      <PushOptIn />
+
+      <div
+        className={cn(
+          "overflow-y-auto scrollbar-none",
+          isMobile ? "max-h-[60dvh]" : "max-h-80",
+        )}
+      >
+        {loading && inbox.length === 0 && (
+          <p className="px-4 py-6 text-center text-sm text-ink-muted">Loading…</p>
+        )}
+
+        {!loading && inbox.length === 0 && (
+          <div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-accent-soft/40 text-accent">
+              <Bell size={22} aria-hidden />
+            </span>
+            <div>
+              <p className="text-sm font-medium text-ink">You&apos;re all caught up</p>
+              <p className="mt-0.5 text-xs text-ink-muted">
+                New matches and messages will show up here.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {inbox.map((notification) => (
+          <NotificationRow
+            key={notification.id}
+            notification={notification}
+            onOpen={() => void handleOpenItem(notification)}
+            onDelete={() => void remove(notification.id)}
+          />
+        ))}
+      </div>
+    </>
+  );
 
   return (
     <div className="relative" ref={panelRef}>
@@ -86,8 +171,9 @@ export function NotificationBell() {
         )}
       </button>
 
+      {/* Desktop: dropdown anchored to the bell. */}
       <AnimatePresence>
-        {open && (
+        {open && !isMobile && (
           <motion.div
             initial={{ opacity: 0, y: -8, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -96,69 +182,54 @@ export function NotificationBell() {
             className="absolute right-0 top-full z-50 mt-2 w-[min(100vw-2rem,22rem)]"
           >
             <MenuSurface role="dialog" aria-label="Notifications">
-              <div className="flex items-center justify-between border-b border-accent-soft/50 px-4 py-3">
-                <p className="text-sm font-medium text-ink">Notifications</p>
-                <div className="flex items-center gap-3">
-                  {unreadCount > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => void markAllRead()}
-                      className="text-xs font-medium text-accent hover:underline"
-                    >
-                      Mark all read
-                    </button>
-                  )}
-                  {inbox.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => void clearAll()}
-                      className="text-xs font-medium text-ink-muted hover:text-danger hover:underline"
-                    >
-                      Clear all
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              <PushOptIn />
-
-              <div className="max-h-80 overflow-y-auto scrollbar-none">
-                {loading && inbox.length === 0 && (
-                  <p className="px-4 py-6 text-center text-sm text-ink-muted">Loading…</p>
-                )}
-
-                {!loading && inbox.length === 0 && (
-                  <p className="px-4 py-8 text-center text-sm text-ink-muted">
-                    You&apos;re all caught up.
-                  </p>
-                )}
-
-                {inbox.map((notification) => (
-                  <NotificationRow
-                    key={notification.id}
-                    notification={notification}
-                    onOpen={() => void handleOpenItem(notification)}
-                    onDelete={() => void remove(notification.id)}
-                  />
-                ))}
-              </div>
-
-              {inbox.length > 0 && (
-                <div className="border-t border-accent-soft/50 px-4 py-2">
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="w-full"
-                    onClick={() => setOpen(false)}
-                  >
-                    Close
-                  </Button>
-                </div>
-              )}
+              {body}
             </MenuSurface>
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Mobile: bottom sheet portaled to <body> so it clears the sticky
+          header's stacking context and covers the fixed bottom nav. */}
+      {mounted &&
+        createPortal(
+          <AnimatePresence>
+            {open && isMobile && (
+              <div className="fixed inset-0 z-[60] md:hidden" role="presentation">
+                <motion.button
+                  type="button"
+                  className="absolute inset-0 bg-black/45 backdrop-blur-sm"
+                  aria-label="Close notifications"
+                  onClick={() => setOpen(false)}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.2 }}
+                />
+                <motion.div
+                  role="dialog"
+                  aria-label="Notifications"
+                  className="absolute inset-x-0 bottom-0 flex max-h-[85dvh] flex-col overflow-hidden rounded-t-[1.75rem] border-t border-accent-soft/60 bg-surface/98 shadow-[var(--shadow-lift)] backdrop-blur-md safe-area-inset-b"
+                  initial={reduceMotion ? { opacity: 0 } : { y: "100%" }}
+                  animate={reduceMotion ? { opacity: 1 } : { y: 0 }}
+                  exit={reduceMotion ? { opacity: 0 } : { y: "100%" }}
+                  transition={{ type: "spring", damping: 32, stiffness: 340, mass: 0.9 }}
+                  drag={reduceMotion ? false : "y"}
+                  dragConstraints={{ top: 0, bottom: 0 }}
+                  dragElastic={{ top: 0, bottom: 0.4 }}
+                  onDragEnd={(_, info) => {
+                    if (info.offset.y > 120 || info.velocity.y > 700) setOpen(false);
+                  }}
+                >
+                  <div className="flex justify-center pt-3" aria-hidden>
+                    <span className="h-1.5 w-11 rounded-full bg-ink/15" />
+                  </div>
+                  {body}
+                </motion.div>
+              </div>
+            )}
+          </AnimatePresence>,
+          document.body,
+        )}
     </div>
   );
 }

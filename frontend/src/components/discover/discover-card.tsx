@@ -15,12 +15,16 @@ export function DiscoverCard({
   onNotNow,
   disabled,
   progressLabel,
+  fill = false,
 }: {
   profile: DiscoverProfile;
   onCurious: () => void;
   onNotNow: () => void;
   disabled?: boolean;
   progressLabel?: string;
+  /** Fill the parent's height, scrolling the body internally (hidden bar) so
+   *  the actions stay pinned and the surrounding page never scrolls. */
+  fill?: boolean;
 }) {
   const [reelPlaying, setReelPlaying] = useState(false);
   const [introComplete, setIntroComplete] = useState(false);
@@ -39,7 +43,7 @@ export function DiscoverCard({
 
   return (
     <GlassPanel className="flex h-full flex-col overflow-hidden">
-      <div className="flex-1">
+      <div className={cn("flex-1", fill && "min-h-0 overflow-y-auto scrollbar-none")}>
         {/* Identity — small avatar, name, headline */}
         <div className="flex items-start gap-3 border-b border-accent-soft/60 p-4">
           <div className="relative shrink-0">

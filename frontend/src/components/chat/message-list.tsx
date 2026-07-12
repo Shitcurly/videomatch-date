@@ -139,7 +139,13 @@ export function MessageList({
 
       {messageGroups.map((group) => (
         <div key={group.label}>
-          <p className="mb-3 text-center text-xs text-ink-muted">{group.label}</p>
+          <div className="mb-4 flex items-center gap-3">
+            <span className="h-px flex-1 bg-accent-soft/50" aria-hidden />
+            <span className="rounded-full bg-accent-soft/40 px-3 py-1 text-[11px] font-medium text-ink-muted">
+              {group.label}
+            </span>
+            <span className="h-px flex-1 bg-accent-soft/50" aria-hidden />
+          </div>
           <div className="space-y-2 sm:space-y-3">
             {group.messages.map((m, index) => {
               const previous = index > 0 ? group.messages[index - 1] : null;
@@ -293,7 +299,7 @@ export function MessageList({
             />
           ) : null}
           <div
-            className="flex max-w-[60%] items-center gap-1 rounded-2xl border border-accent-soft bg-surface px-4 py-3"
+            className="flex max-w-[60%] items-center gap-1 rounded-2xl rounded-bl-md border border-accent-soft bg-surface px-4 py-3 shadow-[var(--shadow-soft)]"
             aria-label="Typing"
           >
           <span className="h-1.5 w-1.5 motion-reduce:animate-none animate-bounce rounded-full bg-ink-muted [animation-delay:-0.3s]" />

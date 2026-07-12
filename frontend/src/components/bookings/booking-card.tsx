@@ -8,6 +8,27 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { api, ApiError, type Booking } from "@/lib/api";
 import { isBookingEnded } from "@/lib/bookings";
+import { cn } from "@/lib/utils";
+
+/**
+ * Pull a compact date tile (month + day) and a short meta line out of the
+ * server-formatted label (e.g. "Monday, Jul 13 · 6:00 PM"), so the tile always
+ * matches the displayed time rather than re-deriving it client-side.
+ */
+function parseLabel(label?: string | null) {
+  if (!label) return null;
+  const [datePart, time] = label.split("·").map((s) => s.trim());
+  const [weekday, monthDay] = datePart.includes(",")
+    ? [datePart.slice(0, datePart.indexOf(",")).trim(), datePart.slice(datePart.indexOf(",") + 1).trim()]
+    : [null, datePart];
+  const md = monthDay?.match(/([A-Za-z]+)\s+(\d{1,2})/);
+  return {
+    weekday,
+    month: md?.[1] ?? null,
+    day: md?.[2] ?? null,
+    time: time ?? null,
+  };
+}
 
 export function BookingCard({ booking }: { booking: Booking }) {
   const [busy, setBusy] = useState(false);
@@ -15,6 +36,7 @@ export function BookingCard({ booking }: { booking: Booking }) {
   const ended = isBookingEnded(booking);
   const canEnter = booking.status === "paid" && booking.occurrence;
   const isPending = booking.status === "pending";
+  const parsed = parseLabel(booking.occurrence?.starts_at_label);
 
   async function completePayment() {
     if (!booking.occurrence?.id) return;
@@ -48,42 +70,69 @@ export function BookingCard({ booking }: { booking: Booking }) {
     }
   }
 
+  // Short meta line: weekday · time, falling back to the full label.
+  const when =
+    parsed?.weekday && parsed.time
+      ? `${parsed.weekday} · ${parsed.time}`
+      : booking.occurrence?.starts_at_label ?? "—";
+
   return (
-    <GlassPanel className={ended ? "p-6 opacity-90" : "p-6"}>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="font-display text-lg text-ink">{booking.salon?.title ?? "Salon"}</p>
-            {isPending ? (
-              <Badge className="bg-amber-500/20 text-amber-900 dark:text-amber-100">
-                Payment pending
-              </Badge>
-            ) : ended ? (
-              <Badge className="bg-accent-soft text-ink-muted">Ended</Badge>
+    <GlassPanel className={cn("p-3 sm:p-4", ended && "opacity-90")}>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+          {/* Date tile — scannable anchor */}
+          <div
+            className={cn(
+              "flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl leading-none",
+              ended ? "bg-accent-soft/40 text-ink-muted" : "bg-accent-soft/70 text-ink",
+            )}
+            aria-hidden
+          >
+            {parsed?.month && parsed.day ? (
+              <>
+                <span className="text-[10px] font-semibold uppercase tracking-wide">
+                  {parsed.month}
+                </span>
+                <span className="font-display text-lg">{parsed.day}</span>
+              </>
             ) : (
-              <Badge className="bg-sage/25 text-ink">Upcoming</Badge>
+              <Calendar size={20} />
             )}
           </div>
-          <p className="mt-1 flex items-center gap-2 text-sm text-ink-muted">
-            <Calendar size={14} />
-            {booking.occurrence?.starts_at_label ?? "—"}
-          </p>
-          <p className="mt-2 text-sm">
-            <span
-              className={
-                booking.status === "paid"
-                  ? "font-medium text-sage"
-                  : "capitalize text-ink-muted"
-              }
-            >
-              {booking.status}
-            </span>
-            {" · "}
-            {booking.amount_formatted}
-          </p>
-          {error && <p className="mt-2 text-sm text-danger">{error}</p>}
+
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <p className="truncate font-display text-base text-ink sm:text-lg">
+                {booking.salon?.title ?? "Salon"}
+              </p>
+              {isPending ? (
+                <Badge className="bg-amber-500/20 text-amber-900 dark:text-amber-100">
+                  Payment pending
+                </Badge>
+              ) : ended ? (
+                <Badge className="bg-accent-soft text-ink-muted">Ended</Badge>
+              ) : (
+                <Badge className="bg-sage/25 text-ink">Upcoming</Badge>
+              )}
+            </div>
+            <p className="mt-1 truncate text-sm text-ink-muted">
+              {when}
+              <span aria-hidden> · </span>
+              <span
+                className={
+                  booking.status === "paid" ? "font-medium text-sage" : "capitalize"
+                }
+              >
+                {booking.status}
+              </span>
+              {" · "}
+              {booking.amount_formatted}
+            </p>
+            {error && <p className="mt-1 text-sm text-danger">{error}</p>}
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2">
+
+        <div className="flex shrink-0 gap-2 max-sm:pl-[3.75rem]">
           {isPending && (
             <>
               <Button size="sm" disabled={busy} onClick={() => void completePayment()}>

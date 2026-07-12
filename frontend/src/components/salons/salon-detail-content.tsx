@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Calendar, Users } from "lucide-react";
+import { ArrowLeft, Calendar, Check, Users } from "lucide-react";
 import { GlassPanel } from "@/components/ui/glass-panel";
 import { Button } from "@/components/ui/button";
 import { MediaImage } from "@/components/marketing/media-image";
@@ -12,6 +12,8 @@ import { salonImageUrl } from "@/lib/salon-images";
 import { isAuthenticated } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { SalonMobileReserveBar } from "@/components/salons/salon-mobile-reserve-bar";
+
+const LOW_SEATS = 5;
 
 export function SalonDetailContent({ slug }: { slug: string }) {
   const router = useRouter();
@@ -83,6 +85,7 @@ export function SalonDetailContent({ slug }: { slug: string }) {
 
   const authed = isAuthenticated();
   const selectedOcc = occurrences.find((o) => o.id === selectedId) ?? null;
+  const bookableCount = occurrences.filter((o) => o.is_bookable).length;
   const reserveLabel = checkingOut
     ? "Processing…"
     : authed
@@ -95,13 +98,7 @@ export function SalonDetailContent({ slug }: { slug: string }) {
       : "Sign in";
 
   return (
-    <div
-      className={cn(
-        // Room so the fixed mobile reserve bar never hides the last content.
-        "pb-28 md:pb-0",
-        !authed && "mx-auto max-w-4xl",
-      )}
-    >
+    <div data-page="salon-detail" className="mx-auto max-w-5xl pb-28 md:pb-0">
       <Link
         href="/salons"
         className="inline-flex items-center gap-2 text-sm text-ink-muted hover:text-ink"
@@ -110,23 +107,24 @@ export function SalonDetailContent({ slug }: { slug: string }) {
         All salons
       </Link>
 
-      <GlassPanel className="mt-8 overflow-hidden p-0">
+      {/* Hero */}
+      <GlassPanel className="mt-6 overflow-hidden p-0">
         <MediaImage
           src={salonImageUrl(salon.slug, salon.image_url)}
           alt={salon.title}
           aspect="aspect-[21/9]"
           className="rounded-none"
         />
-        <div className="p-8">
-          <h1 className="font-display text-3xl text-ink">{salon.title}</h1>
-          <p className="mt-4 text-ink-muted leading-relaxed">{salon.description}</p>
-          <div className="mt-6 flex flex-wrap gap-4 text-sm text-ink-muted">
+        <div className="p-6 sm:p-8">
+          <h1 className="font-display text-2xl text-ink sm:text-3xl">{salon.title}</h1>
+          <p className="mt-3 leading-relaxed text-ink-muted">{salon.description}</p>
+          <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm text-ink-muted">
             <span className="flex items-center gap-2">
-              <Calendar size={16} />
+              <Calendar size={16} className="text-accent" />
               {salon.schedule_label}
             </span>
             <span className="flex items-center gap-2">
-              <Users size={16} />
+              <Users size={16} className="text-accent" />
               Up to {salon.capacity} guests
             </span>
           </div>
@@ -142,53 +140,84 @@ export function SalonDetailContent({ slug }: { slug: string }) {
         </p>
       )}
 
-      <GlassPanel className="mt-8 p-8">
-        <h2 className="font-display text-xl text-ink">Choose a date</h2>
-        <p className="mt-2 text-sm text-ink-muted">
-          {salon.price_formatted} per seat
-          {paymentNote ? ` · ${paymentNote}` : " · secure checkout"}
-        </p>
+      {/* Booking: date list (left) + sticky summary (right) */}
+      <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_340px] lg:items-start">
+        <GlassPanel className="p-5 sm:p-6">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 className="font-display text-xl text-ink">Choose a date</h2>
+            {bookableCount > 0 && (
+              <span className="text-xs text-ink-muted">
+                {bookableCount} {bookableCount === 1 ? "date" : "dates"} open
+              </span>
+            )}
+          </div>
 
-        <ul className="mt-6 space-y-3">
-          {occurrences.length === 0 && (
-            <li className="text-sm text-ink-muted">No upcoming dates — check back soon.</li>
+          {occurrences.length === 0 ? (
+            <p className="mt-4 text-sm text-ink-muted">
+              No upcoming dates — check back soon.
+            </p>
+          ) : (
+            <div
+              role="radiogroup"
+              aria-label="Available dates"
+              className="mt-4 space-y-2"
+            >
+              {occurrences.map((occ) => (
+                <OccurrenceOption
+                  key={occ.id}
+                  occ={occ}
+                  selected={selectedId === occ.id}
+                  onSelect={() => setSelectedId(occ.id)}
+                />
+              ))}
+            </div>
           )}
-          {occurrences.map((occ) => (
-            <li key={occ.id}>
-              <button
-                type="button"
-                disabled={!occ.is_bookable}
-                onClick={() => setSelectedId(occ.id)}
-                className={cn(
-                  "w-full rounded-xl border px-4 py-4 text-left transition",
-                  selectedId === occ.id
-                    ? "border-accent bg-accent-soft/40"
-                    : "border-accent-soft bg-surface/50 hover:border-accent-soft",
-                  !occ.is_bookable && "opacity-50 cursor-not-allowed",
-                )}
-              >
-                <span className="font-medium text-ink">{occ.starts_at_label}</span>
-                <span className="mt-1 block text-sm text-ink-muted">
-                  {occ.is_bookable
-                    ? `${occ.seats_available} seats left · ${occ.price_formatted}`
-                    : occ.status === "full"
-                      ? "Full"
-                      : "Unavailable"}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        </GlassPanel>
 
-        <Button
-          className="mt-8 hidden w-full md:inline-flex"
-          size="lg"
-          disabled={!selectedId || checkingOut}
-          onClick={handleReserve}
-        >
-          {reserveLabel}
-        </Button>
-      </GlassPanel>
+        {/* Summary — sticky sidebar on desktop, stacked on tablet, hidden on
+            mobile (the fixed reserve bar takes over below md). */}
+        <aside className="hidden md:block lg:sticky lg:top-24">
+          <GlassPanel className="p-6">
+            <div className="flex items-baseline gap-1.5">
+              <span className="font-display text-2xl text-ink">
+                {salon.price_formatted}
+              </span>
+              <span className="text-sm text-ink-muted">per seat</span>
+            </div>
+
+            <div className="mt-4 rounded-xl border border-accent-soft/70 bg-surface/50 p-4">
+              {selectedOcc ? (
+                <>
+                  <p className="flex items-center gap-2 text-sm font-medium text-ink">
+                    <Calendar size={15} className="shrink-0 text-accent" />
+                    {selectedOcc.starts_at_label}
+                  </p>
+                  <p className="mt-1.5 pl-[23px] text-sm text-ink-muted">
+                    {selectedOcc.seats_available} of {salon.capacity} seats left
+                  </p>
+                </>
+              ) : (
+                <p className="text-sm text-ink-muted">
+                  Select a date to continue.
+                </p>
+              )}
+            </div>
+
+            <Button
+              className="mt-5 w-full"
+              size="lg"
+              disabled={!selectedId || checkingOut}
+              onClick={handleReserve}
+            >
+              {reserveLabel}
+            </Button>
+
+            <p className="mt-3 text-center text-xs text-ink-muted">
+              {paymentNote ?? "Secure checkout · cancel anytime before the salon."}
+            </p>
+          </GlassPanel>
+        </aside>
+      </div>
 
       <SalonMobileReserveBar
         title={selectedOcc ? selectedOcc.starts_at_label : "Select a date"}
@@ -203,5 +232,73 @@ export function SalonDetailContent({ slug }: { slug: string }) {
         aboveBottomNav={authed}
       />
     </div>
+  );
+}
+
+function OccurrenceOption({
+  occ,
+  selected,
+  onSelect,
+}: {
+  occ: SalonOccurrence;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  const lowSeats = occ.is_bookable && occ.seats_available <= LOW_SEATS;
+
+  const seatLine = occ.is_bookable
+    ? lowSeats
+      ? `Only ${occ.seats_available} seats left`
+      : `${occ.seats_available} seats left`
+    : occ.status === "full"
+      ? "Full"
+      : "Unavailable";
+
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={selected}
+      disabled={!occ.is_bookable}
+      onClick={onSelect}
+      className={cn(
+        "flex w-full items-center gap-3 rounded-xl border px-4 py-3 text-left transition",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+        selected
+          ? "border-accent bg-accent-soft/30 ring-1 ring-accent"
+          : "border-accent-soft bg-surface/50 hover:border-accent hover:bg-accent-soft/15",
+        !occ.is_bookable && "cursor-not-allowed opacity-50 hover:border-accent-soft hover:bg-surface/50",
+      )}
+    >
+      <span
+        className={cn(
+          "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition",
+          selected ? "border-accent bg-accent" : "border-accent-soft",
+        )}
+        aria-hidden
+      >
+        {selected && (
+          <Check size={12} strokeWidth={3} className="text-[var(--accent-fg,#1a1614)]" />
+        )}
+      </span>
+
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-medium text-ink">
+          {occ.starts_at_label}
+        </span>
+        <span
+          className={cn(
+            "mt-0.5 block text-xs",
+            lowSeats ? "font-medium text-danger" : "text-ink-muted",
+          )}
+        >
+          {seatLine}
+        </span>
+      </span>
+
+      <span className="shrink-0 text-sm font-medium text-ink">
+        {occ.price_formatted}
+      </span>
+    </button>
   );
 }

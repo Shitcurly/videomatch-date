@@ -946,6 +946,30 @@ html.auth-scroll-locked body {
   height: 0 !important;
 }
 
+/* Focused views (salon detail, discover deck): hide the chunky scrollbar on
+   whichever element scrolls (app shell main, or the document in the guest
+   layout) while keeping scroll fully functional. */
+#main-content:has([data-page="salon-detail"]),
+html:has([data-page="salon-detail"]),
+body:has([data-page="salon-detail"]),
+#main-content:has([data-page="discover"]),
+html:has([data-page="discover"]),
+body:has([data-page="discover"]) {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+
+#main-content:has([data-page="salon-detail"])::-webkit-scrollbar,
+html:has([data-page="salon-detail"])::-webkit-scrollbar,
+body:has([data-page="salon-detail"])::-webkit-scrollbar,
+#main-content:has([data-page="discover"])::-webkit-scrollbar,
+html:has([data-page="discover"])::-webkit-scrollbar,
+body:has([data-page="discover"])::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
 [data-theme="light"] .auth-mobile-logo,
 [data-theme="blush"] .auth-mobile-logo,
 [data-theme="ocean"] .auth-mobile-logo {

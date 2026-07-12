@@ -93,8 +93,8 @@ export function MessageBubble({
     return (
       <div
         className={cn(
-          "max-w-[75%] overflow-hidden rounded-2xl border",
-          m.is_mine ? "border-accent/40" : "border-accent-soft",
+          "max-w-[75%] overflow-hidden rounded-2xl border shadow-[var(--shadow-soft)]",
+          m.is_mine ? "rounded-br-md border-accent/40" : "rounded-bl-md border-accent-soft",
           pendingStyle,
           failedStyle,
         )}
@@ -132,8 +132,10 @@ export function MessageBubble({
     return (
       <div
         className={cn(
-          "max-w-[80%] rounded-2xl border px-3 py-2",
-          m.is_mine ? "border-accent/40 bg-accent/10" : "border-accent-soft bg-surface",
+          "max-w-[80%] rounded-2xl border px-3 py-2 shadow-[var(--shadow-soft)]",
+          m.is_mine
+            ? "rounded-br-md border-accent/40 bg-accent/10"
+            : "rounded-bl-md border-accent-soft bg-surface",
           pendingStyle,
           failedStyle,
         )}
@@ -159,7 +161,9 @@ export function MessageBubble({
       <div
         className={cn(
           "w-max max-w-full min-w-0 rounded-2xl px-4 py-2.5 text-sm italic text-ink-muted",
-          m.is_mine ? "bg-accent/20" : "border border-accent-soft bg-surface/80",
+          m.is_mine
+            ? "rounded-br-md bg-accent/20"
+            : "rounded-bl-md border border-accent-soft bg-surface/80",
         )}
       >
         Message deleted
@@ -174,8 +178,8 @@ export function MessageBubble({
         m.type === "system"
           ? "mx-auto bg-accent-soft/50 text-center text-ink-muted"
           : m.is_mine
-            ? "bg-accent text-ink shadow-[var(--shadow-accent)]"
-            : "border border-accent-soft bg-surface text-ink",
+            ? "rounded-br-md bg-accent text-ink shadow-[var(--shadow-accent)]"
+            : "rounded-bl-md border border-accent-soft bg-surface text-ink shadow-[var(--shadow-soft)]",
         m.type === "closure" && "bg-sage/20 italic",
         pendingStyle,
         failedStyle,

@@ -75,7 +75,7 @@ function BookingsContent() {
                 No upcoming salons. Browse salons to reserve your next seat.
               </p>
             ) : (
-              <div className="mt-4 space-y-4">
+              <div className="mt-4 space-y-3">
                 {upcoming.map((b) => (
                   <BookingCard key={b.id} booking={b} />
                 ))}
@@ -99,7 +99,7 @@ function BookingsContent() {
               <p className="mt-1 text-sm text-ink-muted">
                 Review who you met or revisit the room after the session.
               </p>
-              <div className="mt-4 space-y-4">
+              <div className="mt-4 space-y-3">
                 {ended.map((b) => (
                   <BookingCard key={b.id} booking={b} />
                 ))}

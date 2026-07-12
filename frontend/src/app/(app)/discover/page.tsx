@@ -6,7 +6,7 @@ import { Sparkles } from "lucide-react";
 import { AppShell } from "@/components/app/app-shell";
 import { GlassPanel } from "@/components/ui/glass-panel";
 import { Button } from "@/components/ui/button";
-import { DiscoverCarousel } from "@/components/discover/discover-carousel";
+import { DiscoverDeck } from "@/components/discover/discover-deck";
 import { api, ApiError, type DiscoverProfile } from "@/lib/api";
 
 export default function DiscoverPage() {
@@ -55,8 +55,8 @@ export default function DiscoverPage() {
 
   return (
     <AppShell>
-      <div>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div data-page="discover" className="flex min-h-0 flex-1 flex-col">
+        <div className="flex shrink-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-xs font-medium uppercase tracking-[0.2em] text-accent">
               Today&apos;s introductions
@@ -109,8 +109,8 @@ export default function DiscoverPage() {
         )}
 
         {!loading && remaining > 0 && (
-          <DiscoverCarousel
-            className="mt-6"
+          <DiscoverDeck
+            className="mt-4 max-md:min-h-0 max-md:flex-1 sm:mt-6"
             profiles={profiles}
             onAction={handleAction}
             actingId={actingId}
