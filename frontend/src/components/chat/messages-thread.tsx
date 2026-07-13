@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ConversationContextRail } from "@/components/chat/conversation-context-rail";
 import { DrawerPanel } from "@/components/chat/drawer-panel";
 import { MeetLinkPanel } from "@/components/chat/meet-link-panel";
 import { ProfilePeek } from "@/components/chat/profile-peek";
@@ -23,6 +24,7 @@ import { clearDraft, getDraft, setDraft } from "@/lib/chat-drafts";
 import { debounce } from "@/lib/debounce";
 import { useSession } from "@/providers/session-provider";
 import { useMessagesInbox } from "@/providers/messages-context";
+import { useChatFocus } from "@/providers/chat-focus-provider";
 import {
   CHAT_MESSAGE_EVENT,
   dispatchChatMessage,
@@ -37,6 +39,7 @@ import { useEchoConnection } from "@/hooks/use-echo-connection";
 import { useChatRealtime } from "@/providers/chat-realtime-provider";
 import { usePresence } from "@/providers/presence-provider";
 import { readThreadCache, writeThreadCache } from "@/lib/chat-thread-cache";
+import { cn } from "@/lib/utils";
 
 const INITIAL_THREAD_LIMIT = 35;
 
@@ -51,6 +54,7 @@ export function MessagesThread({
 }: MessagesThreadProps) {
   const { userId: currentUserId, user } = useSession();
   const { clearUnread } = useMessagesInbox();
+  const { focusMode, toggleFocusMode } = useChatFocus();
   const [messages, setMessages] = useState<ClientMessage[]>([]);
   const [detail, setDetail] = useState<ConversationDetail | null>(null);
   const [loadingMessages, setLoadingMessages] = useState(true);
@@ -62,9 +66,11 @@ export function MessagesThread({
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const [videoOpen, setVideoOpen] = useState(false);
+  const [contextRailOpen, setContextRailOpen] = useState(false);
   const [editingMessageId, setEditingMessageId] = useState<number | null>(null);
   const [blockStatus, setBlockStatus] = useState<BlockStatus | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
+  const [stickToBottomToken, setStickToBottomToken] = useState(0);
   const bottomRef = useRef<HTMLDivElement>(null);
   const listScrollRef = useRef<HTMLDivElement>(null);
   const loadingOlderRef = useRef(false);
@@ -467,6 +473,10 @@ export function MessagesThread({
     setHasMoreOlder(false);
     setError(null);
     setEditingMessageId(null);
+    setProfileOpen(false);
+    setVideoOpen(false);
+    setContextRailOpen(false);
+    setReplyingTo(null);
     const savedDraft = getDraft(conversationId);
     setBody(savedDraft);
 
@@ -525,17 +535,11 @@ export function MessagesThread({
     };
   }, [pollNewMessages, refreshBlockStatus]);
 
-  useEffect(() => {
-    if (loadingOlderRef.current) return;
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
-
   const sendMessage = useCallback(
     async (text: string, replyToId?: number) => {
       if (!text.trim() || detail?.closed_at || !currentUserId) return;
 
-      const safeReply =
-        replyingTo && !replyingTo.is_mine ? replyingTo : null;
+      const safeReply = replyingTo;
       const replyContext = safeReply
         ? {
             id: safeReply.id,
@@ -554,6 +558,7 @@ export function MessagesThread({
       );
       seenMessageIdsRef.current.add(optimistic.id);
       setMessages((prev) => [...prev, optimistic]);
+      setStickToBottomToken((n) => n + 1);
       setBody("");
       const savedReply = safeReply;
       setReplyingTo(null);
@@ -587,10 +592,7 @@ export function MessagesThread({
     if (!msg) return;
     setSending(true);
     try {
-      await sendMessage(
-        msg,
-        replyingTo && !replyingTo.is_mine ? replyingTo.id : undefined,
-      );
+      await sendMessage(msg, replyingTo?.id);
     } finally {
       setSending(false);
     }
@@ -639,6 +641,17 @@ export function MessagesThread({
 
   const closed = !!detail?.closed_at;
 
+  function openContext() {
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia("(min-width: 1280px)").matches
+    ) {
+      setContextRailOpen((open) => !open);
+      return;
+    }
+    setProfileOpen(true);
+  }
+
   useEffect(() => {
     void refreshBlockStatus();
   }, [refreshBlockStatus]);
@@ -656,7 +669,12 @@ export function MessagesThread({
   }
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+    <div
+      className={cn(
+        "flex min-h-0 min-w-0 flex-1",
+        contextRailOpen && !focusMode && "xl:gap-4",
+      )}
+    >
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {loadingDetail && !detail ? (
           <ThreadHeaderSkeleton />
@@ -665,9 +683,13 @@ export function MessagesThread({
             detail={detail}
             conversationId={conversationId}
             presenceLabel={presenceLabel}
+            online={otherOnline}
+            typing={otherTyping}
             closed={closed}
             showBackOnMobile={showBackOnMobile}
-            onOpenContext={() => setProfileOpen(true)}
+            focusMode={focusMode}
+            onToggleFocusMode={toggleFocusMode}
+            onOpenContext={openContext}
             onVideoChat={() => setVideoOpen(true)}
             onCloseKindly={() => void closeKindly()}
             blockStatus={blockStatus}
@@ -701,44 +723,59 @@ export function MessagesThread({
           </div>
         )}
 
-        <GlassPanel className="mt-4 flex min-h-0 flex-1 flex-col">
+        <GlassPanel className="relative mt-2 flex min-h-0 flex-1 flex-col overflow-hidden sm:mt-3">
           {loadingMessages ? (
             <ThreadSkeleton />
           ) : (
-            <MessageList
-              messages={messages}
-              closed={closed}
-              otherTyping={otherTyping}
-              loadingOlder={loadingOlder}
-              hasMoreOlder={hasMoreOlder}
-              bottomRef={bottomRef}
-              scrollRef={listScrollRef}
-              participants={
-                detail
-                  ? {
-                      me: {
-                        first_name:
-                          detail.viewer?.first_name ?? user?.first_name ?? null,
-                        avatar_url: detail.viewer?.avatar_url ?? null,
-                      },
-                      other: {
-                        first_name: detail.other_user.first_name,
-                        avatar_url: detail.other_user.avatar_url,
-                      },
-                    }
-                  : null
-              }
-              onReply={setReplyingTo}
-              onToggleReaction={(id, emoji) => void toggleReaction(id, emoji)}
-              onRetryMessage={(m) => void retryMessage(m as ClientMessage)}
-              onLoadOlder={() => void loadOlderMessages()}
-              editingMessageId={editingMessageId}
-              savingEdit={savingEdit}
-              onStartEdit={(m) => setEditingMessageId(m.id)}
-              onSaveEdit={(id, body) => void saveEdit(id, body)}
-              onCancelEdit={() => setEditingMessageId(null)}
-              onDeleteMessage={(m) => void removeMessage(m)}
-            />
+            <>
+              {messages.length === 0 && (
+                <div className="pointer-events-none absolute inset-x-0 top-16 z-0 flex flex-col items-center gap-2 px-6 text-center sm:top-20">
+                  <p className="font-display text-lg text-ink">
+                    Start the conversation
+                  </p>
+                  <p className="max-w-sm text-sm text-ink-muted">
+                    Say hello to {detail?.other_user.first_name ?? "them"}. Keep it
+                    light — a question about their intro goes a long way.
+                  </p>
+                </div>
+              )}
+              <MessageList
+                key={conversationId}
+                messages={messages}
+                closed={closed}
+                otherTyping={otherTyping}
+                loadingOlder={loadingOlder}
+                hasMoreOlder={hasMoreOlder}
+                bottomRef={bottomRef}
+                scrollRef={listScrollRef}
+                stickToBottomToken={stickToBottomToken}
+                participants={
+                  detail
+                    ? {
+                        me: {
+                          first_name:
+                            detail.viewer?.first_name ?? user?.first_name ?? null,
+                          avatar_url: detail.viewer?.avatar_url ?? null,
+                        },
+                        other: {
+                          first_name: detail.other_user.first_name,
+                          avatar_url: detail.other_user.avatar_url,
+                        },
+                      }
+                    : null
+                }
+                onReply={setReplyingTo}
+                onToggleReaction={(id, emoji) => void toggleReaction(id, emoji)}
+                onRetryMessage={(m) => void retryMessage(m as ClientMessage)}
+                onLoadOlder={() => void loadOlderMessages()}
+                editingMessageId={editingMessageId}
+                savingEdit={savingEdit}
+                onStartEdit={(m) => setEditingMessageId(m.id)}
+                onSaveEdit={(id, body) => void saveEdit(id, body)}
+                onCancelEdit={() => setEditingMessageId(null)}
+                onDeleteMessage={(m) => void removeMessage(m)}
+              />
+            </>
           )}
 
           {closed ? (
@@ -763,6 +800,15 @@ export function MessagesThread({
           )}
         </GlassPanel>
       </div>
+
+      {contextRailOpen && !focusMode && (
+        <ConversationContextRail
+          detail={detail}
+          conversationId={conversationId}
+          className="hidden w-[280px] shrink-0 xl:flex"
+          onMeetShared={() => void loadThreadInitial()}
+        />
+      )}
 
       {detail && (
         <>

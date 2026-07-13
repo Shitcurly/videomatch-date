@@ -37,7 +37,7 @@ export function ConversationContextRail({
     return (
       <aside
         className={cn(
-          "hidden min-h-[70vh] border-l border-accent-soft p-5 lg:block",
+          "min-h-0 border-l border-accent-soft p-5",
           className,
         )}
       >
@@ -58,7 +58,7 @@ export function ConversationContextRail({
   return (
     <aside
       className={cn(
-        "flex min-h-[70vh] flex-col gap-3 border-l border-accent-soft p-4 lg:max-w-[320px]",
+        "min-h-0 flex-col gap-3 overflow-y-auto border-l border-accent-soft p-4",
         className,
       )}
     >

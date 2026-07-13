@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { MessageCircle, Search } from "lucide-react";
+import { ArrowDownUp, MessageCircle, Search } from "lucide-react";
 import { ConversationInboxRow } from "@/components/chat/conversation-inbox-row";
 import { InboxFilterChips, type InboxFilter } from "@/components/chat/inbox-filter-chips";
 import { InboxSkeleton } from "@/components/chat/chat-skeletons";
@@ -15,6 +15,10 @@ import { usePresence } from "@/providers/presence-provider";
 import { usePathname } from "next/navigation";
 import { INBOX_SEARCH_FOCUS_EVENT } from "@/lib/inbox-search";
 
+type InboxSort = "unread" | "recent";
+
+const SORT_STORAGE_KEY = "vmatch:inbox-sort";
+
 function applyInboxFilter(conversations: Conversation[], filter: InboxFilter): Conversation[] {
   switch (filter) {
     case "unread":
@@ -26,12 +30,30 @@ function applyInboxFilter(conversations: Conversation[], filter: InboxFilter): C
   }
 }
 
+function sortConversations(
+  conversations: Conversation[],
+  sort: InboxSort,
+): Conversation[] {
+  if (sort === "unread") return conversations;
+
+  return [...conversations].sort((a, b) => {
+    const pinA = a.is_pinned ? 1 : 0;
+    const pinB = b.is_pinned ? 1 : 0;
+    if (pinA !== pinB) return pinB - pinA;
+
+    const timeA = a.last_message?.created_at ?? a.matched_at;
+    const timeB = b.last_message?.created_at ?? b.matched_at;
+    return new Date(timeB).getTime() - new Date(timeA).getTime();
+  });
+}
+
 export function MessagesInbox({ className }: { className?: string }) {
   const pathname = usePathname();
   const { conversations: baseConversations, loading, error, togglePin } = useMessagesInbox();
   const { isUserOnline } = usePresence();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<InboxFilter>("all");
+  const [sort, setSort] = useState<InboxSort>("unread");
   const [searchResults, setSearchResults] = useState<Conversation[] | null>(null);
   const [searching, setSearching] = useState(false);
   const debouncedQuery = useDebouncedValue(query, 250);
@@ -41,6 +63,27 @@ export function MessagesInbox({ className }: { className?: string }) {
     typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform)
       ? "⌘K"
       : "Ctrl+K";
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(SORT_STORAGE_KEY);
+      if (saved === "recent" || saved === "unread") setSort(saved);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  function toggleSort() {
+    setSort((prev) => {
+      const next = prev === "unread" ? "recent" : "unread";
+      try {
+        localStorage.setItem(SORT_STORAGE_KEY, next);
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }
 
   useEffect(() => {
     function onFocusSearch() {
@@ -96,8 +139,8 @@ export function MessagesInbox({ className }: { className?: string }) {
   );
 
   const filtered = useMemo(
-    () => applyInboxFilter(sourceList, filter),
-    [sourceList, filter],
+    () => sortConversations(applyInboxFilter(sourceList, filter), sort),
+    [sourceList, filter, sort],
   );
 
   const showLoading = loading || searching;
@@ -110,7 +153,27 @@ export function MessagesInbox({ className }: { className?: string }) {
       )}
     >
       <div className="border-b border-accent-soft/60 px-4 py-4">
-        <h1 className="font-display text-xl text-ink">Messages</h1>
+        <div className="flex items-center justify-between gap-2">
+          <h1 className="font-display text-xl text-ink">Messages</h1>
+          <button
+            type="button"
+            onClick={toggleSort}
+            title={
+              sort === "unread"
+                ? "Sorted unread first — switch to recent"
+                : "Sorted by recent — switch to unread first"
+            }
+            aria-label={
+              sort === "unread"
+                ? "Sort by recent activity"
+                : "Sort unread first"
+            }
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-accent-soft bg-surface px-2.5 text-[11px] font-medium text-ink-muted transition-colors duration-150 ease-out hover:border-accent hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            <ArrowDownUp size={12} aria-hidden />
+            {sort === "unread" ? "Unread first" : "Recent"}
+          </button>
+        </div>
         <label className="relative mt-3 block">
           <Search
             size={14}
@@ -122,7 +185,7 @@ export function MessagesInbox({ className }: { className?: string }) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search by name or message…"
-            className="w-full rounded-xl border border-accent-soft bg-canvas py-2 pl-9 pr-14 text-sm outline-none focus:border-accent"
+            className="w-full rounded-xl border border-accent-soft bg-canvas py-2 pl-9 pr-14 text-sm outline-none transition-colors duration-150 ease-out focus:border-accent focus-visible:ring-2 focus-visible:ring-accent/40"
             aria-label="Search conversations"
           />
           <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded border border-accent-soft bg-surface px-1.5 py-0.5 font-sans text-[10px] text-ink-muted sm:inline">
@@ -136,7 +199,9 @@ export function MessagesInbox({ className }: { className?: string }) {
         {showLoading && <InboxSkeleton rows={searchResults ? 3 : 5} />}
 
         {error && (
-          <p className="mx-2 rounded-lg bg-danger/10 px-3 py-2 text-xs text-danger">{error}</p>
+          <p className="mx-2 rounded-lg bg-danger/10 px-3 py-2 text-xs text-danger" role="alert">
+            {error}
+          </p>
         )}
 
         {!showLoading && filtered.length === 0 && !error && (

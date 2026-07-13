@@ -84,16 +84,15 @@ export function MessageActionBar({
         />
       </div>
 
-      {!message.is_mine && (
-        <button
-          type="button"
-          onClick={onReply}
-          aria-label="Reply"
-          className={btn}
-        >
-          <Reply size={14} />
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={onReply}
+        aria-label="Reply"
+        title="Reply"
+        className={btn}
+      >
+        <Reply size={14} />
+      </button>
 
       {compact ? (
         onMore ? (

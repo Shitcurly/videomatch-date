@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Send, X } from "lucide-react";
+import { Send, Smile, X } from "lucide-react";
 import { ComposerAttachMenu } from "@/components/chat/composer-attach-menu";
+import { EmojiPickerPopover } from "@/components/chat/emoji-picker-popover";
 import {
   applyEmojiAutocomplete,
   detectEmojiQuery,
@@ -49,6 +50,7 @@ export function ThreadComposer({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [voiceMode, setVoiceMode] = useState(false);
   const [caret, setCaret] = useState(0);
+  const [emojiOpen, setEmojiOpen] = useState(false);
 
   const resizeTextarea = useCallback(() => {
     const el = textareaRef.current;
@@ -61,6 +63,12 @@ export function ThreadComposer({
   useEffect(() => {
     resizeTextarea();
   }, [body, resizeTextarea]);
+
+  useEffect(() => {
+    if (replyingTo) {
+      textareaRef.current?.focus();
+    }
+  }, [replyingTo]);
 
   const applyEmojiPick = useCallback(
     (native: string, start: number, end: number) => {
@@ -82,16 +90,43 @@ export function ThreadComposer({
     [body, onBodyChange],
   );
 
+  const insertEmoji = useCallback(
+    (emoji: string) => {
+      const el = textareaRef.current;
+      const start = el?.selectionStart ?? body.length;
+      const end = el?.selectionEnd ?? body.length;
+      const next = body.slice(0, start) + emoji + body.slice(end);
+      onBodyChange(next);
+      const nextCaret = start + emoji.length;
+      requestAnimationFrame(() => {
+        if (!el) return;
+        el.focus();
+        el.setSelectionRange(nextCaret, nextCaret);
+        setCaret(nextCaret);
+      });
+      setEmojiOpen(false);
+    },
+    [body, onBodyChange],
+  );
+
+  const replyLabel = replyingTo?.is_mine
+    ? "yourself"
+    : otherUserName ?? "them";
+
   return (
     <>
-      {error && <p className="px-4 text-sm text-danger">{error}</p>}
+      {error && (
+        <p className="px-4 text-sm text-danger" role="alert">
+          {error}
+        </p>
+      )}
 
       <div className="border-t border-accent-soft">
-        {replyingTo && !replyingTo.is_mine && (
+        {replyingTo && (
           <div className="flex items-center gap-2 px-4 pt-3">
             <div className="min-w-0 flex-1 border-l-2 border-accent pl-2">
               <p className="text-[11px] font-medium text-accent">
-                Replying to {otherUserName}
+                Replying to {replyLabel}
               </p>
               <p className="line-clamp-1 text-xs text-ink-muted">
                 {replyingTo.reply_to?.preview ??
@@ -106,7 +141,8 @@ export function ThreadComposer({
               type="button"
               onClick={onCancelReply}
               aria-label="Cancel reply"
-              className="flex h-11 w-11 items-center justify-center rounded-full text-ink-muted hover:bg-accent-soft/40 hover:text-ink"
+              title="Cancel reply"
+              className="flex h-11 w-11 items-center justify-center rounded-full text-ink-muted transition-colors duration-150 ease-out hover:bg-accent-soft/40 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <X size={14} />
             </button>
@@ -115,7 +151,9 @@ export function ThreadComposer({
 
         {voiceMode && (
           <div className="flex items-center justify-between gap-2 px-4 pt-3">
-            <p className="text-xs text-ink-muted">Tap mic to record a voice message</p>
+            <p className="text-xs text-ink-muted">
+              Tap mic to record a voice message
+            </p>
             <VoiceRecorder
               onRecorded={(file) => {
                 onUpload(file);
@@ -134,7 +172,7 @@ export function ThreadComposer({
         )}
 
         <form
-          className="flex items-end gap-2 p-4"
+          className="flex items-end gap-1.5 p-3 sm:gap-2 sm:p-4"
           onSubmit={(e) => {
             e.preventDefault();
             onSend();
@@ -211,8 +249,26 @@ export function ThreadComposer({
                 }
               }}
               placeholder={uploading ? "Sending…" : "Message…"}
-              className="max-h-[8.5rem] min-h-[2.75rem] w-full resize-none rounded-xl border border-accent-soft bg-canvas px-4 py-2.5 text-sm leading-relaxed outline-none focus:border-accent"
+              aria-label="Message"
+              className="max-h-[8.5rem] min-h-[2.75rem] w-full resize-none rounded-xl border border-accent-soft bg-canvas px-4 py-2.5 pr-11 text-sm leading-relaxed outline-none transition-colors duration-150 ease-out focus:border-accent focus-visible:ring-2 focus-visible:ring-accent/40"
             />
+            <div className="absolute right-1.5 bottom-1.5">
+              <button
+                type="button"
+                onClick={() => setEmojiOpen((v) => !v)}
+                aria-label="Insert emoji"
+                title="Emoji"
+                className="flex h-9 w-9 items-center justify-center rounded-full text-ink-muted transition-colors duration-150 ease-out hover:bg-accent-soft/50 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                <Smile size={18} />
+              </button>
+              <EmojiPickerPopover
+                open={emojiOpen}
+                onClose={() => setEmojiOpen(false)}
+                onSelect={insertEmoji}
+                align="end"
+              />
+            </div>
           </div>
           <Button
             type="submit"
@@ -220,10 +276,14 @@ export function ThreadComposer({
             disabled={sending || uploading || !body.trim()}
             className="h-11 gap-1 px-3"
             aria-label="Send message"
+            title="Send (Enter)"
           >
             <Send size={16} />
           </Button>
         </form>
+        <p className="sr-only">
+          Press Enter to send. Press Shift+Enter for a new line.
+        </p>
       </div>
     </>
   );

@@ -71,19 +71,17 @@ export function MessageActionSheet({
             <SmilePlus size={20} />
             React
           </button>
-          {!message.is_mine && (
-            <button
-              type="button"
-              onClick={() => {
-                onReply();
-                onClose();
-              }}
-              className="flex flex-col items-center gap-1 rounded-xl px-4 py-3 text-sm text-ink hover:bg-accent-soft/40"
-            >
-              <Reply size={20} />
-              Reply
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => {
+              onReply();
+              onClose();
+            }}
+            className="flex flex-col items-center gap-1 rounded-xl px-4 py-3 text-sm text-ink hover:bg-accent-soft/40"
+          >
+            <Reply size={20} />
+            Reply
+          </button>
           {showEdit && (
             <button
               type="button"
