@@ -39,6 +39,7 @@ class MessageSent implements ShouldBroadcastNow
             'conversation_id' => $this->message->conversation_id,
             'user_id' => $this->message->user_id,
             'body' => $this->message->body,
+            'payload' => $this->message->payload,
             'type' => $this->message->type,
             'created_at' => $this->message->created_at->toIso8601String(),
         ];

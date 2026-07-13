@@ -15,6 +15,7 @@ class Message extends Model
         'reply_to_message_id',
         'user_id',
         'body',
+        'payload',
         'type',
         'meet_link_id',
         'read_at',
@@ -33,6 +34,7 @@ class Message extends Model
             'read_at' => 'datetime',
             'edited_at' => 'datetime',
             'deleted_at' => 'datetime',
+            'payload' => 'array',
         ];
     }
 
@@ -47,7 +49,11 @@ class Message extends Model
             return false;
         }
 
-        if ($this->type !== 'text' || trim((string) $this->body) === '') {
+        if ($this->type !== 'text' && $this->type !== 'rich_text') {
+            return false;
+        }
+
+        if (trim(strip_tags((string) $this->body)) === '') {
             return false;
         }
 
@@ -62,7 +68,7 @@ class Message extends Model
             return false;
         }
 
-        return in_array($this->type, ['text', 'image', 'voice'], true);
+        return in_array($this->type, ['text', 'rich_text', 'image', 'voice', 'gif', 'sticker'], true);
     }
 
     public function conversation(): BelongsTo
@@ -99,7 +105,10 @@ class Message extends Model
             'meet_link' => 'Google Meet link',
             'image' => $this->body !== '' ? $this->body : 'Photo',
             'voice' => 'Voice message',
-            default => mb_substr((string) $this->body, 0, 120),
+            'gif' => 'GIF',
+            'sticker' => 'Sticker',
+            'rich_text' => mb_substr(\App\Support\ChatHtmlSanitizer::toPlainText((string) $this->body), 0, 120),
+            default => mb_substr(strip_tags((string) $this->body), 0, 120),
         };
     }
 

@@ -1,12 +1,17 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import data from "@emoji-mart/data";
 import { recordRecentEmoji } from "@/lib/emoji-storage";
 import { cn } from "@/lib/utils";
+import { useEmojiMartScrollbarFix } from "@/hooks/use-emoji-mart-scrollbar-fix";
 
 const Picker = dynamic(() => import("@emoji-mart/react"), { ssr: false });
+
+const PICKER_WIDTH = 352;
+const PICKER_HEIGHT = 420;
 
 type EmojiPickerPopoverProps = {
   open: boolean;
@@ -16,6 +21,10 @@ type EmojiPickerPopoverProps = {
   className?: string;
 };
 
+/**
+ * Portals to document.body so overflow:hidden ancestors (thread GlassPanel,
+ * message list, profile rail) cannot clip the picker into a thin strip.
+ */
 export function EmojiPickerPopover({
   open,
   onClose,
@@ -23,7 +32,19 @@ export function EmojiPickerPopover({
   align = "start",
   className,
 }: EmojiPickerPopoverProps) {
+  const anchorRef = useRef<HTMLDivElement>(null);
+  const pickerShellRef = useRef<HTMLDivElement>(null);
+  const [mounted, setMounted] = useState(false);
   const [theme, setTheme] = useState<"light" | "dark" | "auto">("auto");
+  const [coords, setCoords] = useState<{ top: number; left: number } | null>(
+    null,
+  );
+
+  useEmojiMartScrollbarFix(pickerShellRef, open);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -40,38 +61,100 @@ export function EmojiPickerPopover({
     return () => observer.disconnect();
   }, [open]);
 
-  if (!open) return null;
+  useLayoutEffect(() => {
+    if (!open) {
+      setCoords(null);
+      return;
+    }
+
+    function place() {
+      const anchor = anchorRef.current;
+      if (!anchor) return;
+      const rect = anchor.getBoundingClientRect();
+      const width = Math.min(PICKER_WIDTH, window.innerWidth - 16);
+      const height = Math.min(PICKER_HEIGHT, window.innerHeight - 16);
+
+      let left =
+        align === "end" ? rect.right - width : rect.left;
+      left = Math.max(8, Math.min(left, window.innerWidth - width - 8));
+
+      let top = rect.top - height - 8;
+      if (top < 8) {
+        top = Math.min(rect.bottom + 8, window.innerHeight - height - 8);
+      }
+
+      setCoords({ top, left });
+    }
+
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [open, align]);
+
+  useEffect(() => {
+    if (!open) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
 
   return (
     <>
-      <button
-        type="button"
-        aria-hidden
-        tabIndex={-1}
-        className="fixed inset-0 z-40 cursor-default"
-        onClick={onClose}
-      />
+      {/* Sizes to the relative trigger wrapper for anchor measurement */}
       <div
-        className={cn(
-          "absolute bottom-full z-50 mb-2 overflow-hidden rounded-2xl border border-accent-soft shadow-[var(--shadow-lift)]",
-          align === "end" ? "right-0" : "left-0",
-          className,
+        ref={anchorRef}
+        className="pointer-events-none absolute inset-0"
+        aria-hidden
+      />
+
+      {mounted &&
+        open &&
+        coords &&
+        createPortal(
+          <div className="contents" role="presentation">
+            <button
+              type="button"
+              aria-label="Close emoji picker"
+              className="fixed inset-0 z-[70] cursor-default bg-transparent"
+              onClick={onClose}
+            />
+            <div
+              ref={pickerShellRef}
+              className={cn(
+                "fixed z-[71] overflow-hidden rounded-2xl border border-accent-soft bg-surface shadow-[var(--shadow-lift)]",
+                className,
+              )}
+              style={{
+                top: coords.top,
+                left: coords.left,
+                width: Math.min(PICKER_WIDTH, window.innerWidth - 16),
+              }}
+            >
+              <Picker
+                data={data}
+                theme={theme}
+                dynamicWidth
+                onEmojiSelect={(emoji: { native: string }) => {
+                  onSelect(emoji.native);
+                  recordRecentEmoji(emoji.native);
+                  onClose();
+                }}
+                previewPosition="none"
+                skinTonePosition="search"
+                maxFrequentRows={2}
+                perLine={8}
+                locale="en"
+              />
+            </div>
+          </div>,
+          document.body,
         )}
-      >
-        <Picker
-          data={data}
-          theme={theme}
-          onEmojiSelect={(emoji: { native: string }) => {
-            onSelect(emoji.native);
-            recordRecentEmoji(emoji.native);
-            onClose();
-          }}
-          previewPosition="none"
-          skinTonePosition="search"
-          maxFrequentRows={2}
-          locale="en"
-        />
-      </div>
     </>
   );
 }

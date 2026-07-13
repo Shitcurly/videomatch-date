@@ -8,6 +8,7 @@ export type MessageSentPayload = {
   conversation_id: number;
   user_id: number;
   body: string;
+  payload?: Record<string, unknown> | null;
   type: string;
   created_at: string;
   meet_link?: Message["meet_link"];
@@ -56,6 +57,7 @@ export function messageFromBroadcast(
     client_message_id: payload.client_message_id ?? null,
     user_id: payload.user_id,
     body: payload.body,
+    payload: payload.payload ?? null,
     type: payload.type,
     is_mine: payload.user_id === currentUserId,
     read_at: null,
@@ -77,6 +79,7 @@ export function messageToSentPayload(
     conversation_id: conversationId,
     user_id: message.user_id,
     body: message.body,
+    payload: message.payload ?? null,
     type: message.type,
     created_at: message.created_at,
     meet_link: message.meet_link,

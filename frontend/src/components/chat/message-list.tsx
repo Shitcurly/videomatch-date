@@ -7,10 +7,6 @@ import { MessageActionSheet } from "@/components/chat/message-action-sheet";
 import { MessageBubble } from "@/components/chat/message-bubble";
 import { MessageEditForm } from "@/components/chat/message-edit-form";
 import { MessageReactions } from "@/components/chat/message-reactions";
-import {
-  ThreadTimelineScrubber,
-  timelineDaysFromGroups,
-} from "@/components/chat/thread-timeline-scrubber";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import {
   formatMessageTime,
@@ -83,7 +79,6 @@ export function MessageList({
   const internalScrollRef = useRef<HTMLDivElement>(null);
   const containerRef = scrollRef ?? internalScrollRef;
   const messageGroups = groupMessagesByDay(messages);
-  const timelineDays = timelineDaysFromGroups(messageGroups);
   const [actionMessage, setActionMessage] = useState<Message | null>(null);
   const [activeMessageId, setActiveMessageId] = useState<number | null>(null);
   const [nearBottom, setNearBottom] = useState(true);
@@ -211,13 +206,8 @@ export function MessageList({
     }
   }, [messages, stickToBottomToken, scrollToLatest]);
 
-  const jumpToDay = useCallback((dayId: string) => {
-    const el = containerRef.current?.querySelector(`[data-day-id="${dayId}"]`);
-    el?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [containerRef]);
-
   return (
-    <div className="group/thread relative flex min-h-0 flex-1 flex-col">
+    <div className="relative flex min-h-0 flex-1 flex-col">
       <div
         ref={containerRef}
         onScroll={handleScroll}
@@ -234,10 +224,9 @@ export function MessageList({
           </p>
         )}
 
-        {messageGroups.map((group, groupIndex) => {
-          const dayId = `day-${groupIndex}`;
+        {messageGroups.map((group) => {
           return (
-            <div key={group.label} data-day-id={dayId}>
+            <div key={group.label}>
               <div className="mb-4 flex items-center gap-3">
                 <span className="h-px flex-1 bg-accent-soft/50" aria-hidden />
                 <span className="rounded-full bg-accent-soft/40 px-3 py-1 text-[11px] font-medium text-ink-muted">
@@ -349,7 +338,7 @@ export function MessageList({
                           {editingMessageId !== m.id && (
                             <div
                               className={cn(
-                                "absolute top-1/2 z-10 -translate-y-1/2",
+                                "absolute top-1/2 z-20 -translate-y-1/2",
                                 m.is_mine
                                   ? "right-full mr-1"
                                   : "left-full ml-1",
@@ -428,12 +417,6 @@ export function MessageList({
           />
         )}
       </div>
-
-      <ThreadTimelineScrubber
-        days={timelineDays}
-        visible={!nearBottom}
-        onJump={jumpToDay}
-      />
 
       <JumpToLatest
         visible={!nearBottom}

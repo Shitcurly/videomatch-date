@@ -41,4 +41,8 @@ return [
         'calendar_enabled' => (bool) env('GOOGLE_CALENDAR_ENABLED', false),
     ],
 
+    'giphy' => [
+        'key' => env('GIPHY_API_KEY'),
+    ],
+
 ];

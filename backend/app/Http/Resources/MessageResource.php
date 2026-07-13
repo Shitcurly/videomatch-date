@@ -25,6 +25,7 @@ class MessageResource extends JsonResource
             'client_message_id' => $this->client_message_id,
             'user_id' => $this->user_id,
             'body' => $this->deleted_at ? '' : $this->body,
+            'payload' => $this->deleted_at ? null : $this->payload,
             'type' => $this->type,
             'is_mine' => $isMine,
             'read_at' => $this->read_at?->toIso8601String(),

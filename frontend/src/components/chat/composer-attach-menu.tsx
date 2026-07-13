@@ -50,7 +50,7 @@ export function ComposerAttachMenu({
   ] as const;
 
   return (
-    <div className="relative shrink-0" ref={menuRef}>
+    <div className="relative shrink-0 self-end" ref={menuRef}>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}

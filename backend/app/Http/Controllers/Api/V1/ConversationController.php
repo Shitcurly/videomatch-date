@@ -16,8 +16,10 @@ use App\Models\Message;
 use App\Services\HeuristicContentModerationService;
 use App\Services\InAppNotificationService;
 use App\Services\SafetyService;
+use App\Support\ChatHtmlSanitizer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class ConversationController extends Controller
 {
@@ -180,10 +182,58 @@ class ConversationController extends Controller
         }
 
         $data = $request->validate([
-            'body' => ['required', 'string', 'max:2000'],
+            'type' => ['nullable', 'string', Rule::in(['text', 'rich_text', 'gif'])],
+            'body' => ['nullable', 'string', 'max:10000'],
+            'payload' => ['nullable', 'array'],
             'reply_to_message_id' => ['nullable', 'integer'],
             'client_message_id' => ['nullable', 'uuid'],
         ]);
+
+        $type = $data['type'] ?? 'text';
+        $payload = $data['payload'] ?? null;
+        $body = trim((string) ($data['body'] ?? ''));
+
+        if ($type === 'rich_text') {
+            $html = ChatHtmlSanitizer::sanitize($body);
+            $plain = ChatHtmlSanitizer::toPlainText($html);
+            if ($plain === '') {
+                return response()->json(['message' => 'Message cannot be empty.'], 422);
+            }
+            if (mb_strlen($plain) > 2000) {
+                return response()->json(['message' => 'Message is too long.'], 422);
+            }
+            $body = $html;
+            $payload = ['html' => $html, 'plain' => $plain];
+        } elseif ($type === 'gif') {
+            $gif = is_array($payload) ? $payload : [];
+            foreach (['id', 'url', 'preview_url', 'title'] as $key) {
+                if (empty($gif[$key]) || ! is_string($gif[$key])) {
+                    return response()->json(['message' => 'Invalid GIF payload.'], 422);
+                }
+            }
+            if (! str_starts_with($gif['url'], 'https://') || ! str_starts_with($gif['preview_url'], 'https://')) {
+                return response()->json(['message' => 'Invalid GIF URL.'], 422);
+            }
+            $payload = [
+                'id' => $gif['id'],
+                'title' => mb_substr($gif['title'], 0, 200),
+                'url' => $gif['url'],
+                'preview_url' => $gif['preview_url'],
+                'width' => (int) ($gif['width'] ?? 0),
+                'height' => (int) ($gif['height'] ?? 0),
+                'provider' => 'giphy',
+            ];
+            $body = $payload['title'] !== '' ? $payload['title'] : 'GIF';
+        } else {
+            $type = 'text';
+            if ($body === '') {
+                return response()->json(['message' => 'Message cannot be empty.'], 422);
+            }
+            if (mb_strlen($body) > 2000) {
+                return response()->json(['message' => 'Message is too long.'], 422);
+            }
+            $payload = null;
+        }
 
         $userId = $request->user()->id;
 
@@ -205,8 +255,9 @@ class ConversationController extends Controller
             'conversation_id' => $conversation->id,
             'client_message_id' => $data['client_message_id'] ?? null,
             'user_id' => $userId,
-            'body' => $data['body'],
-            'type' => 'text',
+            'body' => $body,
+            'payload' => $payload,
+            'type' => $type,
             'reply_to_message_id' => $this->resolveReplyTo(
                 $conversation,
                 $data['reply_to_message_id'] ?? null,
@@ -223,11 +274,17 @@ class ConversationController extends Controller
             app(HeuristicContentModerationService::class)->scanMessage($message);
         });
 
+        $notifyBody = match ($type) {
+            'gif' => 'Sent a GIF',
+            'rich_text' => ChatHtmlSanitizer::toPlainText($body),
+            default => $body,
+        };
+
         $this->notifications->sendToId(
             $recipientId,
             'message',
             'New message',
-            $message->body,
+            $notifyBody,
             "/messages/{$conversation->id}",
             ['conversation_id' => $conversation->id],
         );
@@ -327,7 +384,7 @@ class ConversationController extends Controller
         }
 
         $data = $request->validate([
-            'body' => ['required', 'string', 'max:2000'],
+            'body' => ['required', 'string', 'max:10000'],
         ]);
 
         $message = $conversation->messages()->whereKey($messageId)->firstOrFail();
@@ -336,10 +393,23 @@ class ConversationController extends Controller
             return response()->json(['message' => 'This message can no longer be edited.'], 403);
         }
 
-        $message->update([
-            'body' => $data['body'],
-            'edited_at' => now(),
-        ]);
+        if ($message->type === 'rich_text') {
+            $html = ChatHtmlSanitizer::sanitize($data['body']);
+            $plain = ChatHtmlSanitizer::toPlainText($html);
+            if ($plain === '') {
+                return response()->json(['message' => 'Message cannot be empty.'], 422);
+            }
+            $message->update([
+                'body' => $html,
+                'payload' => ['html' => $html, 'plain' => $plain],
+                'edited_at' => now(),
+            ]);
+        } else {
+            $message->update([
+                'body' => $data['body'],
+                'edited_at' => now(),
+            ]);
+        }
 
         broadcast(new MessageUpdated($message->fresh()));
 

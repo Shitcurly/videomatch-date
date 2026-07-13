@@ -434,16 +434,66 @@ export const api = {
   sendMessage: (
     id: number,
     body: string,
-    opts?: { replyToMessageId?: number; clientMessageId?: string },
+    opts?: {
+      replyToMessageId?: number;
+      clientMessageId?: string;
+      type?: "text" | "rich_text" | "gif";
+      payload?: Record<string, unknown> | null;
+    },
   ) =>
     request<{ data: Message }>(`/api/v1/conversations/${id}/messages`, {
       method: "POST",
       body: JSON.stringify({
         body,
+        type: opts?.type ?? "text",
+        payload: opts?.payload ?? null,
         reply_to_message_id: opts?.replyToMessageId ?? null,
         client_message_id: opts?.clientMessageId ?? null,
       }),
     }),
+  trendingGiphy: (opts?: { offset?: number; limit?: number }) => {
+    const q = new URLSearchParams();
+    if (opts?.offset != null) q.set("offset", String(opts.offset));
+    if (opts?.limit != null) q.set("limit", String(opts.limit));
+    const query = q.toString() ? `?${q.toString()}` : "";
+    return request<{
+      data: Array<{
+        id: string;
+        title: string;
+        preview_url: string;
+        url: string;
+        width: number;
+        height: number;
+      }>;
+      meta?: {
+        offset: number;
+        total_count: number;
+        count: number;
+        source?: string;
+      };
+    }>(`/api/v1/giphy/trending${query}`);
+  },
+  searchGiphy: (opts: { q: string; offset?: number; limit?: number }) => {
+    const q = new URLSearchParams({ q: opts.q });
+    if (opts.offset != null) q.set("offset", String(opts.offset));
+    if (opts.limit != null) q.set("limit", String(opts.limit));
+    return request<{
+      data: Array<{
+        id: string;
+        title: string;
+        preview_url: string;
+        url: string;
+        width: number;
+        height: number;
+      }>;
+      meta?: {
+        offset: number;
+        total_count: number;
+        count: number;
+        source?: string;
+      };
+    }>(`/api/v1/giphy/search?${q.toString()}`);
+  },
   updateMessage: (conversationId: number, messageId: number, body: string) =>
     request<{ data: Message }>(
       `/api/v1/conversations/${conversationId}/messages/${messageId}`,
@@ -710,6 +760,7 @@ export type Message = {
   client_message_id?: string | null;
   user_id: number;
   body: string;
+  payload?: Record<string, unknown> | null;
   type: string;
   is_mine: boolean;
   read_at: string | null;

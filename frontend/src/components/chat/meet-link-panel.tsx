@@ -117,22 +117,30 @@ export function MeetLinkPanel({
           />
         </div>
 
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div
+          className={cn(
+            "flex min-w-0 flex-col gap-2",
+            !embedded && "sm:flex-row sm:items-center",
+          )}
+        >
           <Select
             size="sm"
             value={expiresIn}
             onChange={setExpiresIn}
             options={EXPIRE_OPTIONS}
             disabled={disabled || busy}
-            className="flex-1"
+            className="min-w-0 w-full flex-1"
             aria-label="Link expires in"
           />
           <Button
-            className="min-h-11 w-full shrink-0 sm:w-auto"
+            className={cn(
+              "min-h-11 w-full shrink-0",
+              !embedded && "sm:w-auto",
+            )}
             disabled={disabled || busy}
             onClick={() => void shareLink()}
           >
-            {busy ? "Sharing…" : "Share in chat"}
+            {busy ? "Sharing…" : embedded ? "Share" : "Share in chat"}
           </Button>
         </div>
       </div>

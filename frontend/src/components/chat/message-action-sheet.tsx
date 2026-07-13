@@ -1,12 +1,13 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import data from "@emoji-mart/data";
 import { Copy, Pencil, Reply, SmilePlus, Trash2 } from "lucide-react";
 import type { Message } from "@/lib/api";
 import { recordRecentEmoji } from "@/lib/emoji-storage";
 import { canDeleteMessage, canEditMessage } from "@/lib/message-actions";
+import { useEmojiMartScrollbarFix } from "@/hooks/use-emoji-mart-scrollbar-fix";
 
 const Picker = dynamic(() => import("@emoji-mart/react"), { ssr: false });
 
@@ -33,6 +34,8 @@ export function MessageActionSheet({
   onDelete?: () => void;
 }) {
   const [showPicker, setShowPicker] = useState(false);
+  const pickerShellRef = useRef<HTMLDivElement>(null);
+  useEmojiMartScrollbarFix(pickerShellRef, showPicker);
   const theme =
     typeof document !== "undefined" &&
     document.documentElement.getAttribute("data-theme") === "dark"
@@ -121,10 +124,14 @@ export function MessageActionSheet({
         </div>
 
         {showPicker && (
-          <div className="mt-4 overflow-hidden rounded-2xl border border-accent-soft">
+          <div
+            ref={pickerShellRef}
+            className="mt-4 overflow-hidden rounded-2xl border border-accent-soft"
+          >
             <Picker
               data={data}
               theme={theme}
+              dynamicWidth
               onEmojiSelect={(emoji: { native: string }) => {
                 onReact(emoji.native);
                 recordRecentEmoji(emoji.native);

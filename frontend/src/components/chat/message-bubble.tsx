@@ -1,7 +1,12 @@
 "use client";
 
+import { GifMessage } from "@/components/chat/gif-message";
 import { MeetLinkMessage } from "@/components/chat/meet-link-message";
 import { MessageDeliveryTicks } from "@/components/chat/message-delivery-ticks";
+import { RichMessageBody } from "@/components/chat/rich-message-body";
+import { StickerMessage } from "@/components/chat/sticker-message";
+import type { GifContent, StickerContent } from "@/lib/chat-content";
+import { gifFromGiphyUrl, isSoloGiphyUrl } from "@/lib/parse-giphy-url";
 import { cn } from "@/lib/utils";
 import type { Message } from "@/lib/api";
 import { isFailedMessage, isPendingMessage } from "@/lib/chat-message";
@@ -62,8 +67,6 @@ export function MessageBubble({
 
   const hasMeta = !!receiptNode || !!m.edited_at;
 
-  // Inline meta (edited + delivery ticks) that sits at the end of the last text
-  // line instead of dropping onto its own row below the message.
   const meta = hasMeta ? (
     <span
       className={cn(
@@ -84,6 +87,28 @@ export function MessageBubble({
       <div className="w-[min(100%,20rem)] max-w-full">
         <ReplyQuote message={m} />
         <MeetLinkMessage message={m} className="w-full max-w-none" />
+        {meta && <div className="mt-1 flex justify-end">{meta}</div>}
+      </div>
+    );
+  }
+
+  if (m.type === "gif" && m.payload) {
+    const gif = m.payload as unknown as GifContent;
+    return (
+      <div className={cn("max-w-[280px]", pendingStyle, failedStyle)}>
+        <ReplyQuote message={m} />
+        <GifMessage gif={gif} />
+        {meta && <div className="mt-1 flex justify-end">{meta}</div>}
+      </div>
+    );
+  }
+
+  if (m.type === "sticker" && m.payload) {
+    const sticker = m.payload as unknown as StickerContent;
+    return (
+      <div className={cn(pendingStyle, failedStyle)}>
+        <ReplyQuote message={m} />
+        <StickerMessage sticker={sticker} />
         {meta && <div className="mt-1 flex justify-end">{meta}</div>}
       </div>
     );
@@ -171,6 +196,26 @@ export function MessageBubble({
     );
   }
 
+  // Pasted Giphy share links (even if stored as plain text) render as GIFs.
+  if (
+    (m.type === "text" || m.type === "rich_text") &&
+    m.body &&
+    isSoloGiphyUrl(m.body)
+  ) {
+    const gif = gifFromGiphyUrl(m.body);
+    if (gif) {
+      return (
+        <div className={cn("max-w-[280px]", pendingStyle, failedStyle)}>
+          <ReplyQuote message={m} />
+          <GifMessage gif={gif} />
+          {meta && <div className="mt-1 flex justify-end">{meta}</div>}
+        </div>
+      );
+    }
+  }
+
+  const isRich = m.type === "rich_text";
+
   return (
     <div
       className={cn(
@@ -187,7 +232,11 @@ export function MessageBubble({
     >
       <ReplyQuote message={m} />
       <div className="flex flex-wrap items-end gap-x-1">
-        <p className="min-w-0 whitespace-pre-wrap break-words">{m.body}</p>
+        {isRich ? (
+          <RichMessageBody html={m.body} className="min-w-0" />
+        ) : (
+          <p className="min-w-0 whitespace-pre-wrap break-words">{m.body}</p>
+        )}
         {meta}
       </div>
     </div>

@@ -22,13 +22,18 @@ export function createOptimisticMessage(
   userId: number,
   replyTo?: MessageReplyContext | null,
   clientMessageId?: string,
+  opts?: {
+    type?: string;
+    payload?: Record<string, unknown> | null;
+  },
 ): ClientMessage {
   return {
     id: nextTempMessageId(),
     client_message_id: clientMessageId ?? createClientMessageId(),
     user_id: userId,
     body,
-    type: "text",
+    payload: opts?.payload ?? null,
+    type: opts?.type ?? "text",
     is_mine: true,
     read_at: null,
     created_at: new Date().toISOString(),

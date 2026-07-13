@@ -21,6 +21,7 @@ use App\Http\Controllers\Api\V1\PaymentConfigController;
 use App\Http\Controllers\Api\V1\ConversationController;
 use App\Http\Controllers\Api\V1\DiscoverController;
 use App\Http\Controllers\Api\V1\EmailVerificationController;
+use App\Http\Controllers\Api\V1\GiphyController;
 use App\Http\Controllers\Api\V1\IntroReelController;
 use App\Http\Controllers\Api\V1\MatchController;
 use App\Http\Controllers\Api\V1\MeetLinkController;
@@ -151,6 +152,10 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/conversations/{id}', [ConversationController::class, 'show']);
         Route::get('/conversations/{id}/messages', [ConversationController::class, 'messages']);
         Route::post('/conversations/{id}/messages', [ConversationController::class, 'send'])
+            ->middleware('throttle:interactions');
+        Route::get('/giphy/trending', [GiphyController::class, 'trending'])
+            ->middleware('throttle:interactions');
+        Route::get('/giphy/search', [GiphyController::class, 'search'])
             ->middleware('throttle:interactions');
         Route::post('/conversations/{id}/read', [ConversationController::class, 'markRead']);
         Route::post('/conversations/{id}/attachments', [ConversationController::class, 'sendAttachment'])

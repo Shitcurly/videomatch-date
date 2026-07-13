@@ -39,6 +39,7 @@ import { useEchoConnection } from "@/hooks/use-echo-connection";
 import { useChatRealtime } from "@/providers/chat-realtime-provider";
 import { usePresence } from "@/providers/presence-provider";
 import { readThreadCache, writeThreadCache } from "@/lib/chat-thread-cache";
+import { gifFromGiphyUrl, isSoloGiphyUrl } from "@/lib/parse-giphy-url";
 import { cn } from "@/lib/utils";
 
 const INITIAL_THREAD_LIMIT = 35;
@@ -536,8 +537,19 @@ export function MessagesThread({
   }, [pollNewMessages, refreshBlockStatus]);
 
   const sendMessage = useCallback(
-    async (text: string, replyToId?: number) => {
-      if (!text.trim() || detail?.closed_at || !currentUserId) return;
+    async (
+      text: string,
+      replyToId?: number,
+      opts?: {
+        type?: "text" | "rich_text" | "gif";
+        payload?: Record<string, unknown> | null;
+      },
+    ) => {
+      if (detail?.closed_at || !currentUserId) return;
+      const type = opts?.type ?? "text";
+      if (type === "text" || type === "rich_text") {
+        if (!text.trim()) return;
+      }
 
       const safeReply = replyingTo;
       const replyContext = safeReply
@@ -547,7 +559,15 @@ export function MessagesThread({
             type: safeReply.type,
             preview:
               safeReply.body ||
-              (safeReply.type === "image" ? "📷 Photo" : "🎤 Voice message"),
+              (safeReply.type === "image"
+                ? "📷 Photo"
+                : safeReply.type === "voice"
+                  ? "🎤 Voice message"
+                  : safeReply.type === "gif"
+                    ? "GIF"
+                    : safeReply.type === "sticker"
+                      ? "Sticker"
+                      : "Message"),
           }
         : null;
 
@@ -555,11 +575,15 @@ export function MessagesThread({
         text,
         currentUserId,
         replyContext,
+        undefined,
+        { type, payload: opts?.payload ?? null },
       );
       seenMessageIdsRef.current.add(optimistic.id);
       setMessages((prev) => [...prev, optimistic]);
       setStickToBottomToken((n) => n + 1);
-      setBody("");
+      if (type === "text" || type === "rich_text") {
+        setBody("");
+      }
       const savedReply = safeReply;
       setReplyingTo(null);
       setError(null);
@@ -568,19 +592,25 @@ export function MessagesThread({
         const res = await api.sendMessage(conversationId, text, {
           replyToMessageId: safeReply?.id ?? replyToId,
           clientMessageId: optimistic.client_message_id ?? undefined,
+          type,
+          payload: opts?.payload ?? null,
         });
         reconcileMessage(res.data);
         dispatchChatMessage(messageToSentPayload(res.data, conversationId));
         void refreshBlockStatus();
-        clearDraft(conversationId);
+        if (type === "text" || type === "rich_text") {
+          clearDraft(conversationId);
+        }
       } catch (e) {
         setMessages((prev) =>
           prev.map((m) =>
             m.id === optimistic.id ? { ...m, delivery_status: "failed" } : m,
           ),
         );
-        setBody(text);
-        setReplyingTo(savedReply);
+        if (type === "text" || type === "rich_text") {
+          setBody(text);
+          setReplyingTo(savedReply);
+        }
         setError(e instanceof ApiError ? e.message : "Send failed");
       }
     },
@@ -592,19 +622,82 @@ export function MessagesThread({
     if (!msg) return;
     setSending(true);
     try {
-      await sendMessage(msg, replyingTo?.id);
+      const plain = msg.replace(/<[^>]+>/g, "").trim() || msg;
+      const giphy = gifFromGiphyUrl(plain);
+      if (giphy && isSoloGiphyUrl(plain)) {
+        setBody("");
+        clearDraft(conversationId);
+        await sendMessage(giphy.title || "GIF", replyingTo?.id, {
+          type: "gif",
+          payload: giphy,
+        });
+        return;
+      }
+      const looksHtml = /<\/?[a-z][\s\S]*>/i.test(msg);
+      if (looksHtml && msg !== plain) {
+        await sendMessage(msg, replyingTo?.id, { type: "rich_text" });
+      } else {
+        await sendMessage(plain, replyingTo?.id, { type: "text" });
+      }
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function sendRich(html: string, plain: string) {
+    setSending(true);
+    try {
+      const giphy = gifFromGiphyUrl(plain || html);
+      if (giphy && isSoloGiphyUrl(plain || html)) {
+        setBody("");
+        clearDraft(conversationId);
+        await sendMessage(giphy.title || "GIF", replyingTo?.id, {
+          type: "gif",
+          payload: giphy,
+        });
+        return;
+      }
+      await sendMessage(html, replyingTo?.id, { type: "rich_text" });
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function sendGif(gif: {
+    id: string;
+    title: string;
+    url: string;
+    preview_url: string;
+    width: number;
+    height: number;
+    provider: "giphy";
+  }) {
+    setSending(true);
+    try {
+      await sendMessage(gif.title || "GIF", replyingTo?.id, {
+        type: "gif",
+        payload: gif,
+      });
     } finally {
       setSending(false);
     }
   }
 
   async function retryMessage(failed: ClientMessage) {
-    if (!failed.body) return;
+    if (
+      failed.type !== "gif" &&
+      !failed.body
+    ) {
+      return;
+    }
     setMessages((prev) => prev.filter((m) => m.id !== failed.id));
     seenMessageIdsRef.current.delete(failed.id);
     setSending(true);
     try {
-      await sendMessage(failed.body, failed.reply_to?.id);
+      await sendMessage(failed.body || "Message", failed.reply_to?.id, {
+        type: (failed.type as "text" | "rich_text" | "gif") || "text",
+        payload: failed.payload ?? null,
+      });
     } finally {
       setSending(false);
     }
@@ -788,6 +881,8 @@ export function MessagesThread({
               onBodyChange={setBody}
               onTyping={notifyTyping}
               onSend={() => void send()}
+              onSendRich={(html, plain) => void sendRich(html, plain)}
+              onSendGif={(gif) => void sendGif(gif)}
               onUpload={(file) => void uploadAttachment(file)}
               onVideoChat={() => setVideoOpen(true)}
               replyingTo={replyingTo}
@@ -805,7 +900,8 @@ export function MessagesThread({
         <ConversationContextRail
           detail={detail}
           conversationId={conversationId}
-          className="hidden w-[280px] shrink-0 xl:flex"
+          className="hidden w-[min(100%,20rem)] max-w-[20rem] shrink-0 xl:flex"
+          onClose={() => setContextRailOpen(false)}
           onMeetShared={() => void loadThreadInitial()}
         />
       )}

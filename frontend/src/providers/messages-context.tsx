@@ -50,6 +50,11 @@ function previewFromPayload(payload: MessageSentPayload): string {
   if (payload.type === "image") return "📷 Photo";
   if (payload.type === "voice") return "🎤 Voice message";
   if (payload.type === "meet_link") return "Shared a Google Meet link";
+  if (payload.type === "gif") return "GIF";
+  if (payload.type === "sticker") return "Sticker";
+  if (payload.type === "rich_text") {
+    return payload.body.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() || "Message";
+  }
   return payload.body;
 }
 

@@ -1,24 +1,29 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Send, Smile, X } from "lucide-react";
 import { ComposerAttachMenu } from "@/components/chat/composer-attach-menu";
-import { EmojiPickerPopover } from "@/components/chat/emoji-picker-popover";
 import {
-  applyEmojiAutocomplete,
-  detectEmojiQuery,
-  EmojiAutocomplete,
-} from "@/components/chat/emoji-autocomplete";
+  ExpressionPanel,
+  type ExpressionTab,
+} from "@/components/chat/expression-panel";
+import {
+  buildSendBodyFromEditor,
+  RichTextEditor,
+  type RichTextEditorHandle,
+} from "@/components/chat/rich-text-editor";
 import { VoiceRecorder } from "@/components/chat/voice-recorder";
-import { searchEmojiShortcodes } from "@/lib/emoji-search";
-import { Button } from "@/components/ui/button";
+import type { GifContent } from "@/lib/chat-content";
 import type { Message } from "@/lib/api";
+import { cn } from "@/lib/utils";
 
 type ThreadComposerProps = {
   body: string;
   onBodyChange: (value: string) => void;
   onTyping: () => void;
   onSend: () => void;
+  onSendRich?: (html: string, plain: string) => void;
+  onSendGif?: (gif: GifContent) => void;
   onUpload: (file: File) => void;
   onVideoChat: () => void;
   replyingTo: Message | null;
@@ -29,14 +34,13 @@ type ThreadComposerProps = {
   error: string | null;
 };
 
-const MAX_LINES = 6;
-const LINE_HEIGHT_PX = 22;
-
 export function ThreadComposer({
   body,
   onBodyChange,
   onTyping,
   onSend,
+  onSendRich,
+  onSendGif,
   onUpload,
   onVideoChat,
   replyingTo,
@@ -47,71 +51,33 @@ export function ThreadComposer({
   error,
 }: ThreadComposerProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const expressAnchorRef = useRef<HTMLButtonElement>(null);
+  const editorRef = useRef<RichTextEditorHandle>(null);
   const [voiceMode, setVoiceMode] = useState(false);
-  const [caret, setCaret] = useState(0);
-  const [emojiOpen, setEmojiOpen] = useState(false);
-
-  const resizeTextarea = useCallback(() => {
-    const el = textareaRef.current;
-    if (!el) return;
-    el.style.height = "auto";
-    const maxHeight = LINE_HEIGHT_PX * MAX_LINES + 20;
-    el.style.height = `${Math.min(el.scrollHeight, maxHeight)}px`;
-  }, []);
-
-  useEffect(() => {
-    resizeTextarea();
-  }, [body, resizeTextarea]);
-
-  useEffect(() => {
-    if (replyingTo) {
-      textareaRef.current?.focus();
-    }
-  }, [replyingTo]);
-
-  const applyEmojiPick = useCallback(
-    (native: string, start: number, end: number) => {
-      const { value, caret: nextCaret } = applyEmojiAutocomplete(
-        body,
-        native,
-        start,
-        end,
-      );
-      onBodyChange(value);
-      requestAnimationFrame(() => {
-        const el = textareaRef.current;
-        if (!el) return;
-        el.focus();
-        el.setSelectionRange(nextCaret, nextCaret);
-        setCaret(nextCaret);
-      });
-    },
-    [body, onBodyChange],
-  );
-
-  const insertEmoji = useCallback(
-    (emoji: string) => {
-      const el = textareaRef.current;
-      const start = el?.selectionStart ?? body.length;
-      const end = el?.selectionEnd ?? body.length;
-      const next = body.slice(0, start) + emoji + body.slice(end);
-      onBodyChange(next);
-      const nextCaret = start + emoji.length;
-      requestAnimationFrame(() => {
-        if (!el) return;
-        el.focus();
-        el.setSelectionRange(nextCaret, nextCaret);
-        setCaret(nextCaret);
-      });
-      setEmojiOpen(false);
-    },
-    [body, onBodyChange],
-  );
+  const [plain, setPlain] = useState("");
+  const [expressionOpen, setExpressionOpen] = useState(false);
+  const [expressionTab, setExpressionTab] = useState<ExpressionTab>("emoji");
+  const [showFormat, setShowFormat] = useState(false);
 
   const replyLabel = replyingTo?.is_mine
     ? "yourself"
     : otherUserName ?? "them";
+
+  const handleSubmit = useCallback(() => {
+    if (sending || uploading) return;
+    const built = buildSendBodyFromEditor(body, plain);
+    if (!built.body.trim() && built.type === "text") return;
+    if (built.type === "rich_text" && onSendRich) {
+      onSendRich(built.body, plain);
+      return;
+    }
+    onSend();
+  }, [body, plain, sending, uploading, onSend, onSendRich]);
+
+  function openExpressions(tab: ExpressionTab) {
+    setExpressionTab(tab);
+    setExpressionOpen(true);
+  }
 
   return (
     <>
@@ -134,7 +100,11 @@ export function ThreadComposer({
                     ? "📷 Photo"
                     : replyingTo.type === "voice"
                       ? "🎤 Voice message"
-                      : replyingTo.body)}
+                      : replyingTo.type === "gif"
+                        ? "GIF"
+                        : replyingTo.type === "sticker"
+                          ? "Sticker"
+                          : replyingTo.body)}
               </p>
             </div>
             <button
@@ -172,10 +142,10 @@ export function ThreadComposer({
         )}
 
         <form
-          className="flex items-end gap-1.5 p-3 sm:gap-2 sm:p-4"
+          className="flex items-end gap-2 p-3 sm:p-4"
           onSubmit={(e) => {
             e.preventDefault();
-            onSend();
+            handleSubmit();
           }}
         >
           <input
@@ -195,96 +165,84 @@ export function ThreadComposer({
             onStartVoice={() => setVoiceMode(true)}
             onVideoChat={onVideoChat}
           />
-          <div className="relative min-w-0 flex-1">
-            <EmojiAutocomplete
-              text={body}
-              caret={caret}
-              onPick={applyEmojiPick}
-            />
-            <textarea
-              ref={textareaRef}
-              value={body}
-              rows={1}
-              onChange={(e) => {
-                onBodyChange(e.target.value);
-                setCaret(e.target.selectionStart);
-                onTyping();
-                resizeTextarea();
-              }}
-              onSelect={(e) => {
-                setCaret(e.currentTarget.selectionStart);
-              }}
-              onKeyDown={(e) => {
-                const el = e.currentTarget;
-                const pos = el.selectionStart;
-                const detected = detectEmojiQuery(body, pos);
-                const suggestions = detected
-                  ? searchEmojiShortcodes(detected.query)
-                  : [];
 
-                if (suggestions.length > 0 && detected) {
-                  if (e.key === "Tab") {
-                    e.preventDefault();
-                    applyEmojiPick(
-                      suggestions[0].native,
-                      detected.start,
-                      pos,
-                    );
-                    return;
-                  }
-                  if (e.key === "Enter" && !e.shiftKey) {
-                    e.preventDefault();
-                    applyEmojiPick(
-                      suggestions[0].native,
-                      detected.start,
-                      pos,
-                    );
-                    return;
-                  }
-                }
-
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  onSend();
-                }
-              }}
-              placeholder={uploading ? "Sending…" : "Message…"}
-              aria-label="Message"
-              className="max-h-[8.5rem] min-h-[2.75rem] w-full resize-none rounded-xl border border-accent-soft bg-canvas px-4 py-2.5 pr-11 text-sm leading-relaxed outline-none transition-colors duration-150 ease-out focus:border-accent focus-visible:ring-2 focus-visible:ring-accent/40"
-            />
-            <div className="absolute right-1.5 bottom-1.5">
+          <div className="relative min-w-0 flex-1 self-end overflow-hidden rounded-xl border border-accent-soft bg-canvas transition-colors duration-150 ease-out focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/40">
+            <div className="flex items-center gap-1 border-b border-accent-soft/50 px-2 py-1">
               <button
                 type="button"
-                onClick={() => setEmojiOpen((v) => !v)}
-                aria-label="Insert emoji"
-                title="Emoji"
-                className="flex h-9 w-9 items-center justify-center rounded-full text-ink-muted transition-colors duration-150 ease-out hover:bg-accent-soft/50 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => setShowFormat((v) => !v)}
+                className={cn(
+                  "rounded-md px-2 py-1 text-[11px] font-medium text-ink-muted hover:bg-accent-soft/40 hover:text-ink",
+                  showFormat && "bg-accent-soft/50 text-ink",
+                )}
+                aria-pressed={showFormat}
+                title="Formatting"
               >
-                <Smile size={18} />
+                Aa
               </button>
-              <EmojiPickerPopover
-                open={emojiOpen}
-                onClose={() => setEmojiOpen(false)}
-                onSelect={insertEmoji}
-                align="end"
-              />
+              <button
+                type="button"
+                ref={expressAnchorRef}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => openExpressions("emoji")}
+                className="rounded-md px-2 py-1 text-[11px] font-medium text-ink-muted hover:bg-accent-soft/40 hover:text-ink"
+                title="Emoji & GIFs"
+              >
+                <Smile size={14} className="inline" /> Express
+              </button>
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => openExpressions("gifs")}
+                className="rounded-md px-2 py-1 text-[11px] font-medium text-ink-muted hover:bg-accent-soft/40 hover:text-ink"
+                title="GIFs"
+              >
+                GIF
+              </button>
             </div>
+
+            <RichTextEditor
+              ref={editorRef}
+              valueHtml={body}
+              onChangeHtml={(html, nextPlain) => {
+                onBodyChange(html);
+                setPlain(nextPlain);
+              }}
+              onTyping={onTyping}
+              onSubmit={handleSubmit}
+              placeholder={uploading ? "Sending…" : "Message…"}
+              disabled={sending || uploading}
+              showToolbar={showFormat}
+            />
           </div>
-          <Button
+
+          <button
             type="submit"
-            size="sm"
-            disabled={sending || uploading || !body.trim()}
-            className="h-11 gap-1 px-3"
+            disabled={sending || uploading || !plain.trim()}
             aria-label="Send message"
             title="Send (Enter)"
+            className="inline-flex h-11 w-11 shrink-0 self-end items-center justify-center rounded-full bg-accent text-[var(--accent-fg,#1a1614)] shadow-[var(--shadow-accent)] transition-all duration-150 ease-out hover:bg-[var(--accent-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:pointer-events-none disabled:opacity-50"
           >
             <Send size={16} />
-          </Button>
+          </button>
         </form>
         <p className="sr-only">
-          Press Enter to send. Press Shift+Enter for a new line.
+          Press Enter to send. Press Shift+Enter for a new line. Use the
+          formatting toolbar for bold, italic, lists, and links.
         </p>
       </div>
+
+      <ExpressionPanel
+        open={expressionOpen}
+        initialTab={expressionTab}
+        anchorRef={expressAnchorRef}
+        onClose={() => setExpressionOpen(false)}
+        onEmoji={(emoji) => {
+          editorRef.current?.insertEmoji(emoji);
+        }}
+        onGif={(gif) => onSendGif?.(gif)}
+      />
     </>
   );
 }
