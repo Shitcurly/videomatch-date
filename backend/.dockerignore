@@ -1,0 +1,22 @@
+# Never bake secrets or local state into the image
+.env
+.env.*
+!.env.example
+
+vendor/
+node_modules/
+
+storage/app/*
+!storage/app/.gitignore
+storage/framework/cache/*
+storage/framework/sessions/*
+storage/framework/views/*
+storage/logs/*
+bootstrap/cache/*.php
+
+tests/
+.phpunit.result.cache
+.git/
+Dockerfile
+docker-compose*.yml
+README.md

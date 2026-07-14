@@ -21,6 +21,15 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->redirectGuestsTo(fn () => null);
 
+        // Behind a reverse proxy (Caddy in the Docker deployment) the app must
+        // trust X-Forwarded-* headers, or request()->secure(), signed URLs, and
+        // the Secure cookie flag all break. Set TRUSTED_PROXIES=* there.
+        if ($proxies = env('TRUSTED_PROXIES')) {
+            $middleware->trustProxies(
+                at: $proxies === '*' ? '*' : array_map('trim', explode(',', $proxies)),
+            );
+        }
+
         $middleware->alias([
             'admin.key' => \App\Http\Middleware\EnsureAdminApiKey::class,
             'admin.access' => \App\Http\Middleware\EnsureAdminAccess::class,

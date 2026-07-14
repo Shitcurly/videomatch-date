@@ -1,0 +1,8 @@
+node_modules/
+.next/
+tsconfig.tsbuildinfo
+.env*
+!.env.local.example
+Dockerfile
+README.md
+.git/

@@ -7,3 +7,4 @@ vendor/
 frontend/.next/
 docs/
 backend/storage/*.key
+photo_modraion

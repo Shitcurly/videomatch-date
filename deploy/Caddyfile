@@ -1,0 +1,40 @@
+# VideoMatch edge proxy.
+#
+# SITE_ADDRESS controls TLS:
+#   SITE_ADDRESS=example.com   → Caddy provisions Let's Encrypt automatically
+#   SITE_ADDRESS=:80           → plain HTTP (IP-only / testing)
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	# ── Laravel API, broadcasting auth, health ────────────────────────────
+	# Everything routes to the front controller inside the php-fpm container;
+	# no files need to exist in this container.
+	@laravel path /api/* /broadcasting/* /up
+	handle @laravel {
+		rewrite * /index.php
+		reverse_proxy backend:9000 {
+			transport fastcgi {
+				root /var/www/public
+				split .php
+			}
+		}
+	}
+
+	# ── User uploads (Laravel public disk, shared volume) ─────────────────
+	handle_path /storage/* {
+		root * /srv/storage/public
+		file_server
+		header Cache-Control "public, max-age=86400"
+	}
+
+	# ── Reverb websockets (ws path is /app/{key}; REST publish is /apps) ──
+	@reverb path /app/* /apps/*
+	handle @reverb {
+		reverse_proxy reverb:8080
+	}
+
+	# ── Everything else → Next.js ─────────────────────────────────────────
+	handle {
+		reverse_proxy frontend:3000
+	}
+}

@@ -29,7 +29,26 @@
       "Bash(ls frontend/src/providers/)",
       "Bash(ls frontend/src/hooks/)",
       "Bash(ls frontend/src/lib/)",
-      "Bash(cat frontend/next.config.ts)"
+      "Bash(cat frontend/next.config.ts)",
+      "Bash(grep -v \"//\")",
+      "Bash(grep -n \"^use \\\\|use Illuminate\\\\\\\\\\\\\\\\Support\\\\\\\\\\\\\\\\Facades\\\\\\\\\\\\\\\\Storage\" backend/app/Http/Controllers/Api/V1/AuthController.php)",
+      "Bash(git checkout *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(node -e ' *)",
+      "Bash(node \"C:/Users/Coach/AppData/Local/Temp/claude/e--vmatch-vmatch-update/a0ecdc8f-4c1c-4589-ac1f-26391d7d35ac/scratchpad/triage.mjs\")",
+      "Bash(sed -n '/export type UserMatch/,/^};/p' src/lib/api.ts)",
+      "Bash(sed -n '/export type DiscoverProfile/,/^};/p' src/lib/api.ts)",
+      "Bash(grep -n \"API_URL\\\\|fetch\\(\\\\`\\\\|baseUrl\\\\|request<\" src/lib/api.ts)",
+      "Bash(cat bootstrap/app.php; echo \"=== composer scripts ===\"; sed -n '/\"scripts\"/,$p' composer.json; echo \"=== media-url ===\"; sed -n '25,55p' ../frontend/src/lib/media-url.ts)",
+      "Bash(bash -n /e/vmatch/vmatch-update/deploy.sh)",
+      "Bash(sh -n /e/vmatch/vmatch-update/backend/docker/entrypoint.sh)",
+      "Bash(docker --version)",
+      "Bash(node -e \"const yaml=require\\('js-yaml'\\);\")",
+      "Bash(npm ls *)"
+    ],
+    "additionalDirectories": [
+      "E:\\vmatch\\vmatch-update\\backend"
     ]
   }
 }

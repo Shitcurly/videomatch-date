@@ -60,6 +60,8 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Emit .next/standalone for the Docker image (self-contained server.js).
+  output: "standalone",
   devIndicators: false,
   // Proxy API + broadcasting to the Laravel backend so the browser talks to the
   // app same-origin. This makes the httpOnly auth cookie first-party (no
