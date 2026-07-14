@@ -4,6 +4,12 @@ const isDev = process.env.NODE_ENV !== "production";
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
 
+// IP-mode deploys (no DEPLOY_DOMAIN) serve plain HTTP with no TLS listener at
+// all — forcing HTTPS upgrades there breaks every asset request, not just the
+// page load. Only opt in once the site is actually reachable over HTTPS.
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "";
+const isHttps = siteUrl.startsWith("https://");
+
 const reverbScheme = process.env.NEXT_PUBLIC_REVERB_SCHEME ?? "http";
 const reverbHost = process.env.NEXT_PUBLIC_REVERB_HOST ?? "localhost";
 const reverbPort = process.env.NEXT_PUBLIC_REVERB_PORT ?? "8080";
@@ -37,7 +43,7 @@ const csp = [
   "base-uri 'self'",
   "form-action 'self'",
   "frame-ancestors 'none'",
-  ...(isDev ? [] : ["upgrade-insecure-requests"]),
+  ...(isHttps ? ["upgrade-insecure-requests"] : []),
 ].join("; ");
 
 const securityHeaders = [
@@ -49,14 +55,14 @@ const securityHeaders = [
     key: "Permissions-Policy",
     value: "camera=(self), microphone=(self), geolocation=(), browsing-topics=()",
   },
-  ...(isDev
-    ? []
-    : [
+  ...(isHttps
+    ? [
         {
           key: "Strict-Transport-Security",
           value: "max-age=63072000; includeSubDomains; preload",
         },
-      ]),
+      ]
+    : []),
 ];
 
 const nextConfig: NextConfig = {
