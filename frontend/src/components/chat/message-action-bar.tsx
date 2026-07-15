@@ -231,3 +231,120 @@ export function MessageActionBar({
     </div>
   );
 }
+
+/**
+ * Positions a MessageActionBar beside an arbitrary anchor element (a message
+ * row), measuring both the anchor and the bar's own rendered size and
+ * clamping into the viewport — same technique as the "more" submenu above.
+ * A pure-CSS anchor (right-full/left-full off a `relative` ancestor) can't do
+ * this: it has no idea how wide the bar is or how much room is actually free
+ * beside a given bubble, so it clips whenever a bubble runs wide or sits near
+ * a screen edge. Portaling to document.body also escapes the message list's
+ * own overflow/scroll clipping.
+ */
+export function FloatingMessageActionBar({
+  getAnchor,
+  visible,
+  message,
+  closed,
+  onReply,
+  onReact,
+  onEdit,
+  onDelete,
+  onMore,
+  compact,
+}: {
+  /** Called fresh on every reposition — never cache the returned element. */
+  getAnchor: () => HTMLElement | null;
+  visible: boolean;
+  message: Message;
+  closed: boolean;
+  onReply: () => void;
+  onReact: (emoji: string) => void;
+  onEdit?: () => void;
+  onDelete?: () => void;
+  onMore?: () => void;
+  compact?: boolean;
+}) {
+  const barRef = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+
+  useLayoutEffect(() => {
+    if (!visible) {
+      setPos(null);
+      return;
+    }
+
+    let retryFrame = 0;
+
+    function place(retriesLeft = 3) {
+      const anchor = getAnchor();
+      const bar = barRef.current;
+      // The anchor can be transiently missing right as `visible` flips true —
+      // the row's own ref detaches and reattaches around the same render this
+      // effect fires in (seemingly a remount tied to the parent's hover-state
+      // update, not something this effect controls) — so a single miss isn't
+      // necessarily the anchor being gone for good. Retry a couple of frames
+      // before giving up, rather than leaving the bar stuck off-screen.
+      if (!anchor || !bar) {
+        if (retriesLeft > 0) {
+          retryFrame = requestAnimationFrame(() => place(retriesLeft - 1));
+        }
+        return;
+      }
+      const anchorRect = anchor.getBoundingClientRect();
+      const barRect = bar.getBoundingClientRect();
+      const margin = 8;
+      const idealLeft = message.is_mine
+        ? anchorRect.left - barRect.width - margin
+        : anchorRect.right + margin;
+      const left = Math.max(
+        8,
+        Math.min(idealLeft, window.innerWidth - barRect.width - 8),
+      );
+      const idealTop = anchorRect.top + anchorRect.height / 2 - barRect.height / 2;
+      const top = Math.max(
+        8,
+        Math.min(idealTop, window.innerHeight - barRect.height - 8),
+      );
+      setPos({ top, left });
+    }
+
+    const replace = () => place();
+    place();
+    window.addEventListener("resize", replace);
+    window.addEventListener("scroll", replace, true);
+    return () => {
+      cancelAnimationFrame(retryFrame);
+      window.removeEventListener("resize", replace);
+      window.removeEventListener("scroll", replace, true);
+    };
+  }, [visible, message.is_mine, getAnchor]);
+
+  if (!visible) return null;
+
+  return createPortal(
+    <div
+      ref={barRef}
+      className="fixed z-20 transition-opacity duration-150 ease-out"
+      style={{
+        top: pos?.top ?? -9999,
+        left: pos?.left ?? -9999,
+        opacity: pos ? 1 : 0,
+        pointerEvents: pos ? "auto" : "none",
+      }}
+    >
+      <MessageActionBar
+        message={message}
+        closed={closed}
+        compact={compact}
+        onMore={onMore}
+        onReply={onReply}
+        onReact={onReact}
+        onEdit={onEdit}
+        onDelete={onDelete}
+      />
+    </div>,
+    document.body,
+  );
+}

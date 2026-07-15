@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { JumpToLatest } from "@/components/chat/jump-to-latest";
-import { MessageActionBar } from "@/components/chat/message-action-bar";
+import { FloatingMessageActionBar } from "@/components/chat/message-action-bar";
 import { MessageActionSheet } from "@/components/chat/message-action-sheet";
 import { MessageBubble } from "@/components/chat/message-bubble";
 import { MessageEditForm } from "@/components/chat/message-edit-form";
@@ -81,6 +81,11 @@ export function MessageList({
   const messageGroups = groupMessagesByDay(messages);
   const [actionMessage, setActionMessage] = useState<Message | null>(null);
   const [activeMessageId, setActiveMessageId] = useState<number | null>(null);
+  const [hoveredMessageId, setHoveredMessageId] = useState<number | null>(null);
+  // Anchors for the floating action bar (message-action-bar.tsx measures these
+  // directly rather than through React refs, since they're keyed per message
+  // in a list rather than one-per-component).
+  const rowElsRef = useRef(new Map<number, HTMLDivElement>());
   const [nearBottom, setNearBottom] = useState(true);
   const [unreadBelow, setUnreadBelow] = useState(0);
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -271,13 +276,15 @@ export function MessageList({
                     <div
                       key={m.id}
                       className={cn(
-                        // `relative` here (not a nested wrapper) matters: this container
-                        // is already sized to its content via the flex-col + items-end/
-                        // items-start chain, so it's a safe anchor for the floating
-                        // toolbar. Adding another nested flex wrapper to anchor to
-                        // instead made Chromium mis-resolve the shrink-to-fit chain and
-                        // crush bubbles down to a few px wide — don't reintroduce that.
-                        "group relative flex flex-col",
+                        // `group` here only drives the timestamp label's fade-in on hover
+                        // (below). The floating action bar is positioned by JS measurement
+                        // instead of CSS group-hover — see FloatingMessageActionBar — because
+                        // this container stretches to the full list width (a block child of a
+                        // non-flex parent; items-end/items-start only align content within
+                        // that width, they don't shrink it), so any CSS anchor here — or on
+                        // the inner row, which does shrink-wrap but has no reliable margin
+                        // beside it once a bubble runs wide — eventually clips off-screen.
+                        "group flex flex-col",
                         m.is_mine ? "items-end" : "items-start",
                       )}
                     >
@@ -295,6 +302,10 @@ export function MessageList({
                       )}
 
                       <div
+                        ref={(el) => {
+                          if (el) rowElsRef.current.set(m.id, el);
+                          else rowElsRef.current.delete(m.id);
+                        }}
                         className={cn(
                           "flex max-w-[min(92%,44rem)] items-end gap-2",
                           m.is_mine ? "flex-row-reverse" : "flex-row",
@@ -303,6 +314,11 @@ export function MessageList({
                           e.stopPropagation();
                           toggleMessageActions(m);
                         }}
+                        onMouseEnter={() => isDesktop && setHoveredMessageId(m.id)}
+                        onMouseLeave={() =>
+                          isDesktop &&
+                          setHoveredMessageId((id) => (id === m.id ? null : id))
+                        }
                         onTouchStart={() => !closed && startLongPress(m)}
                         onTouchEnd={clearLongPress}
                         onTouchMove={clearLongPress}
@@ -341,22 +357,14 @@ export function MessageList({
                             onRetry={() => onRetryMessage(m)}
                           />
                         )}
-                      </div>
 
-                      {editingMessageId !== m.id && (
-                        <div
-                          className={cn(
-                            // pointer-events-none here (not just on the pill inside) matters:
-                            // this box can float above the *previous* bubble too when messages
-                            // are packed tight, and an invisible auto-pointer-events layer
-                            // would silently swallow taps meant for that other message.
-                            "pointer-events-none absolute -top-2 z-20 -translate-y-full opacity-0 transition-opacity duration-150 ease-out group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100",
-                            m.is_mine ? "right-0" : "left-0",
-                            activeMessageId === m.id &&
-                              "pointer-events-auto opacity-100",
-                          )}
-                        >
-                          <MessageActionBar
+                        {editingMessageId !== m.id && (
+                          <FloatingMessageActionBar
+                            getAnchor={() => rowElsRef.current.get(m.id) ?? null}
+                            visible={
+                              hoveredMessageId === m.id ||
+                              activeMessageId === m.id
+                            }
                             message={m}
                             closed={closed}
                             compact={!isDesktop}
@@ -372,8 +380,8 @@ export function MessageList({
                             onEdit={() => onStartEdit?.(m)}
                             onDelete={() => onDeleteMessage?.(m)}
                           />
-                        </div>
-                      )}
+                        )}
+                      </div>
                       {!m.deleted_at && (m.reactions?.length ?? 0) > 0 && (
                         <MessageReactions
                           reactions={m.reactions ?? []}

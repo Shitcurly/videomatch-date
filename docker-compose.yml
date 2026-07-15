@@ -10,7 +10,7 @@ services:
       MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:-secret}"
       MYSQL_DATABASE: "${MYSQL_DATABASE:-videomatch}"
       MYSQL_USER: "${MYSQL_USER:-videomatch}"
-      MYSQL_PASSWORD: "${MYSQL_PASSWORD:-secret}"
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:-b617ee90aab525e27c15ff48b0428297}"
     volumes:
       - videomatch_mysql_data:/var/lib/mysql
     healthcheck:

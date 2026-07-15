@@ -20,6 +20,11 @@ services:
       MYSQL_DATABASE: "${DB_DATABASE:-videomatch}"
       MYSQL_USER: "${DB_USERNAME:-videomatch}"
       MYSQL_PASSWORD: "${DB_PASSWORD:?set in .env}"
+    ports:
+      # Loopback-only, for SSH-tunneled DB clients (e.g. DBeaver). Not
+      # exposed beyond the host, and kept off 3306 since the host may
+      # already run its own MySQL on that port.
+      - "127.0.0.1:${DB_EXTERNAL_PORT:-33061}:3306"
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:
