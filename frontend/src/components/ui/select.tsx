@@ -4,14 +4,18 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { createPortal } from "react-dom";
+import { motion } from "framer-motion";
 import { Check, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
+
+const LIST_MAX_HEIGHT = 240; // matches the old max-h-60
 
 export type SelectOption = {
   value: string;
@@ -59,6 +63,10 @@ export function Select({
 }: SelectProps) {
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
+  const [mounted, setMounted] = useState(false);
+  const [coords, setCoords] = useState<
+    { left: number; width: number; top?: number; bottom?: number; maxHeight: number } | null
+  >(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const listboxId = useId();
@@ -75,16 +83,56 @@ export function Select({
     setActiveIndex(-1);
   }, []);
 
+  useEffect(() => setMounted(true), []);
+
   useEffect(() => {
     if (!open) return;
 
     function onPointerDown(event: MouseEvent) {
-      if (!rootRef.current?.contains(event.target as Node)) close();
+      const target = event.target as Node;
+      if (rootRef.current?.contains(target)) return;
+      if (listRef.current?.contains(target)) return;
+      close();
     }
 
     document.addEventListener("mousedown", onPointerDown);
     return () => document.removeEventListener("mousedown", onPointerDown);
   }, [open, close]);
+
+  // Portaled to document.body so overflow:hidden ancestors (accordion panels,
+  // scroll containers) can't clip the option list into a truncated strip.
+  useLayoutEffect(() => {
+    if (!open) {
+      setCoords(null);
+      return;
+    }
+
+    function place() {
+      const trigger = rootRef.current;
+      if (!trigger) return;
+      const rect = trigger.getBoundingClientRect();
+      const margin = 6;
+      const spaceBelow = window.innerHeight - rect.bottom - margin;
+      const spaceAbove = rect.top - margin;
+      const openUp = spaceBelow < 160 && spaceAbove > spaceBelow;
+
+      setCoords({
+        left: rect.left,
+        width: rect.width,
+        top: openUp ? undefined : rect.bottom + margin,
+        bottom: openUp ? window.innerHeight - rect.top + margin : undefined,
+        maxHeight: Math.min(LIST_MAX_HEIGHT, openUp ? spaceAbove : spaceBelow),
+      });
+    }
+
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open || activeIndex < 0) return;
@@ -250,8 +298,10 @@ export function Select({
         />
       </button>
 
-      <AnimatePresence>
-        {open && (
+      {mounted &&
+        open &&
+        coords &&
+        createPortal(
           <motion.ul
             ref={listRef}
             id={listboxId}
@@ -261,13 +311,19 @@ export function Select({
             }
             initial={{ opacity: 0, y: -6, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -4, scale: 0.98 }}
             transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
             className={cn(
-              "absolute left-0 right-0 z-50 mt-1.5 max-h-60 overflow-auto rounded-2xl p-1.5",
+              "fixed z-[71] overflow-auto rounded-2xl p-1.5",
               "border border-accent-soft/70 bg-surface/98 shadow-[var(--shadow-lift)] backdrop-blur-md",
               "scrollbar-none",
             )}
+            style={{
+              left: coords.left,
+              width: coords.width,
+              top: coords.top,
+              bottom: coords.bottom,
+              maxHeight: coords.maxHeight,
+            }}
           >
             {options.map((option, index) => {
               const isSelected = option.value === value;
@@ -302,9 +358,9 @@ export function Select({
                 </li>
               );
             })}
-          </motion.ul>
+          </motion.ul>,
+          document.body,
         )}
-      </AnimatePresence>
     </div>
   );
 }

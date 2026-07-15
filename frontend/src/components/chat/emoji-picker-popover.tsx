@@ -36,9 +36,9 @@ export function EmojiPickerPopover({
   const pickerShellRef = useRef<HTMLDivElement>(null);
   const [mounted, setMounted] = useState(false);
   const [theme, setTheme] = useState<"light" | "dark" | "auto">("auto");
-  const [coords, setCoords] = useState<{ top: number; left: number } | null>(
-    null,
-  );
+  const [coords, setCoords] = useState<
+    { top: number; left: number; width: number; height: number } | null
+  >(null);
 
   useEmojiMartScrollbarFix(pickerShellRef, open);
 
@@ -83,7 +83,7 @@ export function EmojiPickerPopover({
         top = Math.min(rect.bottom + 8, window.innerHeight - height - 8);
       }
 
-      setCoords({ top, left });
+      setCoords({ top, left, width, height });
     }
 
     place();
@@ -127,13 +127,14 @@ export function EmojiPickerPopover({
             <div
               ref={pickerShellRef}
               className={cn(
-                "fixed z-[71] overflow-hidden rounded-2xl border border-accent-soft bg-surface shadow-[var(--shadow-lift)]",
+                "fixed z-[71] overflow-hidden rounded-2xl border border-accent-soft bg-surface shadow-[var(--shadow-lift)] [&_em-emoji-picker]:h-full [&_em-emoji-picker]:w-full",
                 className,
               )}
               style={{
                 top: coords.top,
                 left: coords.left,
-                width: Math.min(PICKER_WIDTH, window.innerWidth - 16),
+                width: coords.width,
+                height: coords.height,
               }}
             >
               <Picker

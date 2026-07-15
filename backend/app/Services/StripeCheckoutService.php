@@ -8,7 +8,7 @@ use App\Models\SalonOccurrence;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
-use Stripe\Checkout\Session;
+use Stripe\PaymentIntent;
 use Stripe\Stripe;
 
 class StripeCheckoutService
@@ -18,29 +18,16 @@ class StripeCheckoutService
         return ! empty(config('stripe.secret'));
     }
 
-    public function createCheckoutSession(Booking $booking, User $user, SalonOccurrence $occurrence): string
+    public function createPaymentIntent(Booking $booking, User $user, SalonOccurrence $occurrence): PaymentIntent
     {
         Stripe::setApiKey(config('stripe.secret'));
 
-        $salon = $occurrence->salon;
-        $frontend = rtrim(config('videomatch.frontend_url'), '/');
-
-        $session = Session::create([
-            'mode' => 'payment',
-            'customer_email' => $user->email,
-            'line_items' => [[
-                'quantity' => 1,
-                'price_data' => [
-                    'currency' => $booking->currency,
-                    'unit_amount' => $booking->amount_cents,
-                    'product_data' => [
-                        'name' => $salon->title,
-                        'description' => 'Salon · '.$occurrence->starts_at->timezone($salon->timezone)->format('M j, Y g:i A T'),
-                    ],
-                ],
-            ]],
-            'success_url' => $frontend.'/bookings/success?session_id={CHECKOUT_SESSION_ID}',
-            'cancel_url' => $frontend.'/bookings/cancel?booking_id='.$booking->id,
+        $intent = PaymentIntent::create([
+            'amount' => $booking->amount_cents,
+            'currency' => $booking->currency,
+            'payment_method_types' => ['card'],
+            'receipt_email' => $user->email,
+            'description' => $occurrence->salon->title.' · '.$occurrence->starts_at->timezone($occurrence->salon->timezone)->format('M j, Y g:i A T'),
             'metadata' => [
                 'booking_id' => (string) $booking->id,
                 'user_id' => (string) $user->id,
@@ -48,16 +35,41 @@ class StripeCheckoutService
             ],
         ]);
 
-        $booking->update(['stripe_checkout_session_id' => $session->id]);
+        $booking->update(['stripe_payment_intent_id' => $intent->id]);
 
-        return $session->url;
+        return $intent;
     }
 
-    public function markBookingPaid(Booking $booking, ?string $paymentIntentId = null): bool
+    /** @return array{brand: ?string, last4: ?string, exp_month: ?int, exp_year: ?int} */
+    public function extractCardDetails(PaymentIntent $intent): array
+    {
+        Stripe::setApiKey(config('stripe.secret'));
+
+        $intent = PaymentIntent::retrieve([
+            'id' => $intent->id,
+            'expand' => ['payment_method'],
+        ]);
+
+        $card = $intent->payment_method?->card ?? null;
+
+        if (! $card) {
+            return ['brand' => null, 'last4' => null, 'exp_month' => null, 'exp_year' => null];
+        }
+
+        return [
+            'brand' => $card->brand,
+            'last4' => $card->last4,
+            'exp_month' => $card->exp_month,
+            'exp_year' => $card->exp_year,
+        ];
+    }
+
+    /** @param array{brand?: ?string, last4?: ?string, exp_month?: ?int, exp_year?: ?int} $cardDetails */
+    public function markBookingPaid(Booking $booking, ?string $paymentIntentId = null, array $cardDetails = []): bool
     {
         $wasPaid = $booking->status === 'paid';
 
-        $result = DB::transaction(function () use ($booking, $paymentIntentId) {
+        $result = DB::transaction(function () use ($booking, $paymentIntentId, $cardDetails) {
             $locked = Booking::query()->lockForUpdate()->find($booking->id);
             if (! $locked || $locked->status === 'paid') {
                 return true;
@@ -80,6 +92,10 @@ class StripeCheckoutService
             $locked->update([
                 'status' => 'paid',
                 'stripe_payment_intent_id' => $paymentIntentId,
+                'card_brand' => $cardDetails['brand'] ?? null,
+                'card_last4' => $cardDetails['last4'] ?? null,
+                'card_exp_month' => $cardDetails['exp_month'] ?? null,
+                'card_exp_year' => $cardDetails['exp_year'] ?? null,
                 'paid_at' => now(),
             ]);
 

@@ -140,6 +140,7 @@ function Tool({
       title={label}
       aria-label={label}
       aria-pressed={!!active}
+      onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
       className={cn(BTN, active && "bg-accent-soft/70 text-ink")}
     >

@@ -21,6 +21,13 @@ class BookingResource extends JsonResource
             'amount_formatted' => '$'.number_format($this->amount_cents / 100, 2),
             'currency' => $this->currency,
             'paid_at' => $this->paid_at?->toIso8601String(),
+            'card_brand' => $this->card_brand,
+            'card_last4' => $this->card_last4,
+            'card_exp_month' => $this->card_exp_month,
+            'card_exp_year' => $this->card_exp_year,
+            'card_display' => $this->card_last4
+                ? trim(ucfirst((string) $this->card_brand)).' •••• '.$this->card_last4
+                : null,
             'salon' => $salon ? new SalonResource($salon) : null,
             'occurrence' => $occurrence ? new SalonOccurrenceResource($occurrence) : null,
         ];

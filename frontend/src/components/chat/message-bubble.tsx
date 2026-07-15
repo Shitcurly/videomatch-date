@@ -67,15 +67,35 @@ export function MessageBubble({
 
   const hasMeta = !!receiptNode || !!m.edited_at;
 
-  const meta = hasMeta ? (
+  const metaContent = hasMeta ? (
+    <>
+      {m.edited_at && <span className="text-[10px]">Edited</span>}
+      {receiptNode}
+    </>
+  ) : null;
+
+  // For a flex row sibling (media captions, rich text) — sits below when it doesn't fit.
+  const meta = metaContent ? (
     <span
       className={cn(
         "ml-auto inline-flex shrink-0 translate-y-0.5 items-center gap-1 self-end whitespace-nowrap align-bottom",
         m.is_mine ? "text-ink/60" : "text-ink-muted",
       )}
     >
-      {m.edited_at && <span className="text-[10px]">Edited</span>}
-      {receiptNode}
+      {metaContent}
+    </span>
+  ) : null;
+
+  // For inline placement inside a text run — flows with the last line of text
+  // like WhatsApp/iMessage, only wrapping to its own line when there's truly no room.
+  const metaInline = metaContent ? (
+    <span
+      className={cn(
+        "ml-1.5 inline-flex translate-y-0.5 items-center gap-1 whitespace-nowrap align-bottom text-[11px]",
+        m.is_mine ? "text-ink/60" : "text-ink-muted",
+      )}
+    >
+      {metaContent}
     </span>
   ) : null;
 
@@ -84,7 +104,7 @@ export function MessageBubble({
 
   if (m.type === "meet_link") {
     return (
-      <div className="w-[min(100%,20rem)] max-w-full">
+      <div className="relative w-[min(100%,20rem)] max-w-full">
         <ReplyQuote message={m} />
         <MeetLinkMessage message={m} className="w-full max-w-none" />
         {meta && <div className="mt-1 flex justify-end">{meta}</div>}
@@ -95,7 +115,7 @@ export function MessageBubble({
   if (m.type === "gif" && m.payload) {
     const gif = m.payload as unknown as GifContent;
     return (
-      <div className={cn("max-w-[280px]", pendingStyle, failedStyle)}>
+      <div className={cn("relative max-w-[280px]", pendingStyle, failedStyle)}>
         <ReplyQuote message={m} />
         <GifMessage gif={gif} />
         {meta && <div className="mt-1 flex justify-end">{meta}</div>}
@@ -106,7 +126,7 @@ export function MessageBubble({
   if (m.type === "sticker" && m.payload) {
     const sticker = m.payload as unknown as StickerContent;
     return (
-      <div className={cn(pendingStyle, failedStyle)}>
+      <div className={cn("relative", pendingStyle, failedStyle)}>
         <ReplyQuote message={m} />
         <StickerMessage sticker={sticker} />
         {meta && <div className="mt-1 flex justify-end">{meta}</div>}
@@ -118,7 +138,7 @@ export function MessageBubble({
     return (
       <div
         className={cn(
-          "max-w-[75%] overflow-hidden rounded-2xl border shadow-[var(--shadow-soft)]",
+          "relative max-w-[75%] overflow-hidden rounded-2xl border shadow-[var(--shadow-soft)]",
           m.is_mine ? "rounded-br-md border-accent/40" : "rounded-bl-md border-accent-soft",
           pendingStyle,
           failedStyle,
@@ -140,13 +160,15 @@ export function MessageBubble({
           />
         </a>
         {(m.body || meta) && (
-          <div className="flex flex-wrap items-end gap-x-1 bg-surface px-3 py-2">
-            {m.body && (
+          <div className="bg-surface px-3 py-2">
+            {m.body ? (
               <p className="min-w-0 whitespace-pre-wrap break-words text-sm text-ink">
                 {m.body}
+                {metaInline}
               </p>
+            ) : (
+              meta && <div className="flex justify-end">{meta}</div>
             )}
-            {meta}
           </div>
         )}
       </div>
@@ -157,7 +179,7 @@ export function MessageBubble({
     return (
       <div
         className={cn(
-          "max-w-[80%] rounded-2xl border px-3 py-2 shadow-[var(--shadow-soft)]",
+          "relative max-w-[80%] rounded-2xl border px-3 py-2 shadow-[var(--shadow-soft)]",
           m.is_mine
             ? "rounded-br-md border-accent/40 bg-accent/10"
             : "rounded-bl-md border-accent-soft bg-surface",
@@ -168,13 +190,15 @@ export function MessageBubble({
         <ReplyQuote message={m} />
         <audio controls src={m.attachment.url} className="h-10 w-56 max-w-full" />
         {(m.body || meta) && (
-          <div className="mt-1 flex flex-wrap items-end gap-x-1">
-            {m.body && (
+          <div className="mt-1">
+            {m.body ? (
               <p className="min-w-0 whitespace-pre-wrap break-words text-sm text-ink">
                 {m.body}
+                {metaInline}
               </p>
+            ) : (
+              meta && <div className="flex justify-end">{meta}</div>
             )}
-            {meta}
           </div>
         )}
       </div>
@@ -185,7 +209,7 @@ export function MessageBubble({
     return (
       <div
         className={cn(
-          "w-max max-w-full min-w-0 rounded-2xl px-4 py-2.5 text-sm italic text-ink-muted",
+          "relative w-max max-w-full min-w-0 rounded-2xl px-4 py-2.5 text-sm italic text-ink-muted",
           m.is_mine
             ? "rounded-br-md bg-accent/20"
             : "rounded-bl-md border border-accent-soft bg-surface/80",
@@ -205,7 +229,7 @@ export function MessageBubble({
     const gif = gifFromGiphyUrl(m.body);
     if (gif) {
       return (
-        <div className={cn("max-w-[280px]", pendingStyle, failedStyle)}>
+        <div className={cn("relative max-w-[280px]", pendingStyle, failedStyle)}>
           <ReplyQuote message={m} />
           <GifMessage gif={gif} />
           {meta && <div className="mt-1 flex justify-end">{meta}</div>}
@@ -219,7 +243,7 @@ export function MessageBubble({
   return (
     <div
       className={cn(
-        "w-max max-w-full min-w-0 rounded-2xl px-4 py-2.5 text-sm leading-relaxed",
+        "relative w-max max-w-[85%] min-w-0 rounded-2xl px-4 py-2.5 text-sm leading-relaxed",
         m.type === "system"
           ? "mx-auto bg-accent-soft/50 text-center text-ink-muted"
           : m.is_mine
@@ -231,14 +255,17 @@ export function MessageBubble({
       )}
     >
       <ReplyQuote message={m} />
-      <div className="flex flex-wrap items-end gap-x-1">
-        {isRich ? (
+      {isRich ? (
+        <div className="flex flex-wrap items-end gap-x-1">
           <RichMessageBody html={m.body} className="min-w-0" />
-        ) : (
-          <p className="min-w-0 whitespace-pre-wrap break-words">{m.body}</p>
-        )}
-        {meta}
-      </div>
+          {meta}
+        </div>
+      ) : (
+        <p className="min-w-0 whitespace-pre-wrap break-words">
+          {m.body}
+          {metaInline}
+        </p>
+      )}
     </div>
   );
 }

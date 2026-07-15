@@ -17,7 +17,7 @@ export function MessageEditForm({
   const [draft, setDraft] = useState(initialBody);
 
   return (
-    <div className="max-w-[min(85%,42rem)] rounded-2xl border border-accent bg-accent/10 p-3">
+    <div className="min-w-0 max-w-[min(85%,42rem)] rounded-2xl border border-accent bg-accent/10 p-3">
       <textarea
         value={draft}
         onChange={(e) => setDraft(e.target.value)}

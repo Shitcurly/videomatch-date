@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { api, ApiError, type Booking } from "@/lib/api";
 import { isBookingEnded } from "@/lib/bookings";
 import { cn } from "@/lib/utils";
+import { CardPaymentModal } from "@/components/salons/card-payment-modal";
 
 /**
  * Pull a compact date tile (month + day) and a short meta line out of the
@@ -33,6 +34,10 @@ function parseLabel(label?: string | null) {
 export function BookingCard({ booking }: { booking: Booking }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [payment, setPayment] = useState<{
+    clientSecret: string;
+    publishableKey: string;
+  } | null>(null);
   const ended = isBookingEnded(booking);
   const canEnter = booking.status === "paid" && booking.occurrence;
   const isPending = booking.status === "pending";
@@ -44,11 +49,11 @@ export function BookingCard({ booking }: { booking: Booking }) {
     setError(null);
     try {
       const res = await api.checkout(booking.occurrence.id);
-      if (res.checkout_url) {
-        window.location.href = res.checkout_url;
-        return;
+      if (res.client_secret && res.publishable_key) {
+        setPayment({ clientSecret: res.client_secret, publishableKey: res.publishable_key });
+      } else {
+        window.location.reload();
       }
-      window.location.reload();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Could not start checkout");
     } finally {
@@ -127,6 +132,12 @@ export function BookingCard({ booking }: { booking: Booking }) {
               </span>
               {" · "}
               {booking.amount_formatted}
+              {booking.card_display && (
+                <>
+                  <span aria-hidden> · </span>
+                  {booking.card_display}
+                </>
+              )}
             </p>
             {error && <p className="mt-1 text-sm text-danger">{error}</p>}
           </div>
@@ -166,6 +177,20 @@ export function BookingCard({ booking }: { booking: Booking }) {
           )}
         </div>
       </div>
+
+      <CardPaymentModal
+        open={payment !== null}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) setPayment(null);
+        }}
+        clientSecret={payment?.clientSecret ?? null}
+        publishableKey={payment?.publishableKey ?? null}
+        amountLabel={booking.amount_formatted}
+        onSuccess={() => {
+          setPayment(null);
+          window.location.reload();
+        }}
+      />
     </GlassPanel>
   );
 }

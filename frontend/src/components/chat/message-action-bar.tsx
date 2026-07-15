@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Copy, MoreHorizontal, Pencil, Reply, SmilePlus, Trash2 } from "lucide-react";
 import { EmojiPickerPopover } from "@/components/chat/emoji-picker-popover";
 import type { Message } from "@/lib/api";
@@ -40,6 +41,39 @@ export function MessageActionBar({
 }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const moreButtonRef = useRef<HTMLButtonElement>(null);
+  const [moreCoords, setMoreCoords] = useState<{ bottom: number; left: number } | null>(
+    null,
+  );
+
+  useLayoutEffect(() => {
+    if (!moreOpen) {
+      setMoreCoords(null);
+      return;
+    }
+
+    function place() {
+      const button = moreButtonRef.current;
+      if (!button) return;
+      const rect = button.getBoundingClientRect();
+      const width = 128; // matches min-w-[8rem]
+      const margin = 4;
+      const left = Math.max(
+        8,
+        Math.min(rect.right - width, window.innerWidth - width - 8),
+      );
+      const bottom = Math.max(8, window.innerHeight - rect.top + margin);
+      setMoreCoords({ bottom, left });
+    }
+
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [moreOpen]);
 
   if (closed || message.type === "system" || message.deleted_at) return null;
 
@@ -62,7 +96,10 @@ export function MessageActionBar({
 
   return (
     <div
-      className={cn("relative flex shrink-0 items-center gap-0.5", className)}
+      className={cn(
+        "relative flex shrink-0 items-center gap-0.5 rounded-full border border-accent-soft bg-surface p-0.5 shadow-[var(--shadow-lift)]",
+        className,
+      )}
       onClick={(e) => e.stopPropagation()}
       onTouchStart={(e) => e.stopPropagation()}
       onTouchEnd={(e) => e.stopPropagation()}
@@ -142,6 +179,7 @@ export function MessageActionBar({
 
           <div className="relative">
             <button
+              ref={moreButtonRef}
               type="button"
               onClick={() => setMoreOpen((v) => !v)}
               aria-label="More actions"
@@ -149,38 +187,44 @@ export function MessageActionBar({
             >
               <MoreHorizontal size={14} />
             </button>
-            {moreOpen && (
-              <>
-                <button
-                  type="button"
-                  aria-hidden
-                  tabIndex={-1}
-                  className="fixed inset-0 z-40 cursor-default"
-                  onClick={() => setMoreOpen(false)}
-                />
-                <div className="absolute bottom-full right-0 z-50 mb-1 min-w-[8rem] rounded-xl border border-accent-soft bg-surface py-1 shadow-[var(--shadow-lift)]">
+            {moreOpen &&
+              moreCoords &&
+              createPortal(
+                <>
                   <button
                     type="button"
-                    onClick={() => void copyMessage()}
-                    className="block w-full px-3 py-2 text-left text-sm text-ink hover:bg-accent-soft/40"
+                    aria-hidden
+                    tabIndex={-1}
+                    className="fixed inset-0 z-[70] cursor-default"
+                    onClick={() => setMoreOpen(false)}
+                  />
+                  <div
+                    className="fixed z-[71] min-w-[8rem] rounded-xl border border-accent-soft bg-surface py-1 shadow-[var(--shadow-lift)]"
+                    style={{ bottom: moreCoords.bottom, left: moreCoords.left }}
                   >
-                    Copy text
-                  </button>
-                  {canDeleteMessage(message) && onDelete && (
                     <button
                       type="button"
-                      onClick={() => {
-                        setMoreOpen(false);
-                        if (confirm("Delete this message?")) onDelete();
-                      }}
-                      className="block w-full px-3 py-2 text-left text-sm text-danger hover:bg-danger/10"
+                      onClick={() => void copyMessage()}
+                      className="block w-full px-3 py-2 text-left text-sm text-ink hover:bg-accent-soft/40"
                     >
-                      Delete
+                      Copy text
                     </button>
-                  )}
-                </div>
-              </>
-            )}
+                    {canDeleteMessage(message) && onDelete && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMoreOpen(false);
+                          if (confirm("Delete this message?")) onDelete();
+                        }}
+                        className="block w-full px-3 py-2 text-left text-sm text-danger hover:bg-danger/10"
+                      >
+                        Delete
+                      </button>
+                    )}
+                  </div>
+                </>,
+                document.body,
+              )}
           </div>
         </>
       )}

@@ -54,6 +54,18 @@ class StripeWebhookController extends Controller
             }
         }
 
+        if ($event->type === 'payment_intent.succeeded') {
+            $intent = $event->data->object;
+            $bookingId = $intent->metadata->booking_id ?? null;
+            if ($bookingId) {
+                $booking = Booking::find($bookingId);
+                if ($booking) {
+                    $cardDetails = $this->stripe->extractCardDetails($intent);
+                    $this->stripe->markBookingPaid($booking, $intent->id, $cardDetails);
+                }
+            }
+        }
+
         if ($event->type === 'checkout.session.expired') {
             $session = $event->data->object;
             $bookingId = $session->metadata->booking_id ?? null;

@@ -45,7 +45,14 @@
       "Bash(sh -n /e/vmatch/vmatch-update/backend/docker/entrypoint.sh)",
       "Bash(docker --version)",
       "Bash(node -e \"const yaml=require\\('js-yaml'\\);\")",
-      "Bash(npm ls *)"
+      "Bash(npm ls *)",
+      "Bash(curl -s -X POST https://videomatch.date/api/v1/bookings/checkout -H 'Authorization: Bearer 32|irlKA3dGWEkXsoMoPhUwzovcwOfhHUiJaD8ZOpqbe4259bbd' -H 'Content-Type: application/json' -H 'Accept: application/json' -d '{\"occurrence_id\":3}' -w '\\\\nHTTP:%{http_code}\\\\n')",
+      "Bash(node -e \"const {chromium} = require\\('playwright'\\); \\(async\\(\\)=>{try{const b= await chromium.launch\\(\\); console.log\\('launched ok'\\); await b.close\\(\\);}catch\\(e\\){console.log\\('ERR:'+e.message\\)}}\\)\\(\\)\")",
+      "Bash(mkdir -p /tmp/claude-1000/-home-deploy-videomatch-date/a03d3e2e-602e-4111-8029-e6ed7ded8692/scratchpad/pw)",
+      "Bash(npm init *)",
+      "Bash(node run.js)",
+      "Bash(curl -s https://videomatch.date/salons/salon-for-young-professionals -o /tmp/salon.html -w \"HTTP:%{http_code}\\\\n\")",
+      "Bash(curl -s https://videomatch.date/bookings -o /tmp/bookings.html -w \"HTTP:%{http_code}\\\\n\")"
     ],
     "additionalDirectories": [
       "E:\\vmatch\\vmatch-update\\backend"

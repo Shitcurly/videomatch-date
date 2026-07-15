@@ -175,6 +175,11 @@ export type Booking = {
   amount_formatted: string;
   currency: string;
   paid_at: string | null;
+  card_brand: string | null;
+  card_last4: string | null;
+  card_exp_month: number | null;
+  card_exp_year: number | null;
+  card_display: string | null;
   salon: Salon | null;
   occurrence: SalonOccurrence | null;
 };
@@ -327,6 +332,7 @@ export const api = {
     request<{
       data: {
         stripe_enabled: boolean;
+        publishable_key: string | null;
         currency: string;
         provider: "stripe_checkout" | "dev_mode";
         message: string;
@@ -337,16 +343,17 @@ export const api = {
     request<{
       message: string;
       data: Booking;
-      checkout_url: string | null;
+      client_secret: string | null;
+      publishable_key: string | null;
       dev_mode: boolean;
     }>("/api/v1/bookings/checkout", {
       method: "POST",
       body: JSON.stringify({ occurrence_id }),
     }),
-  confirmBooking: (session_id: string) =>
+  confirmBookingPayment: (payment_intent_id: string) =>
     request<{ data: Booking }>("/api/v1/bookings/confirm", {
       method: "POST",
-      body: JSON.stringify({ session_id }),
+      body: JSON.stringify({ payment_intent_id }),
     }),
   cancelBooking: (id: number) =>
     request<{ message: string }>(`/api/v1/bookings/${id}`, { method: "DELETE" }),

@@ -83,17 +83,19 @@ class BookingController extends Controller
             return response()->json([
                 'message' => 'Booking confirmed (dev mode — Stripe not configured).',
                 'data' => new BookingResource($booking->load(['occurrence.salon'])),
-                'checkout_url' => null,
+                'client_secret' => null,
+                'publishable_key' => null,
                 'dev_mode' => true,
             ]);
         }
 
-        $checkoutUrl = $this->stripe->createCheckoutSession($booking, $user, $occurrence);
+        $intent = $this->stripe->createPaymentIntent($booking, $user, $occurrence);
 
         return response()->json([
-            'message' => 'Redirect to Stripe to complete payment.',
+            'message' => 'Complete payment to reserve your seat.',
             'data' => new BookingResource($booking->load(['occurrence.salon'])),
-            'checkout_url' => $checkoutUrl,
+            'client_secret' => $intent->client_secret,
+            'publishable_key' => config('stripe.publishable_key'),
             'dev_mode' => false,
         ]);
     }
@@ -101,12 +103,12 @@ class BookingController extends Controller
     public function confirm(Request $request): JsonResponse
     {
         $request->validate([
-            'session_id' => ['required', 'string'],
+            'payment_intent_id' => ['required', 'string'],
         ]);
 
         $booking = Booking::query()
             ->where('user_id', $request->user()->id)
-            ->where('stripe_checkout_session_id', $request->string('session_id'))
+            ->where('stripe_payment_intent_id', $request->string('payment_intent_id'))
             ->with(['occurrence.salon'])
             ->first();
 
@@ -116,13 +118,11 @@ class BookingController extends Controller
 
         if ($booking->status !== 'paid' && $this->stripe->isConfigured()) {
             \Stripe\Stripe::setApiKey(config('stripe.secret'));
-            $session = \Stripe\Checkout\Session::retrieve($request->string('session_id'));
+            $intent = \Stripe\PaymentIntent::retrieve($request->string('payment_intent_id'));
 
-            if ($session->payment_status === 'paid') {
-                $this->stripe->markBookingPaid(
-                    $booking,
-                    is_string($session->payment_intent) ? $session->payment_intent : $session->payment_intent?->id
-                );
+            if ($intent->status === 'succeeded') {
+                $cardDetails = $this->stripe->extractCardDetails($intent);
+                $this->stripe->markBookingPaid($booking, $intent->id, $cardDetails);
                 $booking->refresh();
             }
         }

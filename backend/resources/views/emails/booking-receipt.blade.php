@@ -9,6 +9,10 @@ Your seat is reserved for **{{ $salonTitle }}**.
 
 **Amount paid:** {{ $amountFormatted }}
 
+@if ($cardDisplay)
+**Card:** {{ $cardDisplay }}
+@endif
+
 <x-mail::button :url="$bookingsUrl">
 View my bookings
 </x-mail::button>

@@ -167,7 +167,21 @@ export function ThreadComposer({
           />
 
           <div className="relative min-w-0 flex-1 self-end overflow-hidden rounded-xl border border-accent-soft bg-canvas transition-colors duration-150 ease-out focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/40">
-            <div className="flex items-center gap-1 border-b border-accent-soft/50 px-2 py-1">
+            <RichTextEditor
+              ref={editorRef}
+              valueHtml={body}
+              onChangeHtml={(html, nextPlain) => {
+                onBodyChange(html);
+                setPlain(nextPlain);
+              }}
+              onTyping={onTyping}
+              onSubmit={handleSubmit}
+              placeholder={uploading ? "Sending…" : "Message…"}
+              disabled={sending || uploading}
+              showToolbar={showFormat}
+            />
+
+            <div className="flex items-center gap-1 border-t border-accent-soft/50 px-2 py-1">
               <button
                 type="button"
                 onMouseDown={(e) => e.preventDefault()}
@@ -201,20 +215,6 @@ export function ThreadComposer({
                 GIF
               </button>
             </div>
-
-            <RichTextEditor
-              ref={editorRef}
-              valueHtml={body}
-              onChangeHtml={(html, nextPlain) => {
-                onBodyChange(html);
-                setPlain(nextPlain);
-              }}
-              onTyping={onTyping}
-              onSubmit={handleSubmit}
-              placeholder={uploading ? "Sending…" : "Message…"}
-              disabled={sending || uploading}
-              showToolbar={showFormat}
-            />
           </div>
 
           <button

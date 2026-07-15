@@ -19,6 +19,7 @@ type EditBasicsCardProps = {
   avatarSrc: string | null;
   fieldErrors: Record<string, string>;
   saving: boolean;
+  disabled?: boolean;
   onHeadlineChange: (value: string) => void;
   onBioChange: (value: string) => void;
   onBirthDateChange: (value: string) => void;
@@ -39,6 +40,7 @@ export function EditBasicsCard({
   avatarSrc,
   fieldErrors,
   saving,
+  disabled = saving,
   onHeadlineChange,
   onBioChange,
   onBirthDateChange,
@@ -144,7 +146,7 @@ export function EditBasicsCard({
                   accept="image/jpeg,image/png,image/webp"
                   className="sr-only"
                   onChange={onAvatarChange}
-                  disabled={saving}
+                  disabled={disabled}
                 />
               </label>
               {fieldErrors.avatar && (
@@ -196,7 +198,7 @@ export function EditBasicsCard({
           </div>
 
           <div className="flex justify-end">
-            <Button type="button" size="sm" disabled={saving} onClick={onSave}>
+            <Button type="button" size="sm" disabled={disabled} onClick={onSave}>
               {saving ? "Saving…" : "Save basics"}
             </Button>
           </div>

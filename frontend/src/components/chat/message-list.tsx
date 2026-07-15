@@ -88,6 +88,15 @@ export function MessageList({
   const prevMessageCountRef = useRef(messages.length);
   const nearBottomRef = useRef(true);
   const loadingOlderGuardRef = useRef(false);
+  const [isDesktop, setIsDesktop] = useState(false);
+
+  useEffect(() => {
+    const mql = window.matchMedia("(min-width: 1024px)");
+    const update = () => setIsDesktop(mql.matches);
+    update();
+    mql.addEventListener("change", update);
+    return () => mql.removeEventListener("change", update);
+  }, []);
 
   const clearLongPress = useCallback(() => {
     if (longPressTimerRef.current) {
@@ -116,15 +125,10 @@ export function MessageList({
         longPressFiredRef.current = false;
         return;
       }
-      if (
-        typeof window !== "undefined" &&
-        window.matchMedia("(min-width: 1024px)").matches
-      ) {
-        return;
-      }
+      if (isDesktop) return;
       setActiveMessageId((id) => (id === message.id ? null : message.id));
     },
-    [closed],
+    [closed, isDesktop],
   );
 
   const measureNearBottom = useCallback(() => {
@@ -267,7 +271,13 @@ export function MessageList({
                     <div
                       key={m.id}
                       className={cn(
-                        "group flex flex-col",
+                        // `relative` here (not a nested wrapper) matters: this container
+                        // is already sized to its content via the flex-col + items-end/
+                        // items-start chain, so it's a safe anchor for the floating
+                        // toolbar. Adding another nested flex wrapper to anchor to
+                        // instead made Chromium mis-resolve the shrink-to-fit chain and
+                        // crush bubbles down to a few px wide — don't reintroduce that.
+                        "group relative flex flex-col",
                         m.is_mine ? "items-end" : "items-start",
                       )}
                     >
@@ -297,10 +307,7 @@ export function MessageList({
                         onTouchEnd={clearLongPress}
                         onTouchMove={clearLongPress}
                         onContextMenu={(e) => {
-                          if (
-                            !closed &&
-                            window.matchMedia("(max-width: 1023px)").matches
-                          ) {
+                          if (!closed && !isDesktop) {
                             e.preventDefault();
                             setActiveMessageId(null);
                             setActionMessage(m);
@@ -320,52 +327,53 @@ export function MessageList({
                           )
                         ) : null}
 
-                        <div className="relative min-w-0 max-w-full">
-                          {editingMessageId === m.id ? (
-                            <MessageEditForm
-                              initialBody={m.body}
-                              saving={savingEdit}
-                              onSave={(body) => onSaveEdit?.(m.id, body)}
-                              onCancel={() => onCancelEdit?.()}
-                            />
-                          ) : (
-                            <MessageBubble
-                              message={m}
-                              showReceipt
-                              onRetry={() => onRetryMessage(m)}
-                            />
-                          )}
-                          {editingMessageId !== m.id && (
-                            <div
-                              className={cn(
-                                "absolute top-1/2 z-20 -translate-y-1/2",
-                                m.is_mine
-                                  ? "right-full mr-1"
-                                  : "left-full ml-1",
-                              )}
-                            >
-                              <MessageActionBar
-                                message={m}
-                                closed={closed}
-                                onReply={() => {
-                                  setActiveMessageId(null);
-                                  onReply(m);
-                                }}
-                                onReact={(emoji) =>
-                                  onToggleReaction(m.id, emoji)
-                                }
-                                onEdit={() => onStartEdit?.(m)}
-                                onDelete={() => onDeleteMessage?.(m)}
-                                className={cn(
-                                  "pointer-events-none opacity-0 transition-opacity duration-150 ease-out group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100",
-                                  activeMessageId === m.id &&
-                                    "pointer-events-auto opacity-100",
-                                )}
-                              />
-                            </div>
-                          )}
-                        </div>
+                        {editingMessageId === m.id ? (
+                          <MessageEditForm
+                            initialBody={m.body}
+                            saving={savingEdit}
+                            onSave={(body) => onSaveEdit?.(m.id, body)}
+                            onCancel={() => onCancelEdit?.()}
+                          />
+                        ) : (
+                          <MessageBubble
+                            message={m}
+                            showReceipt
+                            onRetry={() => onRetryMessage(m)}
+                          />
+                        )}
                       </div>
+
+                      {editingMessageId !== m.id && (
+                        <div
+                          className={cn(
+                            // pointer-events-none here (not just on the pill inside) matters:
+                            // this box can float above the *previous* bubble too when messages
+                            // are packed tight, and an invisible auto-pointer-events layer
+                            // would silently swallow taps meant for that other message.
+                            "pointer-events-none absolute -top-2 z-20 -translate-y-full opacity-0 transition-opacity duration-150 ease-out group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100",
+                            m.is_mine ? "right-0" : "left-0",
+                            activeMessageId === m.id &&
+                              "pointer-events-auto opacity-100",
+                          )}
+                        >
+                          <MessageActionBar
+                            message={m}
+                            closed={closed}
+                            compact={!isDesktop}
+                            onMore={() => {
+                              setActiveMessageId(null);
+                              setActionMessage(m);
+                            }}
+                            onReply={() => {
+                              setActiveMessageId(null);
+                              onReply(m);
+                            }}
+                            onReact={(emoji) => onToggleReaction(m.id, emoji)}
+                            onEdit={() => onStartEdit?.(m)}
+                            onDelete={() => onDeleteMessage?.(m)}
+                          />
+                        </div>
+                      )}
                       {!m.deleted_at && (m.reactions?.length ?? 0) > 0 && (
                         <MessageReactions
                           reactions={m.reactions ?? []}

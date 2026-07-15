@@ -21,6 +21,7 @@ class PaymentConfigController extends Controller
         return response()->json([
             'data' => [
                 'stripe_enabled' => $configured,
+                'publishable_key' => config('stripe.publishable_key'),
                 'currency' => config('stripe.currency', 'usd'),
                 'provider' => $configured ? 'stripe_checkout' : 'dev_mode',
                 'message' => $configured

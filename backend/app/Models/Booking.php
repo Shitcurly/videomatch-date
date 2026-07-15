@@ -15,6 +15,10 @@ class Booking extends Model
         'currency',
         'stripe_checkout_session_id',
         'stripe_payment_intent_id',
+        'card_brand',
+        'card_last4',
+        'card_exp_month',
+        'card_exp_year',
         'paid_at',
     ];
 

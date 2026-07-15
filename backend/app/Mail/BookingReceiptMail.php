@@ -36,6 +36,9 @@ class BookingReceiptMail extends Mailable
                     ? $occurrence->starts_at->timezone($salon?->timezone ?? 'UTC')->format('l, M j · g:i A T')
                     : null,
                 'amountFormatted' => '$'.number_format($booking->amount_cents / 100, 2),
+                'cardDisplay' => $booking->card_last4
+                    ? trim(ucfirst((string) $booking->card_brand)).' •••• '.$booking->card_last4
+                    : null,
                 'bookingsUrl' => rtrim(config('videomatch.frontend_url'), '/').'/bookings',
             ],
         );

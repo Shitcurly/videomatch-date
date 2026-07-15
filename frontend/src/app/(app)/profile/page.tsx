@@ -168,7 +168,10 @@ export default function ProfilePage() {
   const [message, setMessage] = useState<string | null>(null);
   const [openPanels, setOpenPanels] = useState<EditPanel[]>([]);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const [savingKey, setSavingKey] = useState<"basics" | "all" | "avatar" | ProfileSectionKey | null>(
+    null,
+  );
+  const saving = savingKey !== null;
   const [avatarToken, setAvatarToken] = useState(0);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
 
@@ -278,7 +281,7 @@ export default function ProfilePage() {
 
   async function saveBasics() {
     if (!draft) return;
-    setSaving(true);
+    setSavingKey("basics");
     clearFeedback();
     try {
       const res = await api.updateProfile(basicsPayload(draft));
@@ -286,13 +289,13 @@ export default function ProfilePage() {
     } catch (err) {
       handleApiError(err, "Save failed");
     } finally {
-      setSaving(false);
+      setSavingKey(null);
     }
   }
 
   async function saveSection(section: ProfileSectionKey) {
     if (!draft) return;
-    setSaving(true);
+    setSavingKey(section);
     clearFeedback();
     const config = SECTION_CONFIG[section];
     try {
@@ -301,13 +304,13 @@ export default function ProfilePage() {
     } catch (err) {
       handleApiError(err, "Save failed");
     } finally {
-      setSaving(false);
+      setSavingKey(null);
     }
   }
 
   async function saveAll() {
     if (!draft) return;
-    setSaving(true);
+    setSavingKey("all");
     clearFeedback();
     try {
       let res = await api.updateProfile(basicsPayload(draft));
@@ -318,7 +321,7 @@ export default function ProfilePage() {
     } catch (err) {
       handleApiError(err, "Save failed");
     } finally {
-      setSaving(false);
+      setSavingKey(null);
     }
   }
 
@@ -332,7 +335,7 @@ export default function ProfilePage() {
       return preview;
     });
 
-    setSaving(true);
+    setSavingKey("avatar");
     clearFeedback();
 
     try {
@@ -355,7 +358,7 @@ export default function ProfilePage() {
       });
       handleApiError(err, "Upload failed");
     } finally {
-      setSaving(false);
+      setSavingKey(null);
       e.target.value = "";
     }
   }
@@ -408,7 +411,7 @@ export default function ProfilePage() {
           </div>
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <Button size="sm" onClick={saveAll} disabled={saving}>
-              {saving ? "Saving…" : "Save all"}
+              {savingKey === "all" ? "Saving…" : "Save all"}
             </Button>
             <Link href="/profile/intro-reel">
               <Button size="sm" variant="secondary" className="gap-1.5 px-3">
@@ -460,7 +463,8 @@ export default function ProfilePage() {
             gender={draft.gender}
             avatarSrc={avatarSrc}
             fieldErrors={fieldErrors}
-            saving={saving}
+            saving={savingKey === "basics"}
+            disabled={saving}
             onHeadlineChange={(v) => setDraft((d) => (d ? { ...d, headline: v } : d))}
             onBioChange={(v) => setDraft((d) => (d ? { ...d, bio: v } : d))}
             onBirthDateChange={(v) => setDraft((d) => (d ? { ...d, birth_date: v } : d))}
@@ -568,7 +572,9 @@ export default function ProfilePage() {
                         disabled={saving}
                         onClick={() => saveSection(section)}
                       >
-                        {saving ? "Saving…" : `Save ${config.title.toLowerCase()}`}
+                        {savingKey === section
+                          ? "Saving…"
+                          : `Save ${config.title.toLowerCase()}`}
                       </Button>
                     </div>
                   </div>

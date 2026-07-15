@@ -12,6 +12,7 @@ import { salonImageUrl } from "@/lib/salon-images";
 import { isAuthenticated } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { SalonMobileReserveBar } from "@/components/salons/salon-mobile-reserve-bar";
+import { CardPaymentModal } from "@/components/salons/card-payment-modal";
 
 const LOW_SEATS = 5;
 
@@ -24,11 +25,18 @@ export function SalonDetailContent({ slug }: { slug: string }) {
   const [loading, setLoading] = useState(true);
   const [checkingOut, setCheckingOut] = useState(false);
   const [paymentNote, setPaymentNote] = useState<string | null>(null);
+  const [publishableKey, setPublishableKey] = useState<string | null>(null);
+  const [payment, setPayment] = useState<{ clientSecret: string; amountLabel: string } | null>(
+    null,
+  );
 
   useEffect(() => {
     api
       .getPaymentConfig()
-      .then((r) => setPaymentNote(r.data.message))
+      .then((r) => {
+        setPaymentNote(r.data.message);
+        setPublishableKey(r.data.publishable_key);
+      })
       .catch(() => {});
   }, []);
 
@@ -56,8 +64,12 @@ export function SalonDetailContent({ slug }: { slug: string }) {
     setError(null);
     try {
       const res = await api.checkout(selectedId);
-      if (res.checkout_url) {
-        window.location.href = res.checkout_url;
+      if (res.client_secret) {
+        const occ = occurrences.find((o) => o.id === selectedId);
+        setPayment({
+          clientSecret: res.client_secret,
+          amountLabel: occ?.price_formatted ?? salon?.price_formatted ?? "",
+        });
       } else {
         router.push("/bookings?confirmed=1");
       }
@@ -230,6 +242,20 @@ export function SalonDetailContent({ slug }: { slug: string }) {
         onClick={handleReserve}
         disabled={!selectedId || checkingOut}
         aboveBottomNav={authed}
+      />
+
+      <CardPaymentModal
+        open={payment !== null}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) setPayment(null);
+        }}
+        clientSecret={payment?.clientSecret ?? null}
+        publishableKey={publishableKey}
+        amountLabel={payment?.amountLabel ?? ""}
+        onSuccess={() => {
+          setPayment(null);
+          router.push("/bookings?confirmed=1");
+        }}
       />
     </div>
   );
