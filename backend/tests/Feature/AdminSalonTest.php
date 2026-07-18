@@ -148,6 +148,40 @@ class AdminSalonTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_admin_can_delete_salon(): void
+    {
+        $salon = Salon::create([
+            'slug' => 'delete-me',
+            'title' => 'Delete Me',
+            'day_of_week' => 2,
+            'start_time' => '18:00:00',
+            'end_time' => '19:00:00',
+            'timezone' => 'America/New_York',
+            'price_cents' => 1500,
+            'capacity' => 24,
+            'is_active' => true,
+        ]);
+
+        $occurrence = SalonOccurrence::create([
+            'salon_id' => $salon->id,
+            'starts_at' => now()->addDays(3),
+            'ends_at' => now()->addDays(3)->addHour(),
+            'seats_total' => 24,
+            'seats_booked' => 0,
+            'status' => 'scheduled',
+        ]);
+
+        $token = $this->admin->createToken('test')->plainTextToken;
+
+        $this->withToken($token)
+            ->deleteJson("/api/v1/admin/salons/{$salon->id}")
+            ->assertOk()
+            ->assertJsonPath('message', 'Salon deleted.');
+
+        $this->assertDatabaseMissing('salons', ['id' => $salon->id]);
+        $this->assertDatabaseMissing('salon_occurrences', ['id' => $occurrence->id]);
+    }
+
     public function test_admin_can_upload_and_remove_salon_image(): void
     {
         \Illuminate\Support\Facades\Storage::fake('public');

@@ -162,6 +162,7 @@ export type SalonOccurrence = {
   seats_total: number;
   seats_available: number;
   status: string;
+  room_phase: "lobby" | "live" | "ended";
   is_bookable: boolean;
   meeting_url: string | null;
   price_cents: number;

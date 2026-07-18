@@ -22,6 +22,7 @@ class SalonOccurrenceResource extends JsonResource
             'seats_total' => $this->seats_total,
             'seats_available' => $this->seatsAvailable(),
             'status' => $this->status,
+            'room_phase' => $this->roomPhase(),
             'is_bookable' => $this->isBookable(),
             'meeting_url' => $this->meeting_url,
             'price_cents' => $this->salon->price_cents,

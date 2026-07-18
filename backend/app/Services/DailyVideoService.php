@@ -3,7 +3,9 @@
 namespace App\Services;
 
 use App\Models\SalonOccurrence;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class DailyVideoService
@@ -29,24 +31,12 @@ class DailyVideoService
 
         $roomName = 'videomatch-salon-'.$occurrence->id.'-'.Str::lower(Str::random(6));
 
-        $response = Http::withToken(config('daily.api_key'))
-            ->post('https://api.daily.co/v1/rooms', [
-                'name' => $roomName,
-                'privacy' => 'private',
-                'properties' => [
-                    'exp' => $occurrence->ends_at->copy()->addHour()->timestamp,
-                    'max_participants' => $occurrence->seats_total,
-                    'enable_chat' => false,
-                    'start_video_off' => false,
-                    'start_audio_off' => false,
-                ],
-            ]);
+        $data = $this->createRoom($roomName, $occurrence);
 
-        if (! $response->successful()) {
+        if (! $data) {
             return null;
         }
 
-        $data = $response->json();
         $url = $data['url'] ?? null;
 
         $occurrence->update([
@@ -60,6 +50,61 @@ class DailyVideoService
             'room_name' => $occurrence->video_room_name,
             'url' => $url,
         ];
+    }
+
+    /**
+     * Create a Daily room, returning its JSON payload or null on failure.
+     *
+     * We prefer to cap the room at the salon's capacity, but some Daily plans
+     * reject an explicit `max_participants` above their tier limit (HTTP 400,
+     * "cannot be set to that value with your current plan"). Since seat limits
+     * are already enforced app-side via bookings, we transparently retry
+     * without the cap in that case rather than failing the whole video feature.
+     */
+    private function createRoom(string $roomName, SalonOccurrence $occurrence): ?array
+    {
+        $properties = [
+            'exp' => $occurrence->ends_at->copy()->addHour()->timestamp,
+            'enable_chat' => false,
+            'start_video_off' => false,
+            'start_audio_off' => false,
+        ];
+
+        $response = $this->postRoom($roomName, $properties + [
+            'max_participants' => $occurrence->seats_total,
+        ]);
+
+        if (! $response->successful() && str_contains($response->body(), 'max_participants')) {
+            Log::warning('Daily rejected max_participants; retrying without a seat cap.', [
+                'occurrence_id' => $occurrence->id,
+                'seats_total' => $occurrence->seats_total,
+                'response' => $response->body(),
+            ]);
+
+            $response = $this->postRoom($roomName, $properties);
+        }
+
+        if (! $response->successful()) {
+            Log::error('Daily room creation failed.', [
+                'occurrence_id' => $occurrence->id,
+                'status' => $response->status(),
+                'response' => $response->body(),
+            ]);
+
+            return null;
+        }
+
+        return $response->json();
+    }
+
+    private function postRoom(string $roomName, array $properties): Response
+    {
+        return Http::withToken(config('daily.api_key'))
+            ->post('https://api.daily.co/v1/rooms', [
+                'name' => $roomName,
+                'privacy' => 'private',
+                'properties' => $properties,
+            ]);
     }
 
     public function createMeetingToken(string $roomName, int $userId, string $userName): ?string
@@ -79,6 +124,12 @@ class DailyVideoService
             ]);
 
         if (! $response->successful()) {
+            Log::error('Daily meeting-token creation failed.', [
+                'room_name' => $roomName,
+                'status' => $response->status(),
+                'response' => $response->body(),
+            ]);
+
             return null;
         }
 

@@ -51,11 +51,14 @@ class SalonAdminController extends Controller
     {
         $salon = Salon::findOrFail($id);
 
+        // Keep the 50 most recent sessions, then return earliest → latest for the table.
         $occurrenceRows = SalonOccurrence::query()
             ->where('salon_id', $salon->id)
             ->orderByDesc('starts_at')
             ->limit(50)
             ->get()
+            ->sortBy(fn (SalonOccurrence $occurrence) => $occurrence->starts_at?->timestamp ?? 0)
+            ->values()
             ->map(fn (SalonOccurrence $occurrence) => $this->occurrencePayload($occurrence, $salon));
 
         return response()->json([
@@ -140,11 +143,20 @@ class SalonAdminController extends Controller
     public function destroy(Request $request, int $id): JsonResponse
     {
         $salon = Salon::findOrFail($id);
-        $salon->update(['is_active' => false]);
+        $salonId = $salon->id;
+        $title = $salon->title;
 
-        $this->audit->log($request, 'salon.deactivated', 'salon', $salon->id);
+        if ($salon->image_path) {
+            Storage::disk('public')->deleteDirectory('salons/'.$salonId);
+        }
 
-        return response()->json(['message' => 'Salon deactivated.']);
+        $salon->delete();
+
+        $this->audit->log($request, 'salon.deleted', 'salon', $salonId, [
+            'title' => $title,
+        ]);
+
+        return response()->json(['message' => 'Salon deleted.']);
     }
 
     public function uploadImage(Request $request, int $id): JsonResponse

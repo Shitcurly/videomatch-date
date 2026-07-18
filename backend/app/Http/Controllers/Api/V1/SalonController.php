@@ -36,8 +36,11 @@ class SalonController extends Controller
             ->where('is_active', true)
             ->firstOrFail();
 
+        // Keep sessions visible until they actually finish (ends_at), so a
+        // salon that is already live still appears and can be reserved — not
+        // just ones that haven't started yet.
         $occurrences = $salon->occurrences()
-            ->where('starts_at', '>=', now())
+            ->where('ends_at', '>', now())
             ->whereIn('status', ['scheduled', 'full'])
             ->orderBy('starts_at')
             ->limit(12)
@@ -56,7 +59,7 @@ class SalonController extends Controller
         $salon = Salon::query()->where('slug', $slug)->where('is_active', true)->firstOrFail();
 
         $occurrences = $salon->occurrences()
-            ->where('starts_at', '>=', now())
+            ->where('ends_at', '>', now())
             ->orderBy('starts_at')
             ->get();
 

@@ -661,7 +661,7 @@ export const adminApi = {
       { method: "DELETE" },
     ),
 
-  deactivateSalon: (id: number) =>
+  deleteSalon: (id: number) =>
     request<{ message: string }>(`/api/v1/admin/salons/${id}`, {
       method: "DELETE",
     }),

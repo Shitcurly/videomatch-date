@@ -47,8 +47,32 @@ class SalonOccurrence extends Model
 
     public function isBookable(): bool
     {
+        // Seats can be reserved right up until the salon ends, so a member can
+        // still join a session that is already live (in its lobby or in
+        // progress) — only a finished salon stops accepting reservations.
         return $this->status === 'scheduled'
-            && $this->starts_at->isFuture()
+            && $this->ends_at->isFuture()
             && $this->seatsAvailable() > 0;
+    }
+
+    /**
+     * Runtime lifecycle phase derived from the clock:
+     *   lobby — more than 15 minutes before it starts
+     *   live  — between starts_at and ends_at
+     *   ended — after ends_at
+     */
+    public function roomPhase(): string
+    {
+        $now = now();
+
+        if ($now->lt($this->starts_at->copy()->subMinutes(15))) {
+            return 'lobby';
+        }
+
+        if ($now->between($this->starts_at, $this->ends_at)) {
+            return 'live';
+        }
+
+        return 'ended';
     }
 }

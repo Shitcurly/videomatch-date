@@ -39,3 +39,49 @@ export function partitionBookings(bookings: Booking[]): {
 
   return { upcoming, ended };
 }
+
+/** Salon has started but not yet ended. */
+export function isBookingLive(b: Booking): boolean {
+  const start = b.occurrence?.starts_at;
+  if (!start) return false;
+  const startMs = Date.parse(start);
+  if (!Number.isFinite(startMs)) return false;
+  return startMs <= Date.now() && !isBookingEnded(b);
+}
+
+/** Milliseconds until the salon starts (negative once it has begun). */
+export function msUntilStart(b: Booking, now: number = Date.now()): number | null {
+  const start = b.occurrence?.starts_at;
+  if (!start) return null;
+  const startMs = Date.parse(start);
+  return Number.isFinite(startMs) ? startMs - now : null;
+}
+
+/**
+ * The soonest booking whose salon has not yet ended — the one to surface a
+ * countdown for. Upcoming bookings are already sorted earliest-first, but we
+ * skip any without a known start time so the countdown always has a target.
+ */
+export function nextUpcomingBooking(bookings: Booking[]): Booking | null {
+  const { upcoming } = partitionBookings(bookings);
+  return upcoming.find((b) => Number.isFinite(bookingDateKey(b))) ?? null;
+}
+
+export type CountdownParts = {
+  days: number;
+  hours: number;
+  minutes: number;
+  seconds: number;
+};
+
+/** Break a positive millisecond span into day/hour/minute/second parts. */
+export function countdownParts(ms: number): CountdownParts {
+  const clamped = Math.max(0, ms);
+  const totalSeconds = Math.floor(clamped / 1000);
+  return {
+    days: Math.floor(totalSeconds / 86_400),
+    hours: Math.floor((totalSeconds % 86_400) / 3_600),
+    minutes: Math.floor((totalSeconds % 3_600) / 60),
+    seconds: totalSeconds % 60,
+  };
+}

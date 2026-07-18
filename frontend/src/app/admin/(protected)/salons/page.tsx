@@ -84,7 +84,11 @@ export default function AdminSalonsPage() {
     adminApi
       .getSalon(id)
       .then((r) => {
-        setOccurrences(r.data.occurrences);
+        setOccurrences(
+          [...r.data.occurrences].sort((a, b) =>
+            (a.starts_at ?? "").localeCompare(b.starts_at ?? ""),
+          ),
+        );
         const s = r.data.salon;
         setForm({
           title: s.title,
@@ -205,17 +209,27 @@ export default function AdminSalonsPage() {
     }
   }
 
-  async function deactivateSalon() {
-    if (!selectedId || !confirm("Deactivate this salon? It will be hidden from consumers.")) return;
+  async function deleteSalon() {
+    if (
+      !selectedId ||
+      !confirm(
+        "Delete this salon permanently? Occurrences and bookings for this salon will also be removed.",
+      )
+    ) {
+      return;
+    }
     setBusy(true);
     setError(null);
+    setMessage(null);
     try {
-      await adminApi.deactivateSalon(selectedId);
-      setMessage("Salon deactivated.");
-      loadSalons();
-      loadDetail(selectedId);
+      await adminApi.deleteSalon(selectedId);
+      setMessage("Salon deleted.");
+      setSelectedId(null);
+      setOccurrences([]);
+      setForm(EMPTY_FORM);
+      loadSalons(true);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Deactivate failed");
+      setError(e instanceof Error ? e.message : "Delete failed");
     } finally {
       setBusy(false);
     }
@@ -464,16 +478,14 @@ export default function AdminSalonsPage() {
                 >
                   Generate occurrences
                 </AdminButton>
-                {selected.is_active && (
-                  <AdminButton
-                    size="sm"
-                    variant="ghost"
-                    disabled={busy}
-                    onClick={() => void deactivateSalon()}
-                  >
-                    Deactivate
-                  </AdminButton>
-                )}
+                <AdminButton
+                  size="sm"
+                  variant="destructive"
+                  disabled={busy}
+                  onClick={() => void deleteSalon()}
+                >
+                  Delete
+                </AdminButton>
               </div>
             </Card>
 

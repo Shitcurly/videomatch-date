@@ -271,11 +271,16 @@ function OccurrenceOption({
   onSelect: () => void;
 }) {
   const lowSeats = occ.is_bookable && occ.seats_available <= LOW_SEATS;
+  const isLive = occ.room_phase === "live";
+
+  const seatsText = lowSeats
+    ? `Only ${occ.seats_available} seats left`
+    : `${occ.seats_available} seats left`;
 
   const seatLine = occ.is_bookable
-    ? lowSeats
-      ? `Only ${occ.seats_available} seats left`
-      : `${occ.seats_available} seats left`
+    ? isLive
+      ? `Happening now · ${seatsText}`
+      : seatsText
     : occ.status === "full"
       ? "Full"
       : "Unavailable";
@@ -309,8 +314,16 @@ function OccurrenceOption({
       </span>
 
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-medium text-ink">
-          {occ.starts_at_label}
+        <span className="flex items-center gap-2">
+          <span className="truncate font-medium text-ink">
+            {occ.starts_at_label}
+          </span>
+          {isLive && (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-sage/25 px-2 py-0.5 text-[11px] font-medium text-sage">
+              <span className="h-1.5 w-1.5 rounded-full bg-sage motion-reduce:animate-none animate-pulse" />
+              Live
+            </span>
+          )}
         </span>
         <span
           className={cn(

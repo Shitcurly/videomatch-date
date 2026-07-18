@@ -292,7 +292,15 @@ export function FloatingMessageActionBar({
         }
         return;
       }
-      const anchorRect = anchor.getBoundingClientRect();
+      // Measure the bubble itself, not the whole row. The row's intrinsic width
+      // is inflated to its max-width cap by long unbreakable content (a max-content
+      // sizing quirk — a percentage max-width on the bubble is ignored during that
+      // calc), so it can be much wider than the bubble and leaves an empty gutter on
+      // the far side. Anchoring to that gutter floats the bar off in blank space; the
+      // bubble is reliably the row's last element child (avatar is first; the bar is
+      // portaled out; reactions render outside the row).
+      const bubble = (anchor.lastElementChild as HTMLElement | null) ?? anchor;
+      const anchorRect = bubble.getBoundingClientRect();
       const barRect = bar.getBoundingClientRect();
       const margin = 8;
       const idealLeft = message.is_mine

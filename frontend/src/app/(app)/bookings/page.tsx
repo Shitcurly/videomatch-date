@@ -7,10 +7,11 @@ import { Ticket } from "lucide-react";
 import { AppShell } from "@/components/app/app-shell";
 import { BookingsPageLoading } from "@/components/bookings/bookings-page-loading";
 import { BookingCard } from "@/components/bookings/booking-card";
+import { NextSalonCountdown } from "@/components/bookings/next-salon-countdown";
 import { GlassPanel } from "@/components/ui/glass-panel";
 import { Button } from "@/components/ui/button";
 import { api, ApiError, type Booking } from "@/lib/api";
-import { partitionBookings } from "@/lib/bookings";
+import { nextUpcomingBooking, partitionBookings } from "@/lib/bookings";
 
 function BookingsContent() {
   const searchParams = useSearchParams();
@@ -30,6 +31,7 @@ function BookingsContent() {
   }, []);
 
   const { upcoming, ended } = useMemo(() => partitionBookings(bookings), [bookings]);
+  const nextBooking = useMemo(() => nextUpcomingBooking(bookings), [bookings]);
 
   if (loading) {
     return <BookingsPageLoading />;
@@ -59,6 +61,12 @@ function BookingsContent() {
             <Button>Browse salons</Button>
           </Link>
         </GlassPanel>
+      )}
+
+      {nextBooking && (
+        <div className="mt-6">
+          <NextSalonCountdown booking={nextBooking} />
+        </div>
       )}
 
       {hasAny && (

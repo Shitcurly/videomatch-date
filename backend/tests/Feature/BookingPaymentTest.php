@@ -94,6 +94,50 @@ class BookingPaymentTest extends TestCase
         $this->assertSame(1, $occurrence->fresh()->seats_booked);
     }
 
+    public function test_can_reserve_a_seat_while_the_salon_is_live(): void
+    {
+        config(['stripe.secret' => null, 'stripe.webhook_secret' => null]);
+
+        $user = User::factory()->create();
+        // Started 10 minutes ago, still running for another 50 minutes.
+        $occurrence = $this->createBookableOccurrence(
+            startsAt: now()->subMinutes(10),
+            endsAt: now()->addMinutes(50),
+        );
+
+        $this->assertTrue($occurrence->isBookable());
+        $this->assertSame('live', $occurrence->roomPhase());
+
+        Sanctum::actingAs($user);
+
+        $this->postJson('/api/v1/bookings/checkout', [
+            'occurrence_id' => $occurrence->id,
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'paid');
+
+        $this->assertSame(1, $occurrence->fresh()->seats_booked);
+    }
+
+    public function test_cannot_reserve_a_seat_after_the_salon_has_ended(): void
+    {
+        config(['stripe.secret' => null, 'stripe.webhook_secret' => null]);
+
+        $user = User::factory()->create();
+        $occurrence = $this->createBookableOccurrence(
+            startsAt: now()->subHours(2),
+            endsAt: now()->subHour(),
+        );
+
+        $this->assertFalse($occurrence->isBookable());
+
+        Sanctum::actingAs($user);
+
+        $this->postJson('/api/v1/bookings/checkout', [
+            'occurrence_id' => $occurrence->id,
+        ])->assertStatus(422);
+    }
+
     public function test_payment_config_reports_dev_mode(): void
     {
         config(['stripe.secret' => null]);
@@ -104,8 +148,10 @@ class BookingPaymentTest extends TestCase
             ->assertJsonPath('data.provider', 'dev_mode');
     }
 
-    private function createBookableOccurrence(): SalonOccurrence
-    {
+    private function createBookableOccurrence(
+        ?\Illuminate\Support\Carbon $startsAt = null,
+        ?\Illuminate\Support\Carbon $endsAt = null,
+    ): SalonOccurrence {
         $salon = Salon::create([
             'slug' => 'payment-test',
             'title' => 'Payment Test Salon',
@@ -120,8 +166,8 @@ class BookingPaymentTest extends TestCase
 
         return SalonOccurrence::create([
             'salon_id' => $salon->id,
-            'starts_at' => now()->addDays(2),
-            'ends_at' => now()->addDays(2)->addHour(),
+            'starts_at' => $startsAt ?? now()->addDays(2),
+            'ends_at' => $endsAt ?? now()->addDays(2)->addHour(),
             'seats_total' => 10,
             'seats_booked' => 0,
             'status' => 'scheduled',
