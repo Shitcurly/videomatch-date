@@ -1,26 +1,55 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { ChevronDown, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuthSession } from "@/hooks/use-auth-session";
+import { cn } from "@/lib/utils";
 
 export function Hero() {
   const { ready, authed } = useAuthSession();
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [videoReady, setVideoReady] = useState(false);
+
+  // React does not reliably reflect the `muted` attribute to the DOM property,
+  // so browsers treat the video as unmuted and block autoplay. Force muted on
+  // the element and start playback explicitly once mounted.
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    video.muted = true;
+    const attempt = video.play();
+    if (attempt) {
+      attempt.catch(() => {
+        // Autoplay may still be refused (e.g. data-saver); gradient remains.
+      });
+    }
+    // First frame may already be buffered (bfcache / warm connection).
+    if (video.readyState >= 2) setVideoReady(true);
+  }, []);
 
   return (
     <section className="relative flex min-h-dvh flex-col overflow-hidden">
-      {/* Full-bleed media */}
+      {/* Full-bleed media. No poster: a mismatched still would flash before the
+          clip loads and would split bandwidth with it. The gradient covers the
+          brief moment before the first video frame decodes, then we fade in. */}
       <div className="absolute inset-0">
         <div className="absolute inset-0 hero-gradient" />
         <video
-          className="absolute inset-0 h-full w-full object-cover"
+          ref={videoRef}
+          className={cn(
+            "absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ease-out",
+            videoReady ? "opacity-100" : "opacity-0",
+          )}
           autoPlay
           muted
           loop
           playsInline
-          poster="/media/hero-poster.jpg"
+          preload="auto"
+          onLoadedData={() => setVideoReady(true)}
           onError={(e) => {
             (e.target as HTMLVideoElement).style.display = "none";
           }}
