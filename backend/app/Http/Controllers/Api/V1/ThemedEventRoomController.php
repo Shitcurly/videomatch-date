@@ -193,6 +193,8 @@ class ThemedEventRoomController extends Controller
         return [
             'occurrence' => [
                 'id' => $occurrence->id,
+                'starts_at' => $occurrence->starts_at->toIso8601String(),
+                'ends_at' => $occurrence->ends_at->toIso8601String(),
                 'starts_at_label' => $occurrence->starts_at
                     ->timezone($occurrence->themedEvent->timezone)
                     ->format('l, M j · g:i A'),

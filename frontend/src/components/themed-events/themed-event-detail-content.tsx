@@ -12,6 +12,7 @@ import { themedEventImageUrl } from "@/lib/themed-event-images";
 import { isAuthenticated } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { ThemedEventMobileReserveBar } from "@/components/themed-events/themed-event-mobile-reserve-bar";
+import { EventRemainingTime } from "@/components/themed-events/event-remaining-time";
 import { CardPaymentModal } from "@/components/themed-events/card-payment-modal";
 
 const LOW_SEATS = 5;
@@ -204,6 +205,14 @@ export function ThemedEventDetailContent({ slug }: { slug: string }) {
                     <Calendar size={15} className="shrink-0 text-accent" />
                     {selectedOcc.starts_at_label}
                   </p>
+                  {selectedOcc.room_phase !== "ended" && (
+                    <EventRemainingTime
+                      startsAt={selectedOcc.starts_at}
+                      endsAt={selectedOcc.ends_at}
+                      status={selectedOcc.room_phase}
+                      className="mt-1.5 pl-[23px]"
+                    />
+                  )}
                   <p className="mt-1.5 pl-[23px] text-sm text-ink-muted">
                     {selectedOcc.seats_available} of {themedEvent.capacity} seats left
                   </p>

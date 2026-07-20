@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { DailyCall } from "@/components/video/daily-call";
 import { DiscoverCard } from "@/components/discover/discover-card";
 import { ParticipantFilters } from "@/components/themed-event-room/participant-filters";
+import { EventRemainingTime } from "@/components/themed-events/event-remaining-time";
 import { api, ApiError, type ThemedEventRoom } from "@/lib/api";
 import {
   EMPTY_TRAIT_FILTERS,
@@ -186,18 +187,29 @@ export default function ThemedEventRoomPage() {
 
       <GlassPanel className="mt-6 p-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
+          <div className="min-w-0 flex-1">
             <Badge className={statusColors[room.occurrence.status]}>
               {room.occurrence.status}
             </Badge>
             <h1 className="font-display mt-3 text-2xl text-ink">{room.themed_event.title}</h1>
             <p className="mt-2 text-ink-muted">{room.occurrence.starts_at_label}</p>
           </div>
-          {room.video_available && room.occurrence.status !== "ended" && !videoUrl && (
-            <Button className="gap-2" onClick={joinVideo} disabled={joiningVideo}>
-              <Video size={18} />
-              {joiningVideo ? "Connecting…" : "Join video themed event"}
-            </Button>
+
+          {room.occurrence.status !== "ended" && (
+            <div className="flex w-full shrink-0 flex-col gap-3 sm:w-auto sm:min-w-[15rem]">
+              {room.video_available && !videoUrl && (
+                <Button className="w-full gap-2" onClick={joinVideo} disabled={joiningVideo}>
+                  <Video size={18} />
+                  {joiningVideo ? "Connecting…" : "Join video themed event"}
+                </Button>
+              )}
+              <EventRemainingTime
+                startsAt={room.occurrence.starts_at}
+                endsAt={room.occurrence.ends_at}
+                status={room.occurrence.status}
+                variant="prominent"
+              />
+            </div>
           )}
         </div>
 

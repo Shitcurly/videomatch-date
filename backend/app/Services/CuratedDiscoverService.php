@@ -40,6 +40,13 @@ class CuratedDiscoverService
             ->pluck('actor_id')
             ->flip();
 
+        // Use a deterministic daily seed so that the same set of candidates is
+        // returned on every request for this user today. Without this, refreshing
+        // the page (especially for new members with no signals) would surface a
+        // different random pool each time — effectively letting them browse the
+        // entire user base instead of being limited to today's introductions.
+        $dailySeed = crc32($user->id.'-'.now()->toDateString());
+
         $candidates = User::query()
             ->where('id', '!=', $user->id)
             ->where(function ($q): void {
@@ -67,8 +74,7 @@ class CuratedDiscoverService
             ->whereNotIn('id', $matchedIds)
             ->whereNotIn('id', $hiddenIds)
             ->with(['profile', 'introReel', 'photos'])
-            // Random order is only the tie-breaker; ranking below is the real order.
-            ->inRandomOrder()
+            ->orderByRaw('RAND(?)', [$dailySeed])
             ->limit(self::CANDIDATE_POOL)
             ->get()
             ->filter(fn (User $candidate) => $this->wantsBack($candidate, $viewerGender, $viewerAge))

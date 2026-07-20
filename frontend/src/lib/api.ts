@@ -796,6 +796,8 @@ export type ThemedEventRoomParticipant = DiscoverProfile & {
 export type ThemedEventRoom = {
   occurrence: {
     id: number;
+    starts_at: string;
+    ends_at: string;
     starts_at_label: string;
     meeting_url: string | null;
     video_provider: string | null;
