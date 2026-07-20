@@ -13,10 +13,10 @@ const steps = [
   },
   {
     number: "02",
-    title: "Join a themed salon",
+    title: "Join a themed event",
     description:
       "Faith, culture, lifestyle, or life chapter — meet people in context, not cold profiles.",
-    image: "/media/step-salon.jpg",
+    image: "/media/step-themed-event.jpg",
   },
   {
     number: "03",

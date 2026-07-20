@@ -14,7 +14,7 @@ export function bookingEndKey(b: Booking): number {
   return Number.isFinite(t) ? t : 0;
 }
 
-/** Salon has finished (after occurrence end time). */
+/** Themed Event has finished (after occurrence end time). */
 export function isBookingEnded(b: Booking): boolean {
   const end = b.occurrence?.ends_at ?? b.occurrence?.starts_at;
   if (!end) return false;
@@ -40,7 +40,7 @@ export function partitionBookings(bookings: Booking[]): {
   return { upcoming, ended };
 }
 
-/** Salon has started but not yet ended. */
+/** Themed Event has started but not yet ended. */
 export function isBookingLive(b: Booking): boolean {
   const start = b.occurrence?.starts_at;
   if (!start) return false;
@@ -49,7 +49,7 @@ export function isBookingLive(b: Booking): boolean {
   return startMs <= Date.now() && !isBookingEnded(b);
 }
 
-/** Milliseconds until the salon starts (negative once it has begun). */
+/** Milliseconds until the themed event starts (negative once it has begun). */
 export function msUntilStart(b: Booking, now: number = Date.now()): number | null {
   const start = b.occurrence?.starts_at;
   if (!start) return null;
@@ -58,7 +58,7 @@ export function msUntilStart(b: Booking, now: number = Date.now()): number | nul
 }
 
 /**
- * The soonest booking whose salon has not yet ended — the one to surface a
+ * The soonest booking whose themed event has not yet ended — the one to surface a
  * countdown for. Upcoming bookings are already sorted earliest-first, but we
  * skip any without a known start time so the countdown always has a target.
  */

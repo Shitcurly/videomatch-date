@@ -175,13 +175,13 @@ export default function AdminUserDetailPage() {
 
             <TabsContent value="payments">
               {user.bookings.length === 0 ? (
-                <p className="text-sm text-slate-400">No salon bookings.</p>
+                <p className="text-sm text-slate-400">No themed event bookings.</p>
               ) : (
                 <ul className="divide-y divide-slate-800 rounded-lg border border-slate-800">
                   {user.bookings.map((b) => (
                     <li key={b.id} className="flex justify-between px-3 py-2 text-sm">
                       <div>
-                        <p className="text-white">{b.salon_title ?? `Booking #${b.id}`}</p>
+                        <p className="text-white">{b.themed_event_title ?? `Booking #${b.id}`}</p>
                         <p className="text-xs capitalize text-slate-500">{b.status}</p>
                       </div>
                       <p className="text-slate-300">

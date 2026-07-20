@@ -89,7 +89,7 @@ export default function AboutPage() {
               <p>
                 Photos flatten people. A single frame can&apos;t carry a laugh, a pause, or
                 the way someone tells a story. We put short intro reels and themed live
-                salons at the center so you meet people in context — with warmth and
+                events at the center so you meet people in context — with warmth and
                 personality intact — before a private video moment.
               </p>
               <p>

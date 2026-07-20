@@ -11,12 +11,12 @@ return [
 
     // Permissions the static X-Admin-Key header is allowed to exercise. The key
     // is an unattended service credential (no MFA, no per-person attribution),
-    // so it is scoped to salon automation only — it must NOT reach billing,
+    // so it is scoped to themed event automation only — it must NOT reach billing,
     // user moderation, message transcripts, appeals, or support. Grant broader
     // access by creating a real AdminUser with a bearer token instead.
     'admin_api_key_permissions' => array_values(array_filter(array_map(
         'trim',
-        explode(',', (string) env('ADMIN_API_KEY_PERMISSIONS', 'salons.view,salons.update')),
+        explode(',', (string) env('ADMIN_API_KEY_PERMISSIONS', 'themed_events.view,themed_events.update')),
     ))),
 
     'meet_link_default_ttl_hours' => (int) env('MEET_LINK_DEFAULT_TTL_HOURS', 24),

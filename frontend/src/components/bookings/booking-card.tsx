@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { api, ApiError, type Booking } from "@/lib/api";
 import { isBookingEnded } from "@/lib/bookings";
 import { cn } from "@/lib/utils";
-import { CardPaymentModal } from "@/components/salons/card-payment-modal";
+import { CardPaymentModal } from "@/components/themed-events/card-payment-modal";
 
 /**
  * Pull a compact date tile (month + day) and a short meta line out of the
@@ -108,7 +108,7 @@ export function BookingCard({ booking }: { booking: Booking }) {
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <p className="truncate font-display text-base text-ink sm:text-lg">
-                {booking.salon?.title ?? "Salon"}
+                {booking.themed_event?.title ?? "Themed Event"}
               </p>
               {isPending ? (
                 <Badge className="bg-amber-500/20 text-amber-900 dark:text-amber-100">
@@ -161,13 +161,13 @@ export function BookingCard({ booking }: { booking: Booking }) {
           )}
           {canEnter && (
             <>
-              <Link href={`/salon-room/${booking.occurrence!.id}`}>
+              <Link href={`/themed-event-room/${booking.occurrence!.id}`}>
                 <Button size="sm" variant={ended ? "secondary" : "primary"}>
-                  {ended ? "View salon room" : "Enter salon room"}
+                  {ended ? "View themed event room" : "Enter themed event room"}
                 </Button>
               </Link>
-              {booking.salon && (
-                <Link href={`/salons/${booking.salon.slug}`}>
+              {booking.themed_event && (
+                <Link href={`/themed-events/${booking.themed_event.slug}`}>
                   <Button variant="secondary" size="sm">
                     Details
                   </Button>

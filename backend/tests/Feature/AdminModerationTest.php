@@ -64,7 +64,7 @@ class AdminModerationTest extends TestCase
 
     public function test_api_key_cannot_read_moderation_reports(): void
     {
-        // The static API key is scoped to salon automation only. It must not be
+        // The static API key is scoped to themed event automation only. It must not be
         // able to read user reports / message transcripts, which require the
         // moderation.view permission granted only to real admin accounts.
         config(['videomatch.admin_api_key' => 'test-admin-key']);

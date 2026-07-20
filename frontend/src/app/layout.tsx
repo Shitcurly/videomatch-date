@@ -28,7 +28,7 @@ export const metadata: Metadata = {
   ),
   title: `${APP_NAME} — Where presence replaces swiping`,
   description:
-    "Premium video-first dating. Curated introductions, themed salons, and emotionally intelligent matching.",
+    "Premium video-first dating. Curated introductions, themed events, and emotionally intelligent matching.",
   openGraph: {
     title: APP_NAME,
     description: "Premium video-first connection on VideoMatch",

@@ -41,7 +41,7 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   "/discover": Sparkles,
   "/matches": Heart,
   "/messages": MessageCircle,
-  "/salons": Users,
+  "/themed-events": Users,
   "/bookings": CalendarDays,
   "/profile": User,
   "/settings": Settings,

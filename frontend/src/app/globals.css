@@ -922,15 +922,15 @@ html.auth-scroll-locked body {
   }
 }
 
-/* Salons browse: lock to viewport — no document scrollbar on desktop */
+/* Themed Events browse: lock to viewport — no document scrollbar on desktop */
 @media (min-width: 768px) {
-  html:has([data-page="salons"]),
-  body:has([data-page="salons"]) {
+  html:has([data-page="themed-events"]),
+  body:has([data-page="themed-events"]) {
     overflow: hidden;
     height: 100%;
   }
 
-  #main-content:has([data-page="salons"]) {
+  #main-content:has([data-page="themed-events"]) {
     overflow: hidden !important;
     padding-top: 1rem;
     padding-bottom: 1rem;
@@ -938,31 +938,31 @@ html.auth-scroll-locked body {
     -ms-overflow-style: none !important;
   }
 
-  #main-content:has([data-page="salons"])::-webkit-scrollbar {
+  #main-content:has([data-page="themed-events"])::-webkit-scrollbar {
     display: none !important;
     width: 0 !important;
     height: 0 !important;
   }
 }
 
-/* Mobile salons: scroll inside main if needed, but hide the scrollbar */
-#main-content:has([data-page="salons"]) {
+/* Mobile themed events: scroll inside main if needed, but hide the scrollbar */
+#main-content:has([data-page="themed-events"]) {
   scrollbar-width: none !important;
   -ms-overflow-style: none !important;
 }
 
-#main-content:has([data-page="salons"])::-webkit-scrollbar {
+#main-content:has([data-page="themed-events"])::-webkit-scrollbar {
   display: none !important;
   width: 0 !important;
   height: 0 !important;
 }
 
-/* Focused views (salon detail, discover deck): hide the chunky scrollbar on
+/* Focused views (themed event detail, discover deck): hide the chunky scrollbar on
    whichever element scrolls (app shell main, or the document in the guest
    layout) while keeping scroll fully functional. */
-#main-content:has([data-page="salon-detail"]),
-html:has([data-page="salon-detail"]),
-body:has([data-page="salon-detail"]),
+#main-content:has([data-page="themed-event-detail"]),
+html:has([data-page="themed-event-detail"]),
+body:has([data-page="themed-event-detail"]),
 #main-content:has([data-page="discover"]),
 html:has([data-page="discover"]),
 body:has([data-page="discover"]) {
@@ -970,9 +970,9 @@ body:has([data-page="discover"]) {
   -ms-overflow-style: none !important;
 }
 
-#main-content:has([data-page="salon-detail"])::-webkit-scrollbar,
-html:has([data-page="salon-detail"])::-webkit-scrollbar,
-body:has([data-page="salon-detail"])::-webkit-scrollbar,
+#main-content:has([data-page="themed-event-detail"])::-webkit-scrollbar,
+html:has([data-page="themed-event-detail"])::-webkit-scrollbar,
+body:has([data-page="themed-event-detail"])::-webkit-scrollbar,
 #main-content:has([data-page="discover"])::-webkit-scrollbar,
 html:has([data-page="discover"])::-webkit-scrollbar,
 body:has([data-page="discover"])::-webkit-scrollbar {

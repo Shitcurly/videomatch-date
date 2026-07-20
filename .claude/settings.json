@@ -51,7 +51,7 @@
       "Bash(mkdir -p /tmp/claude-1000/-home-deploy-videomatch-date/a03d3e2e-602e-4111-8029-e6ed7ded8692/scratchpad/pw)",
       "Bash(npm init *)",
       "Bash(node run.js)",
-      "Bash(curl -s https://videomatch.date/salons/salon-for-young-professionals -o /tmp/salon.html -w \"HTTP:%{http_code}\\\\n\")",
+      "Bash(curl -s https://videomatch.date/themed-events/young-professionals -o /tmp/themed-event.html -w \"HTTP:%{http_code}\\\\n\")",
       "Bash(curl -s https://videomatch.date/bookings -o /tmp/bookings.html -w \"HTTP:%{http_code}\\\\n\")",
       "Bash(sudo lsof -i :3306)",
       "Bash(fuser 3306/tcp)",

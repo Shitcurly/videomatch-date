@@ -34,8 +34,8 @@ function CancelContent() {
         </p>
         {message && <p className="mt-3 text-sm text-ink-muted">{message}</p>}
         <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
-          <Link href="/salons">
-            <Button>Back to salons</Button>
+          <Link href="/themed-events">
+            <Button>Back to themed events</Button>
           </Link>
           <Link href="/bookings">
             <Button variant="secondary">My bookings</Button>

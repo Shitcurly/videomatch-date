@@ -48,7 +48,7 @@ class ConversationDetailResource extends JsonResource
     private function contextReasons(string $source): array
     {
         return match ($source) {
-            'salon' => ['Met in a video salon', 'Mutual interest'],
+            'themed_event' => ['Met in a video themed event', 'Mutual interest'],
             default => ['Mutual discover interest', 'Curated match'],
         };
     }

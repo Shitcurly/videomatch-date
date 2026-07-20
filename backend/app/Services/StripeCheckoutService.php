@@ -4,7 +4,7 @@ namespace App\Services;
 
 use App\Mail\BookingReceiptMail;
 use App\Models\Booking;
-use App\Models\SalonOccurrence;
+use App\Models\ThemedEventOccurrence;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -18,7 +18,7 @@ class StripeCheckoutService
         return ! empty(config('stripe.secret'));
     }
 
-    public function createPaymentIntent(Booking $booking, User $user, SalonOccurrence $occurrence): PaymentIntent
+    public function createPaymentIntent(Booking $booking, User $user, ThemedEventOccurrence $occurrence): PaymentIntent
     {
         Stripe::setApiKey(config('stripe.secret'));
 
@@ -27,7 +27,7 @@ class StripeCheckoutService
             'currency' => $booking->currency,
             'payment_method_types' => ['card'],
             'receipt_email' => $user->email,
-            'description' => $occurrence->salon->title.' · '.$occurrence->starts_at->timezone($occurrence->salon->timezone)->format('M j, Y g:i A T'),
+            'description' => $occurrence->themedEvent->title.' · '.$occurrence->starts_at->timezone($occurrence->themedEvent->timezone)->format('M j, Y g:i A T'),
             'metadata' => [
                 'booking_id' => (string) $booking->id,
                 'user_id' => (string) $user->id,
@@ -75,9 +75,9 @@ class StripeCheckoutService
                 return true;
             }
 
-            $occurrence = SalonOccurrence::query()
+            $occurrence = ThemedEventOccurrence::query()
                 ->lockForUpdate()
-                ->find($locked->salon_occurrence_id);
+                ->find($locked->themed_event_occurrence_id);
 
             if (! $occurrence || $occurrence->seatsAvailable() <= 0) {
                 if ($paymentIntentId && $this->isConfigured()) {
@@ -120,7 +120,7 @@ class StripeCheckoutService
     private function sendBookingReceipt(Booking $booking): void
     {
         try {
-            $booking->loadMissing(['user', 'occurrence.salon']);
+            $booking->loadMissing(['user', 'occurrence.themedEvent']);
             if ($booking->user?->email) {
                 Mail::to($booking->user->email)->send(new BookingReceiptMail($booking));
             }
@@ -136,9 +136,9 @@ class StripeCheckoutService
         }
 
         DB::transaction(function () use ($booking) {
-            $occurrence = SalonOccurrence::query()
+            $occurrence = ThemedEventOccurrence::query()
                 ->lockForUpdate()
-                ->find($booking->salon_occurrence_id);
+                ->find($booking->themed_event_occurrence_id);
 
             if (! $occurrence) {
                 return;

@@ -1,7 +1,7 @@
 <x-mail::message>
 # Booking confirmed
 
-Your seat is reserved for **{{ $salonTitle }}**.
+Your seat is reserved for **{{ $themedEventTitle }}**.
 
 @if ($startsAtLabel)
 **When:** {{ $startsAtLabel }}
@@ -17,7 +17,7 @@ Your seat is reserved for **{{ $salonTitle }}**.
 View my bookings
 </x-mail::button>
 
-See you in the salon.
+See you at the themed event.
 
 Thanks,<br>
 {{ config('app.name') }}

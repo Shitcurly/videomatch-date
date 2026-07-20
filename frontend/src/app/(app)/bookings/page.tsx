@@ -7,7 +7,7 @@ import { Ticket } from "lucide-react";
 import { AppShell } from "@/components/app/app-shell";
 import { BookingsPageLoading } from "@/components/bookings/bookings-page-loading";
 import { BookingCard } from "@/components/bookings/booking-card";
-import { NextSalonCountdown } from "@/components/bookings/next-salon-countdown";
+import { NextThemedEventCountdown } from "@/components/bookings/next-themed-event-countdown";
 import { GlassPanel } from "@/components/ui/glass-panel";
 import { Button } from "@/components/ui/button";
 import { api, ApiError, type Booking } from "@/lib/api";
@@ -42,11 +42,11 @@ function BookingsContent() {
   return (
     <AppShell>
       <h1 className="font-display text-3xl text-ink">My bookings</h1>
-      <p className="mt-2 text-ink-muted">Upcoming salons first — past sessions below</p>
+      <p className="mt-2 text-ink-muted">Upcoming themed events first — past sessions below</p>
 
       {confirmed && (
         <p className="mt-6 rounded-lg bg-muted-fill px-4 py-3 text-sm text-ink">
-          Booking confirmed. See you at the salon.
+          Booking confirmed. See you at the themed event.
         </p>
       )}
       {error && (
@@ -57,15 +57,15 @@ function BookingsContent() {
         <GlassPanel className="mt-10 p-10 text-center">
           <Ticket className="mx-auto text-accent" size={40} />
           <p className="mt-4 text-ink-muted">No bookings yet</p>
-          <Link href="/salons" className="mt-6 inline-block">
-            <Button>Browse salons</Button>
+          <Link href="/themed-events" className="mt-6 inline-block">
+            <Button>Browse themed events</Button>
           </Link>
         </GlassPanel>
       )}
 
       {nextBooking && (
         <div className="mt-6">
-          <NextSalonCountdown booking={nextBooking} />
+          <NextThemedEventCountdown booking={nextBooking} />
         </div>
       )}
 
@@ -75,12 +75,12 @@ function BookingsContent() {
             <div className="flex items-baseline justify-between gap-4">
               <h2 className="font-display text-xl text-ink">Upcoming</h2>
               <span className="text-sm text-ink-muted">
-                {upcoming.length} {upcoming.length === 1 ? "salon" : "salons"}
+                {upcoming.length} {upcoming.length === 1 ? "themed event" : "themed events"}
               </span>
             </div>
             {upcoming.length === 0 ? (
               <p className="mt-4 text-sm text-ink-muted">
-                No upcoming salons. Browse salons to reserve your next seat.
+                No upcoming themed events. Browse themed events to reserve your next seat.
               </p>
             ) : (
               <div className="mt-4 space-y-3">
@@ -90,8 +90,8 @@ function BookingsContent() {
               </div>
             )}
             {upcoming.length === 0 && (
-              <Link href="/salons" className="mt-4 inline-block">
-                <Button size="sm">Browse salons</Button>
+              <Link href="/themed-events" className="mt-4 inline-block">
+                <Button size="sm">Browse themed events</Button>
               </Link>
             )}
           </section>
@@ -99,7 +99,7 @@ function BookingsContent() {
           {ended.length > 0 && (
             <section className="border-t border-accent-soft/60 pt-10">
               <div className="flex items-baseline justify-between gap-4">
-                <h2 className="font-display text-xl text-ink-muted">Past salons</h2>
+                <h2 className="font-display text-xl text-ink-muted">Past themed events</h2>
                 <span className="text-sm text-ink-muted">
                   {ended.length} ended
                 </span>

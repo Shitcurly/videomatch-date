@@ -12,7 +12,7 @@ use App\Http\Controllers\Api\V1\Admin\AppealController as AdminAppealController;
 use App\Http\Controllers\Api\V1\Admin\MediaReviewController;
 use App\Http\Controllers\Api\V1\Admin\ModerationCaseController;
 use App\Http\Controllers\Api\V1\Admin\ModerationController;
-use App\Http\Controllers\Api\V1\Admin\SalonAdminController;
+use App\Http\Controllers\Api\V1\Admin\ThemedEventAdminController;
 use App\Http\Controllers\Api\V1\AppealController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BookingController;
@@ -32,8 +32,8 @@ use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\PushSubscriptionController;
 use App\Http\Controllers\Api\V1\ReferenceDataController;
 use App\Http\Controllers\Api\V1\SafetyController;
-use App\Http\Controllers\Api\V1\SalonController;
-use App\Http\Controllers\Api\V1\SalonRoomController;
+use App\Http\Controllers\Api\V1\ThemedEventController;
+use App\Http\Controllers\Api\V1\ThemedEventRoomController;
 use App\Http\Controllers\Api\V1\StripeWebhookController;
 use App\Http\Controllers\Api\V1\SupportTicketController;
 use Illuminate\Support\Facades\Route;
@@ -47,9 +47,9 @@ Route::prefix('v1')->group(function (): void {
 
     Route::post('/stripe/webhook', [StripeWebhookController::class, 'handle']);
 
-    Route::get('/salons', [SalonController::class, 'index']);
-    Route::get('/salons/{slug}', [SalonController::class, 'show']);
-    Route::get('/salons/{slug}/occurrences', [SalonController::class, 'occurrences']);
+    Route::get('/themed-events', [ThemedEventController::class, 'index']);
+    Route::get('/themed-events/{slug}', [ThemedEventController::class, 'show']);
+    Route::get('/themed-events/{slug}/occurrences', [ThemedEventController::class, 'occurrences']);
     Route::get('/payments/config', [PaymentConfigController::class, 'show']);
 
     Route::prefix('reference')->group(function (): void {
@@ -176,9 +176,9 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/conversations/{id}/meet-links', [MeetLinkController::class, 'store']);
         Route::delete('/conversations/{id}/meet-links/{linkId}', [MeetLinkController::class, 'destroy']);
 
-        Route::get('/salon-rooms/{occurrenceId}', [SalonRoomController::class, 'show']);
-        Route::get('/salon-rooms/{occurrenceId}/video', [SalonRoomController::class, 'videoSession']);
-        Route::post('/salon-rooms/{occurrenceId}/interest', [SalonRoomController::class, 'expressInterest'])
+        Route::get('/themed-event-rooms/{occurrenceId}', [ThemedEventRoomController::class, 'show']);
+        Route::get('/themed-event-rooms/{occurrenceId}/video', [ThemedEventRoomController::class, 'videoSession']);
+        Route::post('/themed-event-rooms/{occurrenceId}/interest', [ThemedEventRoomController::class, 'expressInterest'])
             ->middleware('throttle:interactions');
     });
 
@@ -210,26 +210,26 @@ Route::prefix('v1')->group(function (): void {
         });
 
         Route::middleware('admin.access')->group(function (): void {
-            Route::get('/salons', [SalonAdminController::class, 'index'])
-                ->middleware('admin.permission:salons.view');
-            Route::get('/salons/{id}', [SalonAdminController::class, 'show'])
-                ->middleware('admin.permission:salons.view');
-            Route::post('/salons', [SalonAdminController::class, 'store'])
-                ->middleware('admin.permission:salons.update');
-            Route::patch('/salons/{id}', [SalonAdminController::class, 'update'])
-                ->middleware('admin.permission:salons.update');
-            Route::post('/salons/{id}/image', [SalonAdminController::class, 'uploadImage'])
-                ->middleware('admin.permission:salons.update');
-            Route::delete('/salons/{id}/image', [SalonAdminController::class, 'removeImage'])
-                ->middleware('admin.permission:salons.update');
-            Route::delete('/salons/{id}', [SalonAdminController::class, 'destroy'])
-                ->middleware('admin.permission:salons.update');
-            Route::post('/salons/sync-occurrences', [SalonAdminController::class, 'syncOccurrences'])
-                ->middleware('admin.permission:salons.update');
-            Route::post('/salons/{id}/sync-occurrences', [SalonAdminController::class, 'syncSalonOccurrences'])
-                ->middleware('admin.permission:salons.update');
-            Route::patch('/salon-occurrences/{id}', [SalonAdminController::class, 'updateOccurrence'])
-                ->middleware('admin.permission:salons.update');
+            Route::get('/themed-events', [ThemedEventAdminController::class, 'index'])
+                ->middleware('admin.permission:themed_events.view');
+            Route::get('/themed-events/{id}', [ThemedEventAdminController::class, 'show'])
+                ->middleware('admin.permission:themed_events.view');
+            Route::post('/themed-events', [ThemedEventAdminController::class, 'store'])
+                ->middleware('admin.permission:themed_events.update');
+            Route::patch('/themed-events/{id}', [ThemedEventAdminController::class, 'update'])
+                ->middleware('admin.permission:themed_events.update');
+            Route::post('/themed-events/{id}/image', [ThemedEventAdminController::class, 'uploadImage'])
+                ->middleware('admin.permission:themed_events.update');
+            Route::delete('/themed-events/{id}/image', [ThemedEventAdminController::class, 'removeImage'])
+                ->middleware('admin.permission:themed_events.update');
+            Route::delete('/themed-events/{id}', [ThemedEventAdminController::class, 'destroy'])
+                ->middleware('admin.permission:themed_events.update');
+            Route::post('/themed-events/sync-occurrences', [ThemedEventAdminController::class, 'syncOccurrences'])
+                ->middleware('admin.permission:themed_events.update');
+            Route::post('/themed-events/{id}/sync-occurrences', [ThemedEventAdminController::class, 'syncThemedEventOccurrences'])
+                ->middleware('admin.permission:themed_events.update');
+            Route::patch('/themed-event-occurrences/{id}', [ThemedEventAdminController::class, 'updateOccurrence'])
+                ->middleware('admin.permission:themed_events.update');
 
             Route::get('/moderation/reports', [ModerationController::class, 'index'])
                 ->middleware('admin.permission:moderation.view');

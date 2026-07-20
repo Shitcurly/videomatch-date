@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('salons', function (Blueprint $table): void {
+        Schema::create('themed_events', function (Blueprint $table): void {
             $table->id();
             $table->string('slug')->unique();
             $table->string('title');
@@ -25,9 +25,9 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        Schema::create('salon_occurrences', function (Blueprint $table): void {
+        Schema::create('themed_event_occurrences', function (Blueprint $table): void {
             $table->id();
-            $table->foreignId('salon_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('themed_event_id')->constrained()->cascadeOnDelete();
             // Use DATETIME for MySQL compatibility (avoids TIMESTAMP default issues).
             $table->dateTime('starts_at');
             $table->dateTime('ends_at');
@@ -42,7 +42,7 @@ return new class extends Migration
         Schema::create('bookings', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('salon_occurrence_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('themed_event_occurrence_id')->constrained()->cascadeOnDelete();
             $table->string('status', 20)->default('pending'); // pending, paid, cancelled, refunded
             $table->unsignedInteger('amount_cents');
             $table->string('currency', 3)->default('usd');
@@ -51,14 +51,14 @@ return new class extends Migration
             $table->timestamp('paid_at')->nullable();
             $table->timestamps();
 
-            $table->unique(['user_id', 'salon_occurrence_id']);
+            $table->unique(['user_id', 'themed_event_occurrence_id']);
         });
     }
 
     public function down(): void
     {
         Schema::dropIfExists('bookings');
-        Schema::dropIfExists('salon_occurrences');
-        Schema::dropIfExists('salons');
+        Schema::dropIfExists('themed_event_occurrences');
+        Schema::dropIfExists('themed_events');
     }
 };

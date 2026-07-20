@@ -22,7 +22,7 @@ class AdminBillingController extends Controller
         $userId = $request->query('user_id');
 
         $bookings = Booking::query()
-            ->with(['user:id,name,email', 'occurrence.salon:id,title'])
+            ->with(['user:id,name,email', 'occurrence.themedEvent:id,title'])
             ->when(
                 in_array($status, ['pending', 'paid', 'cancelled', 'refunded'], true),
                 fn ($q) => $q->where('status', $status),
@@ -43,7 +43,7 @@ class AdminBillingController extends Controller
                     'name' => $booking->user->name,
                     'email' => $booking->user->email,
                 ] : null,
-                'salon_title' => $booking->occurrence?->salon?->title,
+                'themed_event_title' => $booking->occurrence?->themedEvent?->title,
                 'occurrence_starts_at' => $booking->occurrence?->starts_at?->toIso8601String(),
             ]);
 

@@ -135,7 +135,7 @@ export type ProfileData = {
   };
 };
 
-export type Salon = {
+export type ThemedEvent = {
   id: number;
   slug: string;
   title: string;
@@ -153,9 +153,9 @@ export type Salon = {
   is_active: boolean;
 };
 
-export type SalonOccurrence = {
+export type ThemedEventOccurrence = {
   id: number;
-  salon_id: number;
+  themed_event_id: number;
   starts_at: string;
   ends_at: string;
   starts_at_label: string;
@@ -181,8 +181,8 @@ export type Booking = {
   card_exp_month: number | null;
   card_exp_year: number | null;
   card_display: string | null;
-  salon: Salon | null;
-  occurrence: SalonOccurrence | null;
+  themed_event: ThemedEvent | null;
+  occurrence: ThemedEventOccurrence | null;
 };
 
 export type MembershipPlan = {
@@ -317,16 +317,16 @@ export const api = {
   deleteIntroReel: () =>
     request<{ message: string }>("/api/v1/intro-reel", { method: "DELETE" }),
 
-  getSalons: (params?: { category?: string; day?: number }) => {
+  getThemedEvents: (params?: { category?: string; day?: number }) => {
     const q = new URLSearchParams();
     if (params?.category) q.set("category", params.category);
     if (params?.day !== undefined) q.set("day", String(params.day));
     const query = q.toString() ? `?${q}` : "";
-    return request<{ data: Salon[] }>(`/api/v1/salons${query}`, { auth: false });
+    return request<{ data: ThemedEvent[] }>(`/api/v1/themed-events${query}`, { auth: false });
   },
-  getSalon: (slug: string) =>
-    request<{ data: { salon: Salon; occurrences: SalonOccurrence[] } }>(
-      `/api/v1/salons/${slug}`,
+  getThemedEvent: (slug: string) =>
+    request<{ data: { themed_event: ThemedEvent; occurrences: ThemedEventOccurrence[] } }>(
+      `/api/v1/themed-events/${slug}`,
       { auth: false },
     ),
   getPaymentConfig: () =>
@@ -552,19 +552,19 @@ export const api = {
       { method: "DELETE" },
     ),
 
-  getSalonRoom: (occurrenceId: number) =>
-    request<{ data: SalonRoom }>(`/api/v1/salon-rooms/${occurrenceId}`),
-  getSalonVideo: (occurrenceId: number) =>
+  getThemedEventRoom: (occurrenceId: number) =>
+    request<{ data: ThemedEventRoom }>(`/api/v1/themed-event-rooms/${occurrenceId}`),
+  getThemedEventVideo: (occurrenceId: number) =>
     request<{
       data: { provider: string; room_url: string; token: string | null } | null;
       message?: string;
-    }>(`/api/v1/salon-rooms/${occurrenceId}/video`),
-  salonRoomInterest: (occurrenceId: number, target_id: number) =>
+    }>(`/api/v1/themed-event-rooms/${occurrenceId}/video`),
+  themedEventRoomInterest: (occurrenceId: number, target_id: number) =>
     request<{
       message: string;
       mutual: boolean;
       match: { match_id: number; conversation_id: number } | null;
-    }>(`/api/v1/salon-rooms/${occurrenceId}/interest`, {
+    }>(`/api/v1/themed-event-rooms/${occurrenceId}/interest`, {
       method: "POST",
       body: JSON.stringify({ target_id }),
     }),
@@ -698,7 +698,7 @@ export type Conversation = {
   id: number;
   is_pinned?: boolean;
   closed_at: string | null;
-  match_source: "discover" | "salon" | string;
+  match_source: "discover" | "themed_event" | string;
   matched_at: string;
   your_turn: boolean;
   other_user: {
@@ -781,7 +781,7 @@ export type Message = {
   reply_to?: MessageReplyContext | null;
 };
 
-export type SalonRoomParticipant = DiscoverProfile & {
+export type ThemedEventRoomParticipant = DiscoverProfile & {
   gender: string | null;
   ethnicity_slug: string | null;
   appearance: Record<string, string>;
@@ -793,7 +793,7 @@ export type SalonRoomParticipant = DiscoverProfile & {
   mutual: boolean;
 };
 
-export type SalonRoom = {
+export type ThemedEventRoom = {
   occurrence: {
     id: number;
     starts_at_label: string;
@@ -803,7 +803,7 @@ export type SalonRoom = {
     status: "lobby" | "live" | "ended";
   };
   video_available: boolean;
-  salon: { title: string; slug: string };
-  participants: SalonRoomParticipant[];
+  themed_event: { title: string; slug: string };
+  participants: ThemedEventRoomParticipant[];
   your_interests: number[];
 };

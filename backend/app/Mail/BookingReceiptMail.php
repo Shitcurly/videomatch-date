@@ -18,22 +18,22 @@ class BookingReceiptMail extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Your VideoMatch salon booking is confirmed',
+            subject: 'Your VideoMatch themed event booking is confirmed',
         );
     }
 
     public function content(): Content
     {
-        $booking = $this->booking->loadMissing(['occurrence.salon', 'user']);
-        $salon = $booking->occurrence?->salon;
+        $booking = $this->booking->loadMissing(['occurrence.themedEvent', 'user']);
+        $themedEvent = $booking->occurrence?->themedEvent;
         $occurrence = $booking->occurrence;
 
         return new Content(
             markdown: 'emails.booking-receipt',
             with: [
-                'salonTitle' => $salon?->title ?? 'Salon',
+                'themedEventTitle' => $themedEvent?->title ?? 'Themed event',
                 'startsAtLabel' => $occurrence
-                    ? $occurrence->starts_at->timezone($salon?->timezone ?? 'UTC')->format('l, M j · g:i A T')
+                    ? $occurrence->starts_at->timezone($themedEvent?->timezone ?? 'UTC')->format('l, M j · g:i A T')
                     : null,
                 'amountFormatted' => '$'.number_format($booking->amount_cents / 100, 2),
                 'cardDisplay' => $booking->card_last4

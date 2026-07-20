@@ -76,7 +76,7 @@ const sections: Section[] = [
         <p>We use your information to:</p>
         <ul className="mt-3 list-disc space-y-2 pl-5">
           <li>Provide, maintain, and improve the Service.</li>
-          <li>Create introductions and power matching, salons, and video moments.</li>
+          <li>Create introductions and power matching, themed events, and video moments.</li>
           <li>Verify identity and keep the community safe from abuse and fraud.</li>
           <li>Personalize your experience — which you can control in your settings.</li>
           <li>Communicate with you about updates, security, and support.</li>

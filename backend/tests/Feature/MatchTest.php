@@ -3,8 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Booking;
-use App\Models\Salon;
-use App\Models\SalonOccurrence;
+use App\Models\ThemedEvent;
+use App\Models\ThemedEventOccurrence;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
@@ -42,20 +42,20 @@ class MatchTest extends TestCase
             ->assertJsonPath('data.0.other_user.id', $bob->id);
     }
 
-    public function test_mutual_salon_interest_persists_match_record(): void
+    public function test_mutual_themed_event_interest_persists_match_record(): void
     {
         $alice = User::factory()->create(['first_name' => 'Alice']);
         $bob = User::factory()->create(['first_name' => 'Bob']);
 
-        $occurrence = $this->seedSalonOccurrenceWithBookings($alice, $bob);
+        $occurrence = $this->seedThemedEventOccurrenceWithBookings($alice, $bob);
 
         Sanctum::actingAs($alice);
-        $this->postJson("/api/v1/salon-rooms/{$occurrence->id}/interest", [
+        $this->postJson("/api/v1/themed-event-rooms/{$occurrence->id}/interest", [
             'target_id' => $bob->id,
         ])->assertOk()->assertJsonPath('mutual', false);
 
         Sanctum::actingAs($bob);
-        $this->postJson("/api/v1/salon-rooms/{$occurrence->id}/interest", [
+        $this->postJson("/api/v1/themed-event-rooms/{$occurrence->id}/interest", [
             'target_id' => $alice->id,
         ])
             ->assertOk()
@@ -65,26 +65,26 @@ class MatchTest extends TestCase
         $this->assertDatabaseHas('matches', [
             'user_one_id' => min($alice->id, $bob->id),
             'user_two_id' => max($alice->id, $bob->id),
-            'source' => 'salon',
+            'source' => 'themed_event',
         ]);
 
-        $this->assertDatabaseHas('salon_room_interests', [
-            'salon_occurrence_id' => $occurrence->id,
+        $this->assertDatabaseHas('themed_event_room_interests', [
+            'themed_event_occurrence_id' => $occurrence->id,
             'actor_id' => $alice->id,
             'target_id' => $bob->id,
         ]);
-        $this->assertDatabaseHas('salon_room_interests', [
-            'salon_occurrence_id' => $occurrence->id,
+        $this->assertDatabaseHas('themed_event_room_interests', [
+            'themed_event_occurrence_id' => $occurrence->id,
             'actor_id' => $bob->id,
             'target_id' => $alice->id,
         ]);
     }
 
-    private function seedSalonOccurrenceWithBookings(User $alice, User $bob): SalonOccurrence
+    private function seedThemedEventOccurrenceWithBookings(User $alice, User $bob): ThemedEventOccurrence
     {
-        $salon = Salon::create([
-            'slug' => 'test-salon',
-            'title' => 'Test Salon',
+        $themedEvent = ThemedEvent::create([
+            'slug' => 'test-themed-event',
+            'title' => 'Test Themed Event',
             'day_of_week' => 0,
             'start_time' => '19:00:00',
             'end_time' => '21:00:00',
@@ -94,8 +94,8 @@ class MatchTest extends TestCase
             'is_active' => true,
         ]);
 
-        $occurrence = SalonOccurrence::create([
-            'salon_id' => $salon->id,
+        $occurrence = ThemedEventOccurrence::create([
+            'themed_event_id' => $themedEvent->id,
             'starts_at' => now()->subMinutes(10),
             'ends_at' => now()->addHours(2),
             'seats_total' => 24,
@@ -106,7 +106,7 @@ class MatchTest extends TestCase
         foreach ([$alice, $bob] as $user) {
             Booking::create([
                 'user_id' => $user->id,
-                'salon_occurrence_id' => $occurrence->id,
+                'themed_event_occurrence_id' => $occurrence->id,
                 'status' => 'paid',
                 'amount_cents' => 1500,
                 'currency' => 'usd',

@@ -123,7 +123,7 @@ export default function MatchesPage() {
 
             {likes.length === 0 ? (
               <GlassPanel className="mt-4 p-8 text-center text-sm text-ink-muted">
-                No one new yet. Keep sharing interest in Discover and salons — admirers
+                No one new yet. Keep sharing interest in Discover and themed events — admirers
                 show up here.
               </GlassPanel>
             ) : (

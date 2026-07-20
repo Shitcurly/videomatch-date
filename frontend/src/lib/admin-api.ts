@@ -146,7 +146,7 @@ export type AdminUserBooking = {
   amount_cents: number;
   currency: string;
   paid_at: string | null;
-  salon_title?: string;
+  themed_event_title?: string;
 };
 
 export type AdminUserReport = {
@@ -243,7 +243,7 @@ export type FraudCluster = {
   users: Array<{ id: number; name: string; email: string }>;
 };
 
-export type AdminSalonRow = {
+export type AdminThemedEventRow = {
   id: number;
   slug: string;
   title: string;
@@ -263,9 +263,9 @@ export type AdminSalonRow = {
   next_occurrence_at: string | null;
 };
 
-export type AdminSalonOccurrence = {
+export type AdminThemedEventOccurrence = {
   id: number;
-  salon_id: number;
+  themed_event_id: number;
   starts_at: string | null;
   ends_at: string | null;
   starts_at_label: string;
@@ -279,12 +279,12 @@ export type AdminSalonOccurrence = {
   video_room_name: string | null;
 };
 
-export type AdminSalonDetail = {
-  salon: AdminSalonRow;
-  occurrences: AdminSalonOccurrence[];
+export type AdminThemedEventDetail = {
+  themed_event: AdminThemedEventRow;
+  occurrences: AdminThemedEventOccurrence[];
 };
 
-export type SalonFormPayload = {
+export type ThemedEventFormPayload = {
   title: string;
   slug?: string;
   description?: string;
@@ -321,7 +321,7 @@ export type BillingPaymentRow = {
   paid_at: string | null;
   stripe_payment_intent_id: string | null;
   user: { id: number; name: string; email: string } | null;
-  salon_title?: string;
+  themed_event_title?: string;
   occurrence_starts_at?: string;
 };
 
@@ -629,56 +629,56 @@ export const adminApi = {
   listFraudClusters: () =>
     request<{ data: FraudCluster[] }>("/api/v1/admin/fraud/clusters"),
 
-  listSalons: () => request<{ data: AdminSalonRow[] }>("/api/v1/admin/salons"),
+  listThemedEvents: () => request<{ data: AdminThemedEventRow[] }>("/api/v1/admin/themed-events"),
 
-  getSalon: (id: number) =>
-    request<{ data: AdminSalonDetail }>(`/api/v1/admin/salons/${id}`),
+  getThemedEvent: (id: number) =>
+    request<{ data: AdminThemedEventDetail }>(`/api/v1/admin/themed-events/${id}`),
 
-  createSalon: (body: SalonFormPayload) =>
-    request<{ message: string; data: AdminSalonRow }>("/api/v1/admin/salons", {
+  createThemedEvent: (body: ThemedEventFormPayload) =>
+    request<{ message: string; data: AdminThemedEventRow }>("/api/v1/admin/themed-events", {
       method: "POST",
       body: JSON.stringify(body),
     }),
 
-  updateSalon: (id: number, body: Partial<SalonFormPayload>) =>
-    request<{ data: AdminSalonRow }>(`/api/v1/admin/salons/${id}`, {
+  updateThemedEvent: (id: number, body: Partial<ThemedEventFormPayload>) =>
+    request<{ data: AdminThemedEventRow }>(`/api/v1/admin/themed-events/${id}`, {
       method: "PATCH",
       body: JSON.stringify(body),
     }),
 
-  uploadSalonImage: (id: number, file: File) => {
+  uploadThemedEventImage: (id: number, file: File) => {
     const form = new FormData();
     form.append("image", file);
-    return request<{ message: string; data: AdminSalonRow }>(
-      `/api/v1/admin/salons/${id}/image`,
+    return request<{ message: string; data: AdminThemedEventRow }>(
+      `/api/v1/admin/themed-events/${id}/image`,
       { method: "POST", body: form },
     );
   },
 
-  removeSalonImage: (id: number) =>
-    request<{ message: string; data: AdminSalonRow }>(
-      `/api/v1/admin/salons/${id}/image`,
+  removeThemedEventImage: (id: number) =>
+    request<{ message: string; data: AdminThemedEventRow }>(
+      `/api/v1/admin/themed-events/${id}/image`,
       { method: "DELETE" },
     ),
 
-  deleteSalon: (id: number) =>
-    request<{ message: string }>(`/api/v1/admin/salons/${id}`, {
+  deleteThemedEvent: (id: number) =>
+    request<{ message: string }>(`/api/v1/admin/themed-events/${id}`, {
       method: "DELETE",
     }),
 
-  syncAllSalonOccurrences: () =>
+  syncAllThemedEventOccurrences: () =>
     request<{ message: string; generated: number }>(
-      "/api/v1/admin/salons/sync-occurrences",
+      "/api/v1/admin/themed-events/sync-occurrences",
       { method: "POST" },
     ),
 
-  syncSalonOccurrences: (id: number) =>
+  syncThemedEventOccurrences: (id: number) =>
     request<{ message: string; generated: number }>(
-      `/api/v1/admin/salons/${id}/sync-occurrences`,
+      `/api/v1/admin/themed-events/${id}/sync-occurrences`,
       { method: "POST" },
     ),
 
-  updateSalonOccurrence: (
+  updateThemedEventOccurrence: (
     id: number,
     body: Partial<{
       status: string;
@@ -688,7 +688,7 @@ export const adminApi = {
       video_room_name: string | null;
     }>,
   ) =>
-    request<{ data: AdminSalonOccurrence }>(`/api/v1/admin/salon-occurrences/${id}`, {
+    request<{ data: AdminThemedEventOccurrence }>(`/api/v1/admin/themed-event-occurrences/${id}`, {
       method: "PATCH",
       body: JSON.stringify(body),
     }),

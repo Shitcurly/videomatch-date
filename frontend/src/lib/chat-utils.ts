@@ -52,7 +52,7 @@ export function formatMatchedDate(iso: string): string {
 }
 
 export function matchSourceLabel(source: string): string {
-  return source === "salon" ? "Salon match" : "Discover match";
+  return source === "themed_event" ? "Themed Event match" : "Discover match";
 }
 
 export function groupMessagesByDay<T extends { created_at: string }>(

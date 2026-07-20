@@ -19,7 +19,7 @@ import { APP_NAME } from "@/lib/brand";
 export const metadata: Metadata = {
   title: `Safety — ${APP_NAME}`,
   description:
-    "How VideoMatch keeps connection emotionally safe: a verification ladder, privacy by design, moderated salons, and easy reporting and blocking.",
+    "How VideoMatch keeps connection emotionally safe: a verification ladder, privacy by design, moderated themed events, and easy reporting and blocking.",
 };
 
 const pillars = [
@@ -27,7 +27,7 @@ const pillars = [
     icon: CheckCircle2,
     title: "Verification ladder",
     description:
-      "Email, phone, and optional photo liveness checks build trust step by step — so the people in a salon are really who they say they are.",
+      "Email, phone, and optional photo liveness checks build trust step by step — so the people in a themed event are really who they say they are.",
   },
   {
     icon: Lock,
@@ -37,9 +37,9 @@ const pillars = [
   },
   {
     icon: Users,
-    title: "Moderated salons",
+    title: "Moderated themed events",
     description:
-      "Every themed salon follows clear community guidelines, with a moderation team and reporting that is always three taps away.",
+      "Every themed event follows clear community guidelines, with a moderation team and reporting that is always three taps away.",
   },
 ];
 

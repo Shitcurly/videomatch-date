@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use App\Models\SalonOccurrence;
+use App\Models\ThemedEventOccurrence;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -15,7 +15,7 @@ class DailyVideoService
         return ! empty(config('daily.api_key'));
     }
 
-    public function ensureRoomForOccurrence(SalonOccurrence $occurrence): ?array
+    public function ensureRoomForOccurrence(ThemedEventOccurrence $occurrence): ?array
     {
         if ($occurrence->video_room_name && $occurrence->meeting_url) {
             return [
@@ -29,7 +29,7 @@ class DailyVideoService
             return null;
         }
 
-        $roomName = 'videomatch-salon-'.$occurrence->id.'-'.Str::lower(Str::random(6));
+        $roomName = 'videomatch-themed-event-'.$occurrence->id.'-'.Str::lower(Str::random(6));
 
         $data = $this->createRoom($roomName, $occurrence);
 
@@ -55,13 +55,13 @@ class DailyVideoService
     /**
      * Create a Daily room, returning its JSON payload or null on failure.
      *
-     * We prefer to cap the room at the salon's capacity, but some Daily plans
+     * We prefer to cap the room at the themed event's capacity, but some Daily plans
      * reject an explicit `max_participants` above their tier limit (HTTP 400,
      * "cannot be set to that value with your current plan"). Since seat limits
      * are already enforced app-side via bookings, we transparently retry
      * without the cap in that case rather than failing the whole video feature.
      */
-    private function createRoom(string $roomName, SalonOccurrence $occurrence): ?array
+    private function createRoom(string $roomName, ThemedEventOccurrence $occurrence): ?array
     {
         $properties = [
             'exp' => $occurrence->ends_at->copy()->addHour()->timestamp,

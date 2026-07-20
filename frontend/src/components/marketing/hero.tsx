@@ -85,7 +85,7 @@ export function Hero() {
             </h1>
 
             <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-ink-muted sm:mt-5 sm:text-lg md:max-w-2xl md:text-xl">
-              Curated video introductions, themed live salons, and emotionally
+              Curated video introductions, themed live events, and emotionally
               intelligent matching — designed for people who want real chemistry,
               not a marketplace.
             </p>

@@ -6,8 +6,8 @@ use App\Models\AdminUser;
 use App\Models\Booking;
 use App\Models\DailyKpiSnapshot;
 use App\Models\ModerationCase;
-use App\Models\Salon;
-use App\Models\SalonOccurrence;
+use App\Models\ThemedEvent;
+use App\Models\ThemedEventOccurrence;
 use App\Models\User;
 use App\Models\UserLoginEvent;
 use App\Services\CuratedDiscoverService;
@@ -132,9 +132,9 @@ class AdminPhase3Test extends TestCase
     public function test_admin_lists_paid_bookings(): void
     {
         $user = User::factory()->create();
-        $salon = Salon::create([
-            'title' => 'Test Salon',
-            'slug' => 'test-salon',
+        $themedEvent = ThemedEvent::create([
+            'title' => 'Test Themed Event',
+            'slug' => 'test-themed-event',
             'description' => 'Test',
             'day_of_week' => 1,
             'start_time' => '19:00:00',
@@ -144,8 +144,8 @@ class AdminPhase3Test extends TestCase
             'capacity' => 10,
             'is_active' => true,
         ]);
-        $occurrence = SalonOccurrence::create([
-            'salon_id' => $salon->id,
+        $occurrence = ThemedEventOccurrence::create([
+            'themed_event_id' => $themedEvent->id,
             'starts_at' => now()->addDay(),
             'ends_at' => now()->addDay()->addHours(2),
             'seats_total' => 10,
@@ -154,7 +154,7 @@ class AdminPhase3Test extends TestCase
         ]);
         Booking::create([
             'user_id' => $user->id,
-            'salon_occurrence_id' => $occurrence->id,
+            'themed_event_occurrence_id' => $occurrence->id,
             'status' => 'paid',
             'amount_cents' => 2500,
             'currency' => 'usd',

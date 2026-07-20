@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('salon_occurrences', function (Blueprint $table): void {
+        Schema::table('themed_event_occurrences', function (Blueprint $table): void {
             $table->string('video_provider', 20)->nullable()->after('meeting_url');
             $table->string('video_room_name')->nullable()->after('video_provider');
         });
@@ -16,7 +16,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('salon_occurrences', function (Blueprint $table): void {
+        Schema::table('themed_event_occurrences', function (Blueprint $table): void {
             $table->dropColumn(['video_provider', 'video_room_name']);
         });
     }

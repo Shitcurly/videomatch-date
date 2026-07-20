@@ -3,7 +3,7 @@ import { SiteHeader } from "@/components/marketing/site-header";
 import { Hero } from "@/components/marketing/hero";
 import { Philosophy } from "@/components/marketing/philosophy";
 import { HowItWorks } from "@/components/marketing/how-it-works";
-import { SalonsPreview } from "@/components/marketing/salons-preview";
+import { ThemedEventsPreview } from "@/components/marketing/themed-events-preview";
 import { TrustBand } from "@/components/marketing/trust-band";
 import { MembershipTeaser } from "@/components/marketing/membership-teaser";
 import { SiteFooter } from "@/components/marketing/site-footer";
@@ -24,7 +24,7 @@ export default function HomePage() {
         <Hero />
         <Philosophy />
         <HowItWorks />
-        <SalonsPreview />
+        <ThemedEventsPreview />
         <TrustBand />
         <MembershipTeaser />
       </main>

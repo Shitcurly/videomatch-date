@@ -5,7 +5,7 @@ Your **{{ $tierLabel }}** membership is active.
 
 **Plan:** {{ $priceFormatted }}
 
-You now have access to premium salon experiences and member benefits.
+You now have access to premium themed event experiences and member benefits.
 
 <x-mail::button :url="$membershipUrl">
 Manage membership

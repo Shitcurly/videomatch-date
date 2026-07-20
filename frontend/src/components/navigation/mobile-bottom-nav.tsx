@@ -19,7 +19,7 @@ const ICONS: Record<string, typeof LayoutDashboard> = {
   "/dashboard": LayoutDashboard,
   "/discover": Sparkles,
   "/messages": MessageCircle,
-  "/salons": Users,
+  "/themed-events": Users,
   "/profile": User,
   "/bookings": CalendarDays,
 };

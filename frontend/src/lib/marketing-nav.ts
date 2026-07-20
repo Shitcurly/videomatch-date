@@ -1,21 +1,21 @@
 /**
  * Marketing nav uses in-page hashes on the home page only.
- * On any other route, bare hashes (e.g. "#salons") resolve relative to the
+ * On any other route, bare hashes (e.g. "#themed-events") resolve relative to the
  * current URL and break navigation — always resolve to absolute paths.
  */
 
 export type MarketingNavItem = {
-  /** In-page anchor on `/` (e.g. "#salons") */
+  /** In-page anchor on `/` (e.g. "#themed-events") */
   hash: string;
   label: string;
-  /** When set, always navigate here instead of a hash (e.g. "/salons") */
+  /** When set, always navigate here instead of a hash (e.g. "/themed-events") */
   route?: string;
 };
 
 export const MARKETING_HEADER_NAV: MarketingNavItem[] = [
   { hash: "#philosophy", label: "Philosophy" },
   { hash: "#how-it-works", label: "How it works" },
-  { hash: "#salons", label: "Salons", route: "/salons" },
+  { hash: "#themed-events", label: "Themed Events", route: "/themed-events" },
   { hash: "#trust", label: "Trust" },
 ];
 

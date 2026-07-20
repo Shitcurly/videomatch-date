@@ -6,7 +6,7 @@ import { Logo } from "@/components/brand/logo";
 
 const highlights = [
   { icon: Video, text: "Curated video introductions" },
-  { icon: Users, text: "Themed live salons" },
+  { icon: Users, text: "Themed live events" },
   { icon: Sparkles, text: "Emotionally intelligent matching" },
 ];
 

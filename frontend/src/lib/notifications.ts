@@ -30,7 +30,7 @@ export function shouldShowToast(notification: InboxNotification): boolean {
 
   const occurrenceId = notification.meta?.occurrence_id;
   if (notification.type === "interest" && occurrenceId) {
-    if (window.location.pathname === `/salon-room/${occurrenceId}`) {
+    if (window.location.pathname === `/themed-event-room/${occurrenceId}`) {
       return false;
     }
   }

@@ -12,7 +12,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('user_one_id')->constrained('users')->cascadeOnDelete();
             $table->foreignId('user_two_id')->constrained('users')->cascadeOnDelete();
-            $table->string('source', 20)->default('discover'); // discover, salon
+            $table->string('source', 20)->default('discover'); // discover, themed_event
             $table->timestamp('matched_at');
             $table->timestamps();
 
@@ -51,31 +51,31 @@ return new class extends Migration
             $table->index(['conversation_id', 'created_at']);
         });
 
-        Schema::create('salon_room_interests', function (Blueprint $table): void {
+        Schema::create('themed_event_room_interests', function (Blueprint $table): void {
             $table->id();
-            $table->foreignId('salon_occurrence_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('themed_event_occurrence_id')->constrained()->cascadeOnDelete();
             $table->foreignId('actor_id')->constrained('users')->cascadeOnDelete();
             $table->foreignId('target_id')->constrained('users')->cascadeOnDelete();
             $table->timestamps();
 
             // Explicit shorter index name for MySQL 64-char identifier limit.
             $table->unique(
-                ['salon_occurrence_id', 'actor_id', 'target_id'],
-                'salon_room_interest_unique'
+                ['themed_event_occurrence_id', 'actor_id', 'target_id'],
+                'themed_event_room_interest_unique'
             );
         });
 
-        Schema::table('salon_occurrences', function (Blueprint $table): void {
+        Schema::table('themed_event_occurrences', function (Blueprint $table): void {
             $table->string('meeting_url')->nullable()->after('status');
         });
     }
 
     public function down(): void
     {
-        Schema::table('salon_occurrences', function (Blueprint $table): void {
+        Schema::table('themed_event_occurrences', function (Blueprint $table): void {
             $table->dropColumn('meeting_url');
         });
-        Schema::dropIfExists('salon_room_interests');
+        Schema::dropIfExists('themed_event_room_interests');
         Schema::dropIfExists('messages');
         Schema::dropIfExists('conversations');
         Schema::dropIfExists('discover_signals');

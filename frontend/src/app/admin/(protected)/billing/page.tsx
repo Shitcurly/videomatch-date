@@ -39,7 +39,7 @@ export default function AdminBillingPage() {
   return (
     <div className="space-y-4">
       <p className="text-sm text-slate-400">
-        Salon booking payments via Stripe. Refunds require Stripe to be configured.
+        Themed event booking payments via Stripe. Refunds require Stripe to be configured.
       </p>
       {error && <p className="text-sm text-red-400">{error}</p>}
       {payments.length === 0 ? (
@@ -60,7 +60,7 @@ export default function AdminBillingPage() {
               {payments.map((p) => (
                 <tr key={p.id}>
                   <td className="px-4 py-3 text-white">
-                    {p.salon_title ?? `#${p.id}`}
+                    {p.themed_event_title ?? `#${p.id}`}
                   </td>
                   <td className="px-4 py-3">
                     {p.user ? (

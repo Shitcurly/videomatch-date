@@ -121,11 +121,11 @@ export default function DiscoverPage() {
           <GlassPanel className="mx-auto mt-6 max-w-md p-8 text-center sm:p-10">
             <p className="font-display text-xl text-ink">You are caught up</p>
             <p className="mt-3 text-sm text-ink-muted">
-              Check back tomorrow for new curated introductions, or join a salon.
+              Check back tomorrow for new curated introductions, or join a themed event.
             </p>
             <div className="mt-6 flex flex-col gap-2">
-              <Link href="/salons">
-                <Button>Browse salons</Button>
+              <Link href="/themed-events">
+                <Button>Browse themed events</Button>
               </Link>
               <Button variant="ghost" onClick={load}>
                 Refresh

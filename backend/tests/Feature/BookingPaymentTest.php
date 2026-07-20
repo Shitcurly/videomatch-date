@@ -3,8 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Booking;
-use App\Models\Salon;
-use App\Models\SalonOccurrence;
+use App\Models\ThemedEvent;
+use App\Models\ThemedEventOccurrence;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
@@ -32,7 +32,7 @@ class BookingPaymentTest extends TestCase
 
         $this->assertDatabaseHas('bookings', [
             'user_id' => $user->id,
-            'salon_occurrence_id' => $occurrence->id,
+            'themed_event_occurrence_id' => $occurrence->id,
             'status' => 'paid',
         ]);
 
@@ -46,7 +46,7 @@ class BookingPaymentTest extends TestCase
 
         $booking = Booking::create([
             'user_id' => $user->id,
-            'salon_occurrence_id' => $occurrence->id,
+            'themed_event_occurrence_id' => $occurrence->id,
             'status' => 'pending',
             'amount_cents' => 1500,
             'currency' => 'usd',
@@ -73,7 +73,7 @@ class BookingPaymentTest extends TestCase
         // otherwise turn the re-checkout INSERT into a 500.
         Booking::create([
             'user_id' => $user->id,
-            'salon_occurrence_id' => $occurrence->id,
+            'themed_event_occurrence_id' => $occurrence->id,
             'status' => 'cancelled',
             'amount_cents' => 1500,
             'currency' => 'usd',
@@ -89,12 +89,12 @@ class BookingPaymentTest extends TestCase
 
         // Still exactly one row, now paid — the cancelled row was revived.
         $this->assertSame(1, Booking::where('user_id', $user->id)
-            ->where('salon_occurrence_id', $occurrence->id)
+            ->where('themed_event_occurrence_id', $occurrence->id)
             ->count());
         $this->assertSame(1, $occurrence->fresh()->seats_booked);
     }
 
-    public function test_can_reserve_a_seat_while_the_salon_is_live(): void
+    public function test_can_reserve_a_seat_while_the_themed_event_is_live(): void
     {
         config(['stripe.secret' => null, 'stripe.webhook_secret' => null]);
 
@@ -119,7 +119,7 @@ class BookingPaymentTest extends TestCase
         $this->assertSame(1, $occurrence->fresh()->seats_booked);
     }
 
-    public function test_cannot_reserve_a_seat_after_the_salon_has_ended(): void
+    public function test_cannot_reserve_a_seat_after_the_themed_event_has_ended(): void
     {
         config(['stripe.secret' => null, 'stripe.webhook_secret' => null]);
 
@@ -151,10 +151,10 @@ class BookingPaymentTest extends TestCase
     private function createBookableOccurrence(
         ?\Illuminate\Support\Carbon $startsAt = null,
         ?\Illuminate\Support\Carbon $endsAt = null,
-    ): SalonOccurrence {
-        $salon = Salon::create([
+    ): ThemedEventOccurrence {
+        $themedEvent = ThemedEvent::create([
             'slug' => 'payment-test',
-            'title' => 'Payment Test Salon',
+            'title' => 'Payment Test Themed Event',
             'day_of_week' => 2,
             'start_time' => '18:00:00',
             'end_time' => '19:00:00',
@@ -164,8 +164,8 @@ class BookingPaymentTest extends TestCase
             'is_active' => true,
         ]);
 
-        return SalonOccurrence::create([
-            'salon_id' => $salon->id,
+        return ThemedEventOccurrence::create([
+            'themed_event_id' => $themedEvent->id,
             'starts_at' => $startsAt ?? now()->addDays(2),
             'ends_at' => $endsAt ?? now()->addDays(2)->addHour(),
             'seats_total' => 10,

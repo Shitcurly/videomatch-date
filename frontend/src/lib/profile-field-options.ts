@@ -143,7 +143,7 @@ export const GENDER_OPTIONS = withPlaceholder([
   { value: "prefer-not-to-say", label: "Prefer not to say" },
 ]);
 
-/** Ethnicity slugs (registration + salon filters). */
+/** Ethnicity slugs (registration + themed event filters). */
 export const ETHNICITY_OPTIONS: SelectOption[] = [
   { value: "asian", label: "Asian" },
   { value: "black", label: "Black / African American" },

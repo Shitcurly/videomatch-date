@@ -21,7 +21,7 @@ const pillars = [
     icon: Shield,
     title: "Live",
     description:
-      "Themed salons create natural context before a private video moment.",
+      "Themed events create natural context before a private video moment.",
   },
 ];
 

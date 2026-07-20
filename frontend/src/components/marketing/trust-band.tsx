@@ -5,7 +5,7 @@ const items = [
   {
     icon: CheckCircle2,
     title: "Verification ladder",
-    description: "Email, phone, and optional photo liveness before salons.",
+    description: "Email, phone, and optional photo liveness before themed events.",
   },
   {
     icon: Lock,
@@ -14,7 +14,7 @@ const items = [
   },
   {
     icon: Users,
-    title: "Moderated salons",
+    title: "Moderated themed events",
     description: "Community guidelines and reporting in three taps.",
   },
 ];

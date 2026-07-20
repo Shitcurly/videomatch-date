@@ -11,9 +11,9 @@ import { api, ApiError, type MembershipPlan, type MembershipStatus } from "@/lib
 import { cn } from "@/lib/utils";
 
 const TIER_FEATURES: Record<string, string[]> = {
-  guest: ["1 intro reel", "1 salon / month", "3 weekly introductions"],
-  member: ["Unlimited salons", "7 daily introductions", "Voice notes"],
-  atelier: ["Resonance insights", "Priority salons", "Quarterly curator check-in"],
+  guest: ["1 intro reel", "1 themed event / month", "3 weekly introductions"],
+  member: ["Unlimited themed events", "7 daily introductions", "Voice notes"],
+  atelier: ["Resonance insights", "Priority themed events", "Quarterly curator check-in"],
 };
 
 function PlanCard({

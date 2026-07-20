@@ -75,12 +75,12 @@ Set `NEXT_PUBLIC_API_URL=http://127.0.0.1:8000` in `frontend/.env.local`.
 | POST | `/api/v1/profile/avatar` | Upload profile photo (multipart) |
 | GET/POST/DELETE | `/api/v1/intro-reel` | Intro reel file or YouTube/Vimeo URL |
 
-### Salons & bookings
+### Themed events & bookings
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| GET | `/api/v1/salons` | No | List salons (`?day=0` filter) |
-| GET | `/api/v1/salons/{slug}` | No | Salon + upcoming occurrences |
+| GET | `/api/v1/themed-events` | No | List themed events (`?day=0` filter) |
+| GET | `/api/v1/themed-events/{slug}` | No | Themed event + upcoming occurrences |
 | POST | `/api/v1/bookings/checkout` | Yes | Start checkout (`occurrence_id`) |
 | GET | `/api/v1/bookings` | Yes | User bookings |
 | POST | `/api/v1/bookings/confirm` | Yes | Confirm after Stripe (`session_id`) |
@@ -107,17 +107,17 @@ Quick start:
 
 **Dev mode:** Leave `STRIPE_SECRET` empty to confirm bookings without payment.
 
-### Admin salon CRUD
+### Admin themed event CRUD
 
 Set `ADMIN_API_KEY` in `.env`, then:
 
 ```bash
-curl -X POST http://127.0.0.1:8000/api/v1/admin/salons \
+curl -X POST http://127.0.0.1:8000/api/v1/admin/themed-events \
   -H "X-Admin-Key: your-key" -H "Content-Type: application/json" \
-  -d '{"title":"New Salon","day_of_week":2,"start_time":"19:00","end_time":"20:00","timezone":"America/New_York","price_cents":2000,"capacity":20}'
+  -d '{"title":"New Themed Event","day_of_week":2,"start_time":"19:00","end_time":"20:00","timezone":"America/New_York","price_cents":2000,"capacity":20}'
 ```
 
-Regenerate occurrences: `POST /api/v1/admin/salons/sync-occurrences`
+Regenerate occurrences: `POST /api/v1/admin/themed-events/sync-occurrences`
 
 ### Discover, matches & chat
 
@@ -130,8 +130,8 @@ Regenerate occurrences: `POST /api/v1/admin/salons/sync-occurrences`
 | GET/POST | `/api/v1/conversations/{id}/messages` | Thread |
 | GET/POST/DELETE | `/api/v1/conversations/{id}/meet-links` | Google Meet links (mutual matches only) |
 | POST | `/api/v1/conversations/{id}/close` | Graceful closure |
-| GET | `/api/v1/salon-rooms/{occurrenceId}` | Live salon lobby (paid booking required) |
-| POST | `/api/v1/salon-rooms/{occurrenceId}/interest` | Signal interest in attendee |
+| GET | `/api/v1/themed-event-rooms/{occurrenceId}` | Live themed event lobby (paid booking required) |
+| POST | `/api/v1/themed-event-rooms/{occurrenceId}/interest` | Signal interest in attendee |
 
 See [`docs/GOOGLE_MEET.md`](docs/GOOGLE_MEET.md) for Meet link flow, WebSocket events, and security.
 
@@ -157,11 +157,11 @@ REVERB_APP_ID=videomatch-local
 
 Messages show **Live** when connected; otherwise they poll every 5 seconds.
 
-### WebRTC video salons (Daily.co)
+### WebRTC video themed events (Daily.co)
 
 1. Create a free account at [daily.co](https://www.daily.co).
 2. Add `DAILY_API_KEY=your_key` to `backend/.env`.
-3. In a salon room, click **Join video salon** when status is `lobby` or `live`.
+3. In a themed event room, click **Join video event** when status is `lobby` or `live`.
 
 Rooms are created automatically per occurrence. Without Daily, set `meeting_url` on an occurrence manually.
 
@@ -172,9 +172,9 @@ Rooms are created automatically per occurrence. Without Daily, set `meeting_url`
 | M0 | Done | Design system, landing page, reference data API |
 | M1 | Done | Auth, registration |
 | M2 | Done | Profile tapestry, avatar upload, intro reel |
-| M3 | Done | Salons, occurrences, Stripe checkout, bookings |
-| M4 | Done | Discover, matches, chat, live salon room |
-| M5 | Done | Real-time chat (Reverb) + Daily.co WebRTC salons |
+| M3 | Done | Themed events, occurrences, Stripe checkout, bookings |
+| M4 | Done | Discover, matches, chat, live themed event room |
+| M5 | Done | Real-time chat (Reverb) + Daily.co WebRTC themed events |
 | M3 | Planned | AI matching, chat |
 
 ## Media assets

@@ -12,7 +12,7 @@ class BookingResource extends JsonResource
     public function toArray(Request $request): array
     {
         $occurrence = $this->occurrence;
-        $salon = $occurrence?->salon;
+        $themedEvent = $occurrence?->themedEvent;
 
         return [
             'id' => $this->id,
@@ -28,8 +28,8 @@ class BookingResource extends JsonResource
             'card_display' => $this->card_last4
                 ? trim(ucfirst((string) $this->card_brand)).' •••• '.$this->card_last4
                 : null,
-            'salon' => $salon ? new SalonResource($salon) : null,
-            'occurrence' => $occurrence ? new SalonOccurrenceResource($occurrence) : null,
+            'themed_event' => $themedEvent ? new ThemedEventResource($themedEvent) : null,
+            'occurrence' => $occurrence ? new ThemedEventOccurrenceResource($occurrence) : null,
         ];
     }
 }

@@ -9,7 +9,7 @@ class Booking extends Model
 {
     protected $fillable = [
         'user_id',
-        'salon_occurrence_id',
+        'themed_event_occurrence_id',
         'status',
         'amount_cents',
         'currency',
@@ -37,6 +37,6 @@ class Booking extends Model
 
     public function occurrence(): BelongsTo
     {
-        return $this->belongsTo(SalonOccurrence::class, 'salon_occurrence_id');
+        return $this->belongsTo(ThemedEventOccurrence::class, 'themed_event_occurrence_id');
     }
 }

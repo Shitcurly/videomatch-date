@@ -9,7 +9,7 @@ import { useAuthSession } from "@/hooks/use-auth-session";
 function productLinks(authed: boolean) {
   return [
     { href: marketingHref("#how-it-works"), label: "How it works" },
-    { href: marketingHref("#salons", "/salons"), label: "Salons" },
+    { href: marketingHref("#themed-events", "/themed-events"), label: "Themed Events" },
     authed
       ? { href: "/dashboard", label: "Atelier" }
       : { href: "/register", label: "Join" },

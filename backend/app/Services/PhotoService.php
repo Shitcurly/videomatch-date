@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Storage;
  *
  * The avatar IS the user's primary gallery photo. `user_profiles.avatar_path`
  * and `avatar_review_status` are a denormalized mirror of that primary
- * `user_photos` row, kept in lock-step so the nav avatar, the discover/salon
+ * `user_photos` row, kept in lock-step so the nav avatar, the discover/themed event
  * representative image, and the gallery "Main" star can never diverge.
  *
  * Every mutation runs inside a transaction so we never leave a half-applied

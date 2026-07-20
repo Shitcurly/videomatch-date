@@ -92,14 +92,14 @@ export const ADMIN_NAV: AdminNavItem[] = [
     label: "Billing",
     icon: CreditCard,
     keywords: ["payments", "stripe", "refunds", "bookings"],
-    description: "Salon payments and refunds",
+    description: "Themed event payments and refunds",
   },
   {
-    href: "/admin/salons",
-    label: "Salons",
+    href: "/admin/themed-events",
+    label: "Themed Events",
     icon: Video,
-    keywords: ["salon", "rooms", "occurrences", "video", "schedule"],
-    description: "Manage salon series and room sessions",
+    keywords: ["themed event", "rooms", "occurrences", "video", "schedule"],
+    description: "Manage themed event series and room sessions",
   },
   {
     href: "/admin/audit",
@@ -152,7 +152,7 @@ export function adminPageTitle(pathname: string): string {
   if (pathname.startsWith("/admin/moderation/ai")) return "AI queue";
   if (pathname.startsWith("/admin/support")) return "Support";
   if (pathname.startsWith("/admin/fraud")) return "Fraud intel";
-  if (pathname.startsWith("/admin/salons")) return "Salons";
+  if (pathname.startsWith("/admin/themed-events")) return "Themed Events";
 
   return "Admin";
 }

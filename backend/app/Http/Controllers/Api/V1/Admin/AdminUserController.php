@@ -92,7 +92,7 @@ class AdminUserController extends Controller
 
         $bookings = Booking::query()
             ->where('user_id', $user->id)
-            ->with('occurrence.salon:id,title')
+            ->with('occurrence.themedEvent:id,title')
             ->orderByDesc('id')
             ->limit(20)
             ->get()
@@ -102,7 +102,7 @@ class AdminUserController extends Controller
                 'amount_cents' => $booking->amount_cents,
                 'currency' => $booking->currency,
                 'paid_at' => $booking->paid_at?->toIso8601String(),
-                'salon_title' => $booking->occurrence?->salon?->title,
+                'themed_event_title' => $booking->occurrence?->themedEvent?->title,
             ]);
 
         $recentReports = SafetyReport::query()

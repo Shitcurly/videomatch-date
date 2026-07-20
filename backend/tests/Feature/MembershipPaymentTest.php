@@ -2,8 +2,8 @@
 
 namespace Tests\Feature;
 
-use App\Models\Salon;
-use App\Models\SalonOccurrence;
+use App\Models\ThemedEvent;
+use App\Models\ThemedEventOccurrence;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
@@ -62,11 +62,11 @@ class MembershipPaymentTest extends TestCase
         Mail::assertSent(\App\Mail\BookingReceiptMail::class);
     }
 
-    private function createBookableOccurrence(): SalonOccurrence
+    private function createBookableOccurrence(): ThemedEventOccurrence
     {
-        $salon = Salon::create([
-            'slug' => 'membership-test-salon',
-            'title' => 'Membership Test Salon',
+        $themedEvent = ThemedEvent::create([
+            'slug' => 'membership-test-themed-event',
+            'title' => 'Membership Test Themed Event',
             'day_of_week' => 2,
             'start_time' => '18:00:00',
             'end_time' => '19:00:00',
@@ -76,8 +76,8 @@ class MembershipPaymentTest extends TestCase
             'is_active' => true,
         ]);
 
-        return SalonOccurrence::create([
-            'salon_id' => $salon->id,
+        return ThemedEventOccurrence::create([
+            'themed_event_id' => $themedEvent->id,
             'starts_at' => now()->addDays(2),
             'ends_at' => now()->addDays(2)->addHour(),
             'seats_total' => 10,

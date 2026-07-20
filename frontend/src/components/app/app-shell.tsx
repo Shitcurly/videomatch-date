@@ -50,9 +50,9 @@ function useHideMobileBottomNav(): boolean {
   return /^\/messages\/\d+/.test(pathname);
 }
 
-function useSalonsBrowseLayout(): boolean {
+function useThemedEventsBrowseLayout(): boolean {
   const pathname = usePathname();
-  return pathname === "/salons";
+  return pathname === "/themed-events";
 }
 
 /**
@@ -102,7 +102,7 @@ function AppShellChrome({
   const messageUnread = useUnreadMessageCount();
   const [menuOpen, setMenuOpen] = useState(false);
   const hideBottomNav = useHideMobileBottomNav();
-  const salonsBrowse = useSalonsBrowseLayout();
+  const themedEventsBrowse = useThemedEventsBrowseLayout();
   useInboxSearchHotkey();
   useRouteFocus(pathname);
 
@@ -147,7 +147,7 @@ function AppShellChrome({
             className={cn(
               "flex flex-col",
               "h-dvh max-h-dvh overflow-hidden",
-              salonsBrowse
+              themedEventsBrowse
                 ? "md:h-dvh md:max-h-dvh md:overflow-hidden"
                 : "md:h-auto md:max-h-none md:min-h-dvh md:overflow-visible",
             )}
@@ -187,7 +187,7 @@ function AppShellChrome({
               tabIndex={-1}
               className={cn(
                 "app-container flex min-h-0 flex-1 flex-col focus:outline-none",
-                salonsBrowse
+                themedEventsBrowse
                   ? cn(
                       "overflow-y-auto overscroll-contain scrollbar-none md:overflow-hidden",
                       "py-3 sm:py-4 md:py-4 md:pb-4",

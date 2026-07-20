@@ -4,7 +4,7 @@ export const APP_NAV = [
   { href: "/discover", label: "Discover" },
   { href: "/matches", label: "Matches" },
   { href: "/messages", label: "Messages" },
-  { href: "/salons", label: "Salons" },
+  { href: "/themed-events", label: "Themed Events" },
   { href: "/bookings", label: "Bookings" },
   { href: "/profile", label: "Profile" },
   { href: "/settings", label: "Settings" },
@@ -15,7 +15,7 @@ export const APP_BOTTOM_NAV = [
   { href: "/dashboard", label: "Atelier" },
   { href: "/discover", label: "Discover" },
   { href: "/messages", label: "Messages" },
-  { href: "/salons", label: "Salons" },
+  { href: "/themed-events", label: "Themed Events" },
   { href: "/profile", label: "Profile" },
 ] as const;
 

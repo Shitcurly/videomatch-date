@@ -175,14 +175,14 @@ class ConversationInboxTest extends TestCase
         $alice = User::factory()->create();
         $bob = User::factory()->create(['first_name' => 'Bob']);
 
-        $match = app(MatchService::class)->createMatch($alice->id, $bob->id, 'salon');
+        $match = app(MatchService::class)->createMatch($alice->id, $bob->id, 'themed_event');
         $conversationId = $match->conversation->id;
 
         Sanctum::actingAs($alice);
 
         $this->getJson("/api/v1/conversations/{$conversationId}")
             ->assertOk()
-            ->assertJsonPath('data.match_source', 'salon')
+            ->assertJsonPath('data.match_source', 'themed_event')
             ->assertJsonPath('data.other_user.first_name', 'Bob')
             ->assertJsonPath('data.viewer.id', $alice->id)
             ->assertJsonPath('data.viewer.first_name', $alice->first_name)

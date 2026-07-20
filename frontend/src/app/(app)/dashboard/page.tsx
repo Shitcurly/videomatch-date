@@ -35,7 +35,7 @@ export default function DashboardPage() {
             Welcome{profile?.user.first_name ? `, ${profile.user.first_name}` : ""}
           </h1>
           <p className="mt-2 text-sm text-ink-muted md:mt-3">
-            Complete your identity tapestry to unlock curated introductions and salons.
+            Complete your identity tapestry to unlock curated introductions and themed events.
           </p>
 
           {profile && (
@@ -59,8 +59,8 @@ export default function DashboardPage() {
             <Link href="/messages" className="hidden sm:inline-block">
               <Button variant="ghost">Messages</Button>
             </Link>
-            <Link href="/salons" className="hidden sm:inline-block">
-              <Button variant="ghost">Salons</Button>
+            <Link href="/themed-events" className="hidden sm:inline-block">
+              <Button variant="ghost">Themed Events</Button>
             </Link>
           </div>
         </GlassPanel>

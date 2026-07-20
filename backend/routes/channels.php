@@ -47,10 +47,10 @@ Broadcast::channel('online.{conversationId}', function ($user, $conversationId) 
     return ['id' => $user->id, 'name' => $user->first_name ?? $user->name];
 });
 
-Broadcast::channel('salon-room.{occurrenceId}', function ($user, $occurrenceId) {
+Broadcast::channel('themed-event-room.{occurrenceId}', function ($user, $occurrenceId) {
     return Booking::query()
         ->where('user_id', $user->id)
-        ->where('salon_occurrence_id', $occurrenceId)
+        ->where('themed_event_occurrence_id', $occurrenceId)
         ->where('status', 'paid')
         ->exists();
 });

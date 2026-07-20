@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\BookingResource;
 use App\Models\Booking;
-use App\Models\SalonOccurrence;
+use App\Models\ThemedEventOccurrence;
 use App\Services\StripeCheckoutService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,7 +20,7 @@ class BookingController extends Controller
     {
         $bookings = Booking::query()
             ->where('user_id', $request->user()->id)
-            ->with(['occurrence.salon'])
+            ->with(['occurrence.themedEvent'])
             ->orderByDesc('created_at')
             ->get();
 
@@ -32,26 +32,26 @@ class BookingController extends Controller
     public function checkout(Request $request): JsonResponse
     {
         $request->validate([
-            'occurrence_id' => ['required', 'integer', 'exists:salon_occurrences,id'],
+            'occurrence_id' => ['required', 'integer', 'exists:themed_event_occurrences,id'],
         ]);
 
-        $occurrence = SalonOccurrence::with('salon')->findOrFail($request->integer('occurrence_id'));
+        $occurrence = ThemedEventOccurrence::with('themedEvent')->findOrFail($request->integer('occurrence_id'));
 
         if (! $occurrence->isBookable()) {
-            return response()->json(['message' => 'This salon is full or no longer available.'], 422);
+            return response()->json(['message' => 'This themed event is full or no longer available.'], 422);
         }
 
         $user = $request->user();
 
         // A user has at most one booking row per occurrence (unique constraint
-        // on user_id + salon_occurrence_id), regardless of status.
+        // on user_id + themed_event_occurrence_id), regardless of status.
         $existing = Booking::query()
             ->where('user_id', $user->id)
-            ->where('salon_occurrence_id', $occurrence->id)
+            ->where('themed_event_occurrence_id', $occurrence->id)
             ->first();
 
         if ($existing?->status === 'paid') {
-            return response()->json(['message' => 'You already have a seat for this salon.'], 422);
+            return response()->json(['message' => 'You already have a seat for this themed event.'], 422);
         }
 
         if ($existing) {
@@ -60,7 +60,7 @@ class BookingController extends Controller
             // and surface as a 500. Reset payment state so a fresh checkout runs.
             $existing->update([
                 'status' => 'pending',
-                'amount_cents' => $occurrence->salon->price_cents,
+                'amount_cents' => $occurrence->themedEvent->price_cents,
                 'currency' => config('stripe.currency', 'usd'),
                 'stripe_checkout_session_id' => null,
                 'stripe_payment_intent_id' => null,
@@ -70,9 +70,9 @@ class BookingController extends Controller
         } else {
             $booking = Booking::create([
                 'user_id' => $user->id,
-                'salon_occurrence_id' => $occurrence->id,
+                'themed_event_occurrence_id' => $occurrence->id,
                 'status' => 'pending',
-                'amount_cents' => $occurrence->salon->price_cents,
+                'amount_cents' => $occurrence->themedEvent->price_cents,
                 'currency' => config('stripe.currency', 'usd'),
             ]);
         }
@@ -82,7 +82,7 @@ class BookingController extends Controller
 
             return response()->json([
                 'message' => 'Booking confirmed (dev mode — Stripe not configured).',
-                'data' => new BookingResource($booking->load(['occurrence.salon'])),
+                'data' => new BookingResource($booking->load(['occurrence.themedEvent'])),
                 'client_secret' => null,
                 'publishable_key' => null,
                 'dev_mode' => true,
@@ -93,7 +93,7 @@ class BookingController extends Controller
 
         return response()->json([
             'message' => 'Complete payment to reserve your seat.',
-            'data' => new BookingResource($booking->load(['occurrence.salon'])),
+            'data' => new BookingResource($booking->load(['occurrence.themedEvent'])),
             'client_secret' => $intent->client_secret,
             'publishable_key' => config('stripe.publishable_key'),
             'dev_mode' => false,
@@ -109,7 +109,7 @@ class BookingController extends Controller
         $booking = Booking::query()
             ->where('user_id', $request->user()->id)
             ->where('stripe_payment_intent_id', $request->string('payment_intent_id'))
-            ->with(['occurrence.salon'])
+            ->with(['occurrence.themedEvent'])
             ->first();
 
         if (! $booking) {

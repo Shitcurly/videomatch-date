@@ -9,18 +9,18 @@ const tiers = [
   {
     name: "Guest",
     price: "Free",
-    features: ["1 intro reel", "1 salon / month", "3 weekly introductions"],
+    features: ["1 intro reel", "1 themed event / month", "3 weekly introductions"],
   },
   {
     name: "Member",
     price: "$29 / mo",
-    features: ["Unlimited salons", "7 daily introductions", "Voice notes"],
+    features: ["Unlimited themed events", "7 daily introductions", "Voice notes"],
     highlighted: true,
   },
   {
     name: "Atelier",
     price: "$79 / mo",
-    features: ["Resonance insights", "Priority salons", "Quarterly curator check-in"],
+    features: ["Resonance insights", "Priority themed events", "Quarterly curator check-in"],
   },
 ];
 
