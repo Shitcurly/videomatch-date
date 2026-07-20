@@ -831,20 +831,18 @@ html.auth-scroll-locked body {
   -webkit-appearance: none;
 }
 
-/* App shell main: hide scrollbar on mobile (touch scroll still works). */
-@media (max-width: 767px) {
-  #main-content {
-    scrollbar-width: none !important;
-    -ms-overflow-style: none !important;
-  }
+/* App shell main: hide scrollbar everywhere (wheel/touch scroll still works). */
+#main-content {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
 
-  #main-content::-webkit-scrollbar {
-    width: 0 !important;
-    height: 0 !important;
-    display: none !important;
-    background: transparent !important;
-    -webkit-appearance: none;
-  }
+#main-content::-webkit-scrollbar {
+  width: 0 !important;
+  height: 0 !important;
+  display: none !important;
+  background: transparent !important;
+  -webkit-appearance: none;
 }
 
 /* ─── Premium carousel edge fades ─── */
@@ -957,15 +955,20 @@ html.auth-scroll-locked body {
   height: 0 !important;
 }
 
-/* Focused views (themed event detail, discover deck): hide the chunky scrollbar on
-   whichever element scrolls (app shell main, or the document in the guest
-   layout) while keeping scroll fully functional. */
+/* Focused views: hide the chunky scrollbar on whichever element scrolls
+   while keeping scroll fully functional. */
 #main-content:has([data-page="themed-event-detail"]),
 html:has([data-page="themed-event-detail"]),
 body:has([data-page="themed-event-detail"]),
 #main-content:has([data-page="discover"]),
 html:has([data-page="discover"]),
-body:has([data-page="discover"]) {
+body:has([data-page="discover"]),
+#main-content:has([data-page="membership"]),
+html:has([data-page="membership"]),
+body:has([data-page="membership"]),
+#main-content:has([data-page="settings"]),
+html:has([data-page="settings"]),
+body:has([data-page="settings"]) {
   scrollbar-width: none !important;
   -ms-overflow-style: none !important;
 }
@@ -975,7 +978,13 @@ html:has([data-page="themed-event-detail"])::-webkit-scrollbar,
 body:has([data-page="themed-event-detail"])::-webkit-scrollbar,
 #main-content:has([data-page="discover"])::-webkit-scrollbar,
 html:has([data-page="discover"])::-webkit-scrollbar,
-body:has([data-page="discover"])::-webkit-scrollbar {
+body:has([data-page="discover"])::-webkit-scrollbar,
+#main-content:has([data-page="membership"])::-webkit-scrollbar,
+html:has([data-page="membership"])::-webkit-scrollbar,
+body:has([data-page="membership"])::-webkit-scrollbar,
+#main-content:has([data-page="settings"])::-webkit-scrollbar,
+html:has([data-page="settings"])::-webkit-scrollbar,
+body:has([data-page="settings"])::-webkit-scrollbar {
   display: none !important;
   width: 0 !important;
   height: 0 !important;

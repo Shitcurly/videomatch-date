@@ -181,7 +181,7 @@ export function GifPicker({ onSelect, className }: GifPickerProps) {
       <div
         ref={scrollerRef}
         onScroll={onScroll}
-        className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-y-contain [-webkit-overflow-scrolling:touch]"
+        className="scrollbar-none min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-y-contain [-webkit-overflow-scrolling:touch]"
         role="listbox"
         aria-label="GIF results"
       >
