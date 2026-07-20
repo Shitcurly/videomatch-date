@@ -146,7 +146,12 @@ export function ExpressionPanel({
       aria-modal="true"
       aria-labelledby={titleId}
       onMouseDown={(e) => {
-        if ((e.target as HTMLElement).closest("input, textarea, [contenteditable]")) {
+        // Allow scrolling inside the GIF grid on touch devices.
+        if (
+          (e.target as HTMLElement).closest(
+            "input, textarea, [contenteditable], [role='listbox']",
+          )
+        ) {
           return;
         }
         e.preventDefault();
@@ -154,8 +159,8 @@ export function ExpressionPanel({
       className={cn(
         "flex flex-col overflow-hidden border border-accent-soft bg-surface shadow-[var(--shadow-lift)]",
         isMobile
-          ? "fixed inset-x-0 bottom-0 z-[71] max-h-[70dvh] rounded-t-3xl"
-          : "fixed z-[71] h-[min(420px,70vh)] w-[min(360px,calc(100vw-1rem))] rounded-2xl",
+          ? "fixed inset-x-0 bottom-0 z-[71] flex h-[70dvh] min-h-0 max-h-[70dvh] flex-col rounded-t-3xl"
+          : "fixed z-[71] flex h-[min(420px,70vh)] min-h-0 w-[min(360px,calc(100vw-1rem))] flex-col rounded-2xl",
       )}
       style={
         isMobile
@@ -195,7 +200,7 @@ export function ExpressionPanel({
         </button>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-hidden p-2">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden p-2">
         {tab === "emoji" && (
           <div className="h-full min-h-0 overflow-hidden [&_em-emoji-picker]:h-full [&_em-emoji-picker]:w-full">
             <Picker

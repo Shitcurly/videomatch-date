@@ -33,6 +33,46 @@ const MOODS = [
   { label: "Dog", q: "Dog" },
 ];
 
+function GifTile({
+  gif,
+  onSelect,
+  onBroken,
+}: {
+  gif: GifItem;
+  onSelect: (gif: GifContent) => void;
+  onBroken: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="option"
+      className="relative w-full overflow-hidden rounded-xl bg-accent-soft/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      style={{ paddingBottom: "100%" }}
+      onClick={() =>
+        onSelect({
+          id: gif.id,
+          title: gif.title,
+          url: gif.url,
+          preview_url: gif.preview_url,
+          width: gif.width,
+          height: gif.height,
+          provider: "giphy",
+        })
+      }
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={gif.preview_url}
+        alt={gif.title || "GIF"}
+        loading="lazy"
+        decoding="async"
+        className="absolute inset-0 m-auto max-h-full max-w-full object-contain p-1"
+        onError={onBroken}
+      />
+    </button>
+  );
+}
+
 export function GifPicker({ onSelect, className }: GifPickerProps) {
   const [query, setQuery] = useState("");
   const debounced = useDebouncedValue(query, 300);
@@ -101,8 +141,8 @@ export function GifPicker({ onSelect, className }: GifPickerProps) {
   const visible = items.filter((g) => !hidden.has(g.id));
 
   return (
-    <div className={cn("flex h-full min-h-0 flex-col gap-2", className)}>
-      <label className="block px-1">
+    <div className={cn("flex min-h-0 flex-1 flex-col gap-2", className)}>
+      <label className="block shrink-0 px-1">
         <span className="sr-only">Search GIFs</span>
         <input
           value={query}
@@ -141,36 +181,17 @@ export function GifPicker({ onSelect, className }: GifPickerProps) {
       <div
         ref={scrollerRef}
         onScroll={onScroll}
-        className="scrollbar-none grid min-h-0 flex-1 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3"
+        className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-y-contain [-webkit-overflow-scrolling:touch]"
         role="listbox"
         aria-label="GIF results"
       >
-        {visible.map((gif) => (
-          <button
-            key={gif.id}
-            type="button"
-            role="option"
-            className="overflow-hidden rounded-xl bg-accent-soft/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-            onClick={() =>
-              onSelect({
-                id: gif.id,
-                title: gif.title,
-                url: gif.url,
-                preview_url: gif.preview_url,
-                width: gif.width,
-                height: gif.height,
-                provider: "giphy",
-              })
-            }
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={gif.preview_url}
-              alt={gif.title || "GIF"}
-              loading="lazy"
-              decoding="async"
-              className="aspect-square h-full w-full object-cover"
-              onError={() => {
+        <div className="grid grid-cols-2 gap-2 pb-1 sm:grid-cols-3">
+          {visible.map((gif) => (
+            <GifTile
+              key={gif.id}
+              gif={gif}
+              onSelect={onSelect}
+              onBroken={() => {
                 setHidden((prev) => {
                   const next = new Set(prev);
                   next.add(gif.id);
@@ -178,32 +199,32 @@ export function GifPicker({ onSelect, className }: GifPickerProps) {
                 });
               }}
             />
-          </button>
-        ))}
-      </div>
-
-      {loading && (
-        <p className="text-center text-xs text-ink-muted">Loading…</p>
-      )}
-      {error && (
-        <div className="space-y-2 text-center" role="alert">
-          <p className="text-xs text-danger">{error}</p>
-          <button
-            type="button"
-            onClick={() => void load(0, true)}
-            className="text-xs font-medium text-accent underline-offset-2 hover:underline"
-          >
-            Retry
-          </button>
+          ))}
         </div>
-      )}
-      {!loading && !error && visible.length === 0 && (
-        <p className="text-center text-xs text-ink-muted">No GIFs found</p>
-      )}
-      <p className="text-center text-[10px] text-ink-muted">
-        via GIPHY
-        {source === "catalog" ? " · offline pack" : ""}
-      </p>
+
+        {loading && (
+          <p className="py-2 text-center text-xs text-ink-muted">Loading…</p>
+        )}
+        {error && (
+          <div className="space-y-2 py-2 text-center" role="alert">
+            <p className="text-xs text-danger">{error}</p>
+            <button
+              type="button"
+              onClick={() => void load(0, true)}
+              className="text-xs font-medium text-accent underline-offset-2 hover:underline"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+        {!loading && !error && visible.length === 0 && (
+          <p className="py-2 text-center text-xs text-ink-muted">No GIFs found</p>
+        )}
+        <p className="pb-1 text-center text-[10px] text-ink-muted">
+          via GIPHY
+          {source === "catalog" ? " · offline pack" : ""}
+        </p>
+      </div>
     </div>
   );
 }

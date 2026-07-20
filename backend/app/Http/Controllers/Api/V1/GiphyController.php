@@ -114,8 +114,9 @@ class GiphyController extends Controller
         $json = $response->json();
         $items = collect($json['data'] ?? [])->map(function (array $gif) {
             $images = $gif['images'] ?? [];
-            $preview = $images['fixed_width_small']
-                ?? $images['fixed_width']
+            $preview = $images['fixed_width']
+                ?? $images['fixed_height']
+                ?? $images['fixed_width_small']
                 ?? $images['preview_gif']
                 ?? $images['downsized_small']
                 ?? null;
