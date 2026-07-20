@@ -9,3 +9,4 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('admin:rollup-kpis')->dailyAt('01:05');
+Schedule::command('bookings:send-reminders')->everyMinute();

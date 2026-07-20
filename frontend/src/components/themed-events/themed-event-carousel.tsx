@@ -24,8 +24,8 @@ type ThemedEventCarouselProps = {
 };
 
 // Embla's infinite loop leaves a blank gap when the slides don't overflow the
-// viewport enough to wrap the first slide into the trailing space. Repeating a
-// small set of events gives the loop enough content to rotate seamlessly.
+// viewport enough to wrap the first slide into the trailing space. Repeat only
+// when there are enough distinct events (>3); smaller sets stay as-is.
 const MIN_LOOP_SLIDES = 8;
 
 export function ThemedEventCarousel({
@@ -37,10 +37,14 @@ export function ThemedEventCarousel({
   label = "Themed Event experiences",
   onActiveThemedEventChange,
 }: ThemedEventCarouselProps) {
-  // When there are only a few events, repeat them so the carousel can loop
-  // without leaving an empty slot at the end.
+  const shouldLoop = !loading && themedEvents.length > 3;
+
+  // Repeat only when there are more than 3 events so the carousel can loop
+  // seamlessly. With 3 or fewer, show each event once (no duplicates).
   const displayEvents = useMemo(() => {
-    if (loading || themedEvents.length <= 1) return themedEvents;
+    if (loading || themedEvents.length <= 3) {
+      return themedEvents;
+    }
     const repeats = Math.ceil(MIN_LOOP_SLIDES / themedEvents.length);
     if (repeats <= 1) return themedEvents;
     return Array.from({ length: repeats }, () => themedEvents).flat();
@@ -82,8 +86,8 @@ export function ThemedEventCarousel({
   return (
     <Carousel
       className={className}
-      loop={!loading && themedEvents.length > 1}
-      autoplayMs={autoplay && !loading && themedEvents.length > 1 ? 4500 : 0}
+      loop={shouldLoop}
+      autoplayMs={autoplay && shouldLoop ? 4500 : 0}
       pauseOnHover
       label={label}
       gap={20}

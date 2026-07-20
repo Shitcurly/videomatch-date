@@ -659,7 +659,7 @@ export type SupportTicketDetail = SupportTicketSummary & {
 
 export type AppNotificationItem = {
   id: string;
-  type: "match" | "meet_link" | "message" | "interest" | "support";
+  type: "match" | "meet_link" | "message" | "interest" | "support" | "reaction" | "event_reminder";
   title: string;
   body: string;
   href: string | null;

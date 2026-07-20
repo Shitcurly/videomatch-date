@@ -30,7 +30,7 @@ function ToastItem({
 }: {
   notification: {
     toastKey: string;
-    type: "match" | "meet_link" | "message" | "interest" | "support";
+    type: "match" | "meet_link" | "message" | "interest" | "support" | "reaction" | "event_reminder";
     title: string;
     body: string;
     href?: string | null;
@@ -54,6 +54,8 @@ function ToastItem({
         notification.type === "match" && "border-sage/40",
         notification.type === "meet_link" && "border-accent/40",
         notification.type === "interest" && "border-sky/40",
+        notification.type === "reaction" && "border-accent/30",
+        notification.type === "event_reminder" && "border-sage/30",
       )}
     >
       <div className="flex items-start gap-3">

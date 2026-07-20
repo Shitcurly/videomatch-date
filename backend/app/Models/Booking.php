@@ -20,6 +20,7 @@ class Booking extends Model
         'card_exp_month',
         'card_exp_year',
         'paid_at',
+        'reminder_10m_sent_at',
     ];
 
     protected function casts(): array
@@ -27,6 +28,7 @@ class Booking extends Model
         return [
             'amount_cents' => 'integer',
             'paid_at' => 'datetime',
+            'reminder_10m_sent_at' => 'datetime',
         ];
     }
 

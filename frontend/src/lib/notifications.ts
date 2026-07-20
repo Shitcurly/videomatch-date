@@ -1,4 +1,11 @@
-export type NotificationType = "match" | "meet_link" | "message" | "interest" | "support";
+export type NotificationType =
+  | "match"
+  | "meet_link"
+  | "message"
+  | "interest"
+  | "support"
+  | "reaction"
+  | "event_reminder";
 
 /** Window event that asks the NotificationBell to open its panel. */
 export const OPEN_NOTIFICATIONS_EVENT = "videomatch:open-notifications";
@@ -22,7 +29,11 @@ export function shouldShowToast(notification: InboxNotification): boolean {
   if (typeof window === "undefined") return true;
 
   const conversationId = notification.meta?.conversation_id;
-  if (notification.type === "message" || notification.type === "meet_link") {
+  if (
+    notification.type === "message" ||
+    notification.type === "meet_link" ||
+    notification.type === "reaction"
+  ) {
     if (conversationId && window.location.pathname === `/messages/${conversationId}`) {
       return false;
     }
@@ -31,6 +42,15 @@ export function shouldShowToast(notification: InboxNotification): boolean {
   const occurrenceId = notification.meta?.occurrence_id;
   if (notification.type === "interest" && occurrenceId) {
     if (window.location.pathname === `/themed-event-room/${occurrenceId}`) {
+      return false;
+    }
+  }
+
+  if (notification.type === "event_reminder") {
+    if (occurrenceId && window.location.pathname === `/themed-event-room/${occurrenceId}`) {
+      return false;
+    }
+    if (window.location.pathname === "/bookings") {
       return false;
     }
   }
@@ -60,6 +80,10 @@ export function notificationIcon(type: NotificationType): string {
       return "◉";
     case "interest":
       return "♡";
+    case "reaction":
+      return "☺";
+    case "event_reminder":
+      return "⏰";
     case "support":
       return "◎";
     default:

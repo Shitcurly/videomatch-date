@@ -58,6 +58,49 @@ class RichChatTest extends TestCase
         ]);
     }
 
+    public function test_reaction_notifies_message_author_but_not_self_reactions(): void
+    {
+        $alice = User::factory()->create(['first_name' => 'Alice']);
+        $bob = User::factory()->create(['first_name' => 'Bob']);
+        $conversation = $this->conversationFor($alice, $bob);
+
+        $message = Message::create([
+            'conversation_id' => $conversation->id,
+            'user_id' => $bob->id,
+            'body' => 'Hey',
+            'type' => 'text',
+        ]);
+
+        Sanctum::actingAs($alice);
+
+        $this->postJson("/api/v1/conversations/{$conversation->id}/messages/{$message->id}/react", [
+            'emoji' => '❤️',
+        ])->assertOk();
+
+        $this->assertDatabaseHas('notifications', [
+            'notifiable_id' => $bob->id,
+        ]);
+
+        $notification = $bob->fresh()->notifications()->first();
+        $this->assertSame('reaction', data_get($notification->data, 'type'));
+        $this->assertStringContainsString('Alice reacted ❤️', data_get($notification->data, 'body'));
+
+        // Removing a reaction does not send another notification.
+        $this->postJson("/api/v1/conversations/{$conversation->id}/messages/{$message->id}/react", [
+            'emoji' => '❤️',
+        ])->assertOk();
+
+        $this->assertSame(1, $bob->fresh()->notifications()->count());
+
+        // Reacting to your own message stays silent.
+        Sanctum::actingAs($bob);
+        $this->postJson("/api/v1/conversations/{$conversation->id}/messages/{$message->id}/react", [
+            'emoji' => '👍',
+        ])->assertOk();
+
+        $this->assertSame(1, $bob->fresh()->notifications()->count());
+    }
+
     public function test_user_can_reply_to_a_message(): void
     {
         $alice = User::factory()->create();

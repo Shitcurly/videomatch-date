@@ -463,6 +463,24 @@ class ConversationController extends Controller
                 'user_id' => $request->user()->id,
                 'emoji' => $data['emoji'],
             ]);
+
+            $actor = $request->user();
+            if ($message->user_id !== $actor->id) {
+                $name = $actor->first_name ?? $actor->name ?? 'Someone';
+                $this->notifications->sendToId(
+                    $message->user_id,
+                    'reaction',
+                    'New reaction',
+                    "{$name} reacted {$data['emoji']} to your message",
+                    "/messages/{$conversation->id}",
+                    [
+                        'conversation_id' => $conversation->id,
+                        'message_id' => $message->id,
+                        'emoji' => $data['emoji'],
+                        'actor_id' => $actor->id,
+                    ],
+                );
+            }
         }
 
         broadcast(new MessageReactionUpdated($message));
