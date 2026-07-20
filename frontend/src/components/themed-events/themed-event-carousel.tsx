@@ -23,6 +23,11 @@ type ThemedEventCarouselProps = {
   onActiveThemedEventChange?: (themedEvent: ThemedEvent | null, index: number) => void;
 };
 
+// Embla's infinite loop leaves a blank gap when the slides don't overflow the
+// viewport enough to wrap the first slide into the trailing space. Repeating a
+// small set of events gives the loop enough content to rotate seamlessly.
+const MIN_LOOP_SLIDES = 8;
+
 export function ThemedEventCarousel({
   themedEvents,
   loading = false,
@@ -32,6 +37,15 @@ export function ThemedEventCarousel({
   label = "Themed Event experiences",
   onActiveThemedEventChange,
 }: ThemedEventCarouselProps) {
+  // When there are only a few events, repeat them so the carousel can loop
+  // without leaving an empty slot at the end.
+  const displayEvents = useMemo(() => {
+    if (loading || themedEvents.length <= 1) return themedEvents;
+    const repeats = Math.ceil(MIN_LOOP_SLIDES / themedEvents.length);
+    if (repeats <= 1) return themedEvents;
+    return Array.from({ length: repeats }, () => themedEvents).flat();
+  }, [loading, themedEvents]);
+
   const slides = useMemo(() => {
     if (loading) {
       return Array.from({ length: skeletonCount }, (_, i) => (
@@ -40,16 +54,23 @@ export function ThemedEventCarousel({
         </CarouselSlide>
       ));
     }
-    return themedEvents.map((themedEvent) => (
-      <CarouselSlide key={themedEvent.id} gap={20} className={cn(SLIDE_WIDTH, "md:self-stretch")}>
+    return displayEvents.map((themedEvent, i) => (
+      <CarouselSlide
+        key={`${themedEvent.id}-${i}`}
+        gap={20}
+        className={cn(SLIDE_WIDTH, "md:self-stretch")}
+      >
         <ThemedEventCard themedEvent={themedEvent} elevated />
       </CarouselSlide>
     ));
-  }, [loading, themedEvents, skeletonCount]);
+  }, [loading, displayEvents, skeletonCount]);
 
   const handleSlideChange = useCallback(
     (index: number) => {
-      onActiveThemedEventChange?.(themedEvents[index] ?? null, index);
+      const len = themedEvents.length;
+      // Map the (possibly repeated) slide index back to the real event.
+      const themedEvent = len > 0 ? themedEvents[index % len] : null;
+      onActiveThemedEventChange?.(themedEvent ?? null, index);
     },
     [onActiveThemedEventChange, themedEvents],
   );
