@@ -4,7 +4,11 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Search, X } from "lucide-react";
 import { ThemedEventCarousel } from "@/components/themed-events/themed-event-carousel";
-import { ThemedEventMobileReserveBar } from "@/components/themed-events/themed-event-mobile-reserve-bar";
+import { ThemedEventReserveBar } from "@/components/themed-events/themed-event-mobile-reserve-bar";
+import {
+  filterTodayThemedEvents,
+  TodayThemedEventsFlowBar,
+} from "@/components/themed-events/today-themed-events-flow-bar";
 import { Button } from "@/components/ui/button";
 import { api, ApiError, type ThemedEvent } from "@/lib/api";
 import { useAuthSession } from "@/hooks/use-auth-session";
@@ -31,7 +35,7 @@ function FilterChip({
         "shrink-0 rounded-full font-medium transition-all duration-300 ease-[var(--ease-premium)]",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas",
         "active:scale-[0.98] motion-reduce:active:scale-100",
-        size === "sm" ? "px-3 py-1.5 text-xs" : "px-4 py-1.5 text-sm",
+        size === "sm" ? "px-3 py-1.5 text-xs" : "px-3.5 py-1.5 text-sm",
         active
           ? "bg-accent text-[var(--accent-fg,#1a1614)] shadow-[var(--shadow-accent)]"
           : "bg-accent-soft/60 text-ink-muted hover:bg-accent-soft hover:text-ink",
@@ -55,11 +59,21 @@ export function ThemedEventsListContent() {
   useEffect(() => {
     setLoading(true);
     api
-      .getThemedEvents(filterDay !== undefined ? { day: filterDay } : undefined)
+      .getThemedEvents()
       .then((r) => setThemedEvents(r.data))
       .catch((e: ApiError) => setError(e.message))
       .finally(() => setLoading(false));
-  }, [filterDay]);
+  }, []);
+
+  const dayFilteredEvents = useMemo(() => {
+    if (filterDay === undefined) return themedEvents;
+    return themedEvents.filter((event) => event.day_of_week === filterDay);
+  }, [themedEvents, filterDay]);
+
+  const todayEvents = useMemo(
+    () => filterTodayThemedEvents(themedEvents),
+    [themedEvents],
+  );
 
   const categories = useMemo(() => {
     return Array.from(
@@ -73,25 +87,42 @@ export function ThemedEventsListContent() {
 
   const filteredThemedEvents = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return themedEvents.filter((themedEvent) => {
+    return dayFilteredEvents.filter((themedEvent) => {
       if (filterCategory && themedEvent.category !== filterCategory) return false;
       if (!q) return true;
-      const haystack = `${themedEvent.title} ${themedEvent.description ?? ""} ${themedEvent.category ?? ""}`.toLowerCase();
+      const haystack =
+        `${themedEvent.title} ${themedEvent.description ?? ""} ${themedEvent.category ?? ""}`.toLowerCase();
       return haystack.includes(q);
     });
-  }, [themedEvents, query, filterCategory]);
+  }, [dayFilteredEvents, query, filterCategory]);
+
+  useEffect(() => {
+    if (loading) return;
+    setActiveThemedEvent((prev) => {
+      if (filteredThemedEvents.length === 0) return null;
+      if (prev && filteredThemedEvents.some((event) => event.id === prev.id)) {
+        return prev;
+      }
+      return filteredThemedEvents[0];
+    });
+  }, [loading, filteredThemedEvents]);
+
+  const showReserveBar =
+    !!activeThemedEvent && !loading && filteredThemedEvents.length > 0;
 
   return (
     <div
       className={cn(
         "flex flex-col",
-        "md:min-h-0 md:flex-1 md:overflow-hidden",
-        // Room for the fixed mobile reserve bar above the bottom nav.
-        filteredThemedEvents.length > 0 && "pb-32 md:pb-0",
+        // Clear the fixed reserve bar (and mobile bottom nav when signed in).
+        showReserveBar &&
+          (ready && authed
+            ? "pb-[calc(7.5rem+env(safe-area-inset-bottom,0px))] md:pb-24"
+            : "pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:pb-24"),
       )}
       data-page="themed-events"
     >
-      <div className="flex shrink-0 flex-col gap-3 md:flex-row md:items-end md:justify-between">
+      <div className="flex shrink-0 flex-col gap-2 sm:flex-row sm:items-end sm:justify-between sm:gap-3">
         <div>
           <h1 className="font-display text-2xl text-ink md:text-3xl">Themed Events</h1>
           <p className="mt-1 max-w-xl text-sm text-ink-muted">
@@ -107,7 +138,7 @@ export function ThemedEventsListContent() {
         )}
       </div>
 
-      <div className="mt-4 shrink-0 space-y-2 border-b border-accent-soft/40 pb-3 md:mt-4 md:pb-3">
+      <div className="mt-3 shrink-0 space-y-2 md:mt-4">
         <div className="flex gap-2 overflow-x-auto pb-0.5 scrollbar-none">
           <FilterChip active={filterDay === undefined} onClick={() => setFilterDay(undefined)}>
             All days
@@ -119,7 +150,7 @@ export function ThemedEventsListContent() {
           ))}
         </div>
 
-        <div className="rounded-2xl border border-accent-soft/60 bg-surface/70 p-3 shadow-[var(--shadow-soft)] md:p-3.5">
+        <div className="rounded-2xl border border-accent-soft/60 bg-surface/70 p-2.5 shadow-[var(--shadow-soft)] sm:p-3">
           <div className="relative">
             <Search
               size={16}
@@ -145,35 +176,45 @@ export function ThemedEventsListContent() {
             ) : null}
           </div>
 
-          {categories.length > 0 && (
-            <div className="mt-2 flex gap-2 overflow-x-auto pb-0.5 scrollbar-none">
-              <FilterChip
-                active={filterCategory === null}
-                onClick={() => setFilterCategory(null)}
-                size="sm"
-              >
-                All themes
-              </FilterChip>
-              {categories.map((category) => (
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            {categories.length > 0 && (
+              <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto pb-0.5 scrollbar-none">
                 <FilterChip
-                  key={category}
-                  active={filterCategory === category}
-                  onClick={() => setFilterCategory(category)}
+                  active={filterCategory === null}
+                  onClick={() => setFilterCategory(null)}
                   size="sm"
                 >
-                  {category}
+                  All themes
                 </FilterChip>
-              ))}
-            </div>
-          )}
-
-          {!loading && !error && (
-            <p className="mt-2 text-xs text-ink-muted">
-              Showing {filteredThemedEvents.length} of {themedEvents.length} themed events
-            </p>
-          )}
+                {categories.map((category) => (
+                  <FilterChip
+                    key={category}
+                    active={filterCategory === category}
+                    onClick={() => setFilterCategory(category)}
+                    size="sm"
+                  >
+                    {category}
+                  </FilterChip>
+                ))}
+              </div>
+            )}
+            {!loading && !error && (
+              <p className="shrink-0 text-xs text-ink-muted">
+                Showing {filteredThemedEvents.length} of {dayFilteredEvents.length}
+              </p>
+            )}
+          </div>
         </div>
       </div>
+
+      {/* Authed users see the shell-level today rail; keep this for guests. */}
+      {!loading && !authed && todayEvents.length > 0 && (
+        <TodayThemedEventsFlowBar
+          events={todayEvents}
+          variant="page"
+          className="mt-3 shrink-0"
+        />
+      )}
 
       {error && (
         <p className="mt-3 shrink-0 rounded-lg bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
@@ -181,13 +222,12 @@ export function ThemedEventsListContent() {
         </p>
       )}
 
-      <div className="pt-4 md:flex md:min-h-0 md:flex-1 md:flex-col md:justify-center md:overflow-hidden md:pt-5">
+      <div className="mt-4">
         <ThemedEventCarousel
           themedEvents={filteredThemedEvents}
           loading={loading}
           skeletonCount={4}
           label="Browse themed event experiences"
-          className="min-h-0"
           onActiveThemedEventChange={(themedEvent) => setActiveThemedEvent(themedEvent)}
         />
       </div>
@@ -201,12 +241,12 @@ export function ThemedEventsListContent() {
         </div>
       )}
 
-      {activeThemedEvent && !loading && filteredThemedEvents.length > 0 && (
-        <ThemedEventMobileReserveBar
+      {showReserveBar && activeThemedEvent && (
+        <ThemedEventReserveBar
           title={activeThemedEvent.title}
           subtitle={`${activeThemedEvent.price_formatted} per seat · ${activeThemedEvent.schedule_label}`}
           href={`/themed-events/${activeThemedEvent.slug}`}
-          actionLabel="Reserve"
+          actionLabel="Reserve seat"
           aboveBottomNav={ready && authed}
         />
       )}

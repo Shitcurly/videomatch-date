@@ -20,6 +20,7 @@ import { NotificationBell } from "@/components/app/notification-bell";
 import { NotificationToasts } from "@/components/app/notification-toasts";
 import { NotificationProvider } from "@/providers/notification-provider";
 import { EmailVerificationBanner } from "@/components/app/email-verification-banner";
+import { AppTodayEventsBar } from "@/components/app/app-today-events-bar";
 import { registerServiceWorker } from "@/lib/push";
 import { ChatRealtimeProvider } from "@/providers/chat-realtime-provider";
 import { PresenceProvider } from "@/providers/presence-provider";
@@ -147,8 +148,10 @@ function AppShellChrome({
             className={cn(
               "flex flex-col",
               "h-dvh max-h-dvh overflow-hidden",
+              // Themed Events needs natural document scroll so tall cards
+              // (description + reserve CTA) are never clipped mid-button.
               themedEventsBrowse
-                ? "md:h-dvh md:max-h-dvh md:overflow-hidden"
+                ? "md:h-auto md:max-h-none md:min-h-dvh md:overflow-visible"
                 : "md:h-auto md:max-h-none md:min-h-dvh md:overflow-visible",
             )}
           >
@@ -189,10 +192,10 @@ function AppShellChrome({
                 "app-container flex min-h-0 flex-1 flex-col focus:outline-none",
                 themedEventsBrowse
                   ? cn(
-                      "overflow-y-auto overscroll-contain scrollbar-none md:overflow-hidden",
-                      "py-3 sm:py-4 md:py-4 md:pb-4",
+                      "overflow-y-auto overscroll-contain scrollbar-none md:overflow-visible",
+                      "py-3 sm:py-4 md:py-6",
                       !hideBottomNav &&
-                        "pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:pb-4",
+                        "pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:pb-8",
                     )
                   : cn(
                       "overflow-y-auto overscroll-contain md:overflow-visible",
@@ -202,6 +205,7 @@ function AppShellChrome({
                     ),
               )}
             >
+              <AppTodayEventsBar />
               {children}
             </main>
 

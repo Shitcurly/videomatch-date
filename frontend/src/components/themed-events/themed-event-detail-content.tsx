@@ -251,6 +251,7 @@ export function ThemedEventDetailContent({ slug }: { slug: string }) {
         onClick={handleReserve}
         disabled={!selectedId || checkingOut}
         aboveBottomNav={authed}
+        className="md:hidden"
       />
 
       <CardPaymentModal

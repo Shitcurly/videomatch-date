@@ -53,7 +53,7 @@ export function ThemedEventCarousel({
   const slides = useMemo(() => {
     if (loading) {
       return Array.from({ length: skeletonCount }, (_, i) => (
-        <CarouselSlide key={`sk-${i}`} gap={20} className={cn(SLIDE_WIDTH, "md:self-stretch")}>
+        <CarouselSlide key={`sk-${i}`} gap={20} className={SLIDE_WIDTH}>
           <ThemedEventCardSkeleton />
         </CarouselSlide>
       ));
@@ -62,7 +62,7 @@ export function ThemedEventCarousel({
       <CarouselSlide
         key={`${themedEvent.id}-${i}`}
         gap={20}
-        className={cn(SLIDE_WIDTH, "md:self-stretch")}
+        className={SLIDE_WIDTH}
       >
         <ThemedEventCard themedEvent={themedEvent} elevated />
       </CarouselSlide>

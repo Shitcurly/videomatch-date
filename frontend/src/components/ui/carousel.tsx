@@ -158,7 +158,7 @@ export function Carousel({
           ref={setViewportNode}
         >
           <div
-            className="flex items-stretch touch-pan-x"
+            className="flex items-start touch-pan-x"
             style={{ marginLeft: `-${gap / 2}px`, marginRight: `-${gap / 2}px` }}
           >
             {children}
@@ -182,7 +182,7 @@ export function CarouselSlide({
   return (
     <div
       className={cn(
-        "flex min-w-0 shrink-0 grow-0 flex-col self-stretch",
+        "flex min-w-0 shrink-0 grow-0 flex-col",
         className,
       )}
       style={{ paddingLeft: gap / 2, paddingRight: gap / 2 }}
