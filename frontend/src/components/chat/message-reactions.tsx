@@ -28,7 +28,7 @@ export function MessageReactions({
   return (
     <div
       className={cn(
-        "mt-0.5 flex w-fit max-w-full flex-wrap items-center gap-1",
+        "relative z-10 -mt-1 flex w-fit max-w-full flex-wrap items-center gap-1",
         align === "end" ? "self-end justify-end" : "self-start justify-start",
         className,
       )}
@@ -40,10 +40,10 @@ export function MessageReactions({
             type="button"
             onClick={() => onToggle(r.emoji)}
             className={cn(
-              "flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs transition-colors",
+              "flex min-h-6 items-center gap-1 rounded-full border px-2 py-0.5 text-xs shadow-[var(--shadow-soft)] backdrop-blur-sm transition-all hover:-translate-y-0.5",
               r.reacted
-                ? "border-accent bg-accent-soft text-ink"
-                : "border-accent-soft bg-surface text-ink-muted hover:bg-accent-soft/30",
+                ? "border-accent/60 bg-accent-soft/90 text-ink"
+                : "border-accent-soft/70 bg-surface/95 text-ink-muted hover:border-accent/40 hover:bg-accent-soft/50",
             )}
           >
             <span>{r.emoji}</span>
@@ -52,7 +52,7 @@ export function MessageReactions({
         ) : (
           <span
             key={r.emoji}
-            className="flex items-center gap-1 rounded-full border border-accent-soft bg-surface px-2 py-0.5 text-xs text-ink-muted"
+            className="flex min-h-6 items-center gap-1 rounded-full border border-accent-soft/70 bg-surface/95 px-2 py-0.5 text-xs text-ink-muted shadow-[var(--shadow-soft)] backdrop-blur-sm"
           >
             <span>{r.emoji}</span>
             <span className="tabular-nums">{r.count}</span>

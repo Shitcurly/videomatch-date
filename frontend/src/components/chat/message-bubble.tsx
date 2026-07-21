@@ -16,7 +16,33 @@ type MessageBubbleProps = {
   message: Message;
   showReceipt: boolean;
   onRetry?: () => void;
+  timestamp?: string;
+  clusterPosition?: "single" | "start" | "middle" | "end";
 };
+
+function bubbleCorners(
+  mine: boolean,
+  position: NonNullable<MessageBubbleProps["clusterPosition"]>,
+): string {
+  if (position === "single") {
+    return mine
+      ? "rounded-[1.35rem] rounded-br-md"
+      : "rounded-[1.35rem] rounded-bl-md";
+  }
+  if (position === "start") {
+    return mine
+      ? "rounded-[1.35rem] rounded-br-lg"
+      : "rounded-[1.35rem] rounded-bl-lg";
+  }
+  if (position === "middle") {
+    return mine
+      ? "rounded-[1.35rem] rounded-r-lg"
+      : "rounded-[1.35rem] rounded-l-lg";
+  }
+  return mine
+    ? "rounded-[1.35rem] rounded-tr-lg rounded-br-md"
+    : "rounded-[1.35rem] rounded-tl-lg rounded-bl-md";
+}
 
 function ReplyQuote({ message }: { message: Message }) {
   if (!message.reply_to) return null;
@@ -24,10 +50,10 @@ function ReplyQuote({ message }: { message: Message }) {
   return (
     <div
       className={cn(
-        "mb-2 max-w-full border-l-2 pl-2 text-xs leading-snug",
+        "mb-2 max-w-full rounded-xl border-l-2 bg-black/5 px-3 py-2 text-xs leading-snug",
         message.is_mine
-          ? "border-ink/30 text-ink/75"
-          : "border-accent text-ink-muted",
+          ? "border-accent text-ink/75"
+          : "border-accent/80 text-ink-muted",
       )}
     >
       <span className="line-clamp-2">↩ {message.reply_to.preview}</span>
@@ -39,6 +65,8 @@ export function MessageBubble({
   message: m,
   showReceipt,
   onRetry,
+  timestamp,
+  clusterPosition = "single",
 }: MessageBubbleProps) {
   const pending = isPendingMessage(m);
   const failed = isFailedMessage(m);
@@ -65,10 +93,11 @@ export function MessageBubble({
       )
     ) : null;
 
-  const hasMeta = !!receiptNode || !!m.edited_at;
+  const hasMeta = !!timestamp || !!receiptNode || !!m.edited_at;
 
   const metaContent = hasMeta ? (
     <>
+      {timestamp && <time dateTime={m.created_at}>{timestamp}</time>}
       {m.edited_at && <span className="text-[10px]">Edited</span>}
       {receiptNode}
     </>
@@ -78,8 +107,8 @@ export function MessageBubble({
   const meta = metaContent ? (
     <span
       className={cn(
-        "ml-auto inline-flex shrink-0 translate-y-0.5 items-center gap-1 self-end whitespace-nowrap align-bottom",
-        m.is_mine ? "text-ink/60" : "text-ink-muted",
+        "ml-auto inline-flex shrink-0 translate-y-0.5 items-center gap-1 self-end whitespace-nowrap align-bottom text-[10px]",
+        m.is_mine ? "text-ink/55" : "text-ink-muted/80",
       )}
     >
       {metaContent}
@@ -91,8 +120,8 @@ export function MessageBubble({
   const metaInline = metaContent ? (
     <span
       className={cn(
-        "ml-1.5 inline-flex translate-y-0.5 items-center gap-1 whitespace-nowrap align-bottom text-[11px]",
-        m.is_mine ? "text-ink/60" : "text-ink-muted",
+        "ml-2 inline-flex translate-y-0.5 items-center gap-1 whitespace-nowrap align-bottom text-[10px]",
+        m.is_mine ? "text-ink/55" : "text-ink-muted/80",
       )}
     >
       {metaContent}
@@ -138,8 +167,9 @@ export function MessageBubble({
     return (
       <div
         className={cn(
-          "relative max-w-[75%] overflow-hidden rounded-2xl border shadow-[var(--shadow-soft)]",
-          m.is_mine ? "rounded-br-md border-accent/40" : "rounded-bl-md border-accent-soft",
+          "relative max-w-full overflow-hidden border shadow-[var(--shadow-soft)]",
+          bubbleCorners(m.is_mine, clusterPosition),
+          m.is_mine ? "border-accent/35" : "border-accent-soft/70",
           pendingStyle,
           failedStyle,
         )}
@@ -179,10 +209,11 @@ export function MessageBubble({
     return (
       <div
         className={cn(
-          "relative max-w-[80%] rounded-2xl border px-3 py-2 shadow-[var(--shadow-soft)]",
+          "relative max-w-full border px-3.5 py-2.5 shadow-[var(--shadow-soft)]",
+          bubbleCorners(m.is_mine, clusterPosition),
           m.is_mine
-            ? "rounded-br-md border-accent/40 bg-accent/10"
-            : "rounded-bl-md border-accent-soft bg-surface",
+            ? "border-accent/35 bg-accent-soft/70"
+            : "border-accent-soft/70 bg-surface/92",
           pendingStyle,
           failedStyle,
         )}
@@ -209,10 +240,11 @@ export function MessageBubble({
     return (
       <div
         className={cn(
-          "relative w-max max-w-full min-w-0 rounded-2xl px-4 py-2.5 text-sm italic text-ink-muted",
+          "relative w-max max-w-full min-w-0 px-3.5 py-2 text-sm italic text-ink-muted",
+          bubbleCorners(m.is_mine, clusterPosition),
           m.is_mine
-            ? "rounded-br-md bg-accent/20"
-            : "rounded-bl-md border border-accent-soft bg-surface/80",
+            ? "border border-accent/25 bg-accent-soft/55"
+            : "border border-accent-soft/70 bg-surface/80",
         )}
       >
         Message deleted
@@ -243,12 +275,13 @@ export function MessageBubble({
   return (
     <div
       className={cn(
-        "relative w-max max-w-[85%] min-w-0 rounded-2xl px-4 py-2.5 text-sm leading-relaxed",
+        "relative w-max max-w-full min-w-0 px-3.5 py-2 text-[15px] leading-[1.45] sm:px-4 sm:py-2.5",
+        m.type !== "system" && bubbleCorners(m.is_mine, clusterPosition),
         m.type === "system"
-          ? "mx-auto bg-accent-soft/50 text-center text-ink-muted"
+          ? "mx-auto rounded-full border border-accent-soft/50 bg-surface/65 px-3 py-1.5 text-center text-xs text-ink-muted backdrop-blur-sm"
           : m.is_mine
-            ? "rounded-br-md bg-accent text-ink shadow-[var(--shadow-accent)]"
-            : "rounded-bl-md border border-accent-soft bg-surface text-ink shadow-[var(--shadow-soft)]",
+            ? "border border-accent/35 bg-accent-soft/70 text-ink shadow-[var(--shadow-soft)]"
+            : "border border-accent-soft/70 bg-surface/92 text-ink shadow-[var(--shadow-soft)] backdrop-blur-sm",
         m.type === "closure" && "bg-sage/20 italic",
         pendingStyle,
         failedStyle,

@@ -11,8 +11,7 @@ import { UserAvatar } from "@/components/ui/user-avatar";
 import {
   formatMessageTime,
   groupMessagesByDay,
-  shouldShowMessageAvatar,
-  shouldShowMessageTimestamp,
+  minutesBetweenMessages,
 } from "@/lib/chat-utils";
 import type { Message } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -221,7 +220,7 @@ export function MessageList({
         ref={containerRef}
         onScroll={handleScroll}
         onClick={() => setActiveMessageId(null)}
-        className="scrollbar-none flex-1 space-y-4 overflow-y-auto p-4"
+        className="scrollbar-none flex-1 space-y-5 overflow-y-auto px-3 py-4 sm:px-5 sm:py-5"
         role="log"
         aria-live="polite"
         aria-relevant="additions"
@@ -236,27 +235,41 @@ export function MessageList({
         {messageGroups.map((group) => {
           return (
             <div key={group.label}>
-              <div className="mb-4 flex items-center gap-3">
-                <span className="h-px flex-1 bg-accent-soft/50" aria-hidden />
-                <span className="rounded-full bg-accent-soft/40 px-3 py-1 text-[11px] font-medium text-ink-muted">
+              <div className="mb-5 flex items-center justify-center">
+                <span className="rounded-full border border-accent-soft/50 bg-surface/70 px-3 py-1 text-[11px] font-medium text-ink-muted shadow-[var(--shadow-soft)] backdrop-blur-sm">
                   {group.label}
                 </span>
-                <span className="h-px flex-1 bg-accent-soft/50" aria-hidden />
               </div>
-              <div className="space-y-1.5 sm:space-y-2">
+              <div>
                 {group.messages.map((m, index) => {
                   const previous = index > 0 ? group.messages[index - 1] : null;
-                  const previousForAvatar =
-                    previous?.type === "system"
-                      ? group.messages
-                          .slice(0, index)
-                          .reverse()
-                          .find((msg) => msg.type !== "system") ?? null
-                      : previous;
-                  const showTime = shouldShowMessageTimestamp(m, previous);
+                  const next =
+                    index < group.messages.length - 1
+                      ? group.messages[index + 1]
+                      : null;
+                  const joinsPrevious =
+                    !!previous &&
+                    previous.type !== "system" &&
+                    m.type !== "system" &&
+                    previous.user_id === m.user_id &&
+                    minutesBetweenMessages(m.created_at, previous.created_at) <= 5;
+                  const joinsNext =
+                    !!next &&
+                    next.type !== "system" &&
+                    m.type !== "system" &&
+                    next.user_id === m.user_id &&
+                    minutesBetweenMessages(next.created_at, m.created_at) <= 5;
+                  const clusterPosition = joinsPrevious
+                    ? joinsNext
+                      ? "middle"
+                      : "end"
+                    : joinsNext
+                      ? "start"
+                      : "single";
                   const showAvatar =
                     !!participants &&
-                    shouldShowMessageAvatar(m, previousForAvatar);
+                    !m.is_mine &&
+                    !joinsNext;
                   const sender = m.is_mine
                     ? participants?.me
                     : participants?.other;
@@ -266,7 +279,7 @@ export function MessageList({
 
                   if (m.type === "system") {
                     return (
-                      <div key={m.id} className="flex flex-col items-center">
+                      <div key={m.id} className="my-4 flex flex-col items-center">
                         <MessageBubble message={m} showReceipt={false} />
                       </div>
                     );
@@ -286,28 +299,16 @@ export function MessageList({
                         // beside it once a bubble runs wide — eventually clips off-screen.
                         "group flex flex-col",
                         m.is_mine ? "items-end" : "items-start",
+                        index > 0 && (joinsPrevious ? "mt-1" : "mt-3.5"),
                       )}
                     >
-                      {showTime && (
-                        <time
-                          dateTime={m.created_at}
-                          className={cn(
-                            "mb-1 text-[11px] text-ink-muted",
-                            "lg:opacity-0 lg:transition-opacity lg:duration-150 lg:group-hover:opacity-100",
-                            m.is_mine ? "mr-1" : "ml-1",
-                          )}
-                        >
-                          {formatMessageTime(m.created_at)}
-                        </time>
-                      )}
-
                       <div
                         ref={(el) => {
                           if (el) rowElsRef.current.set(m.id, el);
                           else rowElsRef.current.delete(m.id);
                         }}
                         className={cn(
-                          "flex max-w-[min(92%,44rem)] items-end gap-2",
+                          "flex max-w-[82%] items-end gap-2 sm:max-w-[75%] lg:max-w-[68%]",
                           m.is_mine ? "flex-row-reverse" : "flex-row",
                         )}
                         onClick={(e) => {
@@ -330,7 +331,7 @@ export function MessageList({
                           }
                         }}
                       >
-                        {participants ? (
+                        {participants && !m.is_mine ? (
                           showAvatar ? (
                             <UserAvatar
                               src={sender?.avatar_url}
@@ -355,6 +356,8 @@ export function MessageList({
                             message={m}
                             showReceipt
                             onRetry={() => onRetryMessage(m)}
+                            timestamp={formatMessageTime(m.created_at)}
+                            clusterPosition={clusterPosition}
                           />
                         )}
 
@@ -389,7 +392,7 @@ export function MessageList({
                           align={m.is_mine ? "end" : "start"}
                           interactive={!closed}
                           className={cn(
-                            participants && (m.is_mine ? "mr-10" : "ml-10"),
+                            participants && !m.is_mine && "ml-10",
                           )}
                         />
                       )}
@@ -411,12 +414,12 @@ export function MessageList({
               />
             ) : null}
             <div
-              className="flex max-w-[60%] items-center gap-1 rounded-2xl rounded-bl-md border border-accent-soft bg-surface px-4 py-3 shadow-[var(--shadow-soft)]"
+              className="flex max-w-[60%] items-center gap-1.5 rounded-[1.35rem] rounded-bl-md border border-accent-soft/70 bg-surface/92 px-4 py-3 shadow-[var(--shadow-soft)] backdrop-blur-sm"
               aria-label="Typing"
             >
-              <span className="h-1.5 w-1.5 motion-reduce:animate-none animate-bounce rounded-full bg-ink-muted [animation-delay:-0.3s]" />
-              <span className="h-1.5 w-1.5 motion-reduce:animate-none animate-bounce rounded-full bg-ink-muted [animation-delay:-0.15s]" />
-              <span className="h-1.5 w-1.5 motion-reduce:animate-none animate-bounce rounded-full bg-ink-muted" />
+              <span className="h-1.5 w-1.5 motion-reduce:animate-none animate-bounce rounded-full bg-accent [animation-delay:-0.3s]" />
+              <span className="h-1.5 w-1.5 motion-reduce:animate-none animate-bounce rounded-full bg-accent [animation-delay:-0.15s]" />
+              <span className="h-1.5 w-1.5 motion-reduce:animate-none animate-bounce rounded-full bg-accent" />
             </div>
           </div>
         )}

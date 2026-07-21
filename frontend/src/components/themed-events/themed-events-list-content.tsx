@@ -114,11 +114,11 @@ export function ThemedEventsListContent() {
     <div
       className={cn(
         "flex flex-col",
-        // Clear the fixed reserve bar (and mobile bottom nav when signed in).
+        // Clear the fixed reserve bar on mobile (hidden on desktop).
         showReserveBar &&
           (ready && authed
-            ? "pb-[calc(7.5rem+env(safe-area-inset-bottom,0px))] md:pb-24"
-            : "pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:pb-24"),
+            ? "pb-[calc(7.5rem+env(safe-area-inset-bottom,0px))] md:pb-0"
+            : "pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:pb-0"),
       )}
       data-page="themed-events"
     >
@@ -248,6 +248,7 @@ export function ThemedEventsListContent() {
           href={`/themed-events/${activeThemedEvent.slug}`}
           actionLabel="Reserve seat"
           aboveBottomNav={ready && authed}
+          className="md:hidden"
         />
       )}
     </div>
