@@ -288,14 +288,6 @@ class ThemedEventAdminController extends Controller
 
     private function roomPhase(ThemedEventOccurrence $occurrence): string
     {
-        $now = now();
-        if ($now->lt($occurrence->starts_at->copy()->subMinutes(15))) {
-            return 'lobby';
-        }
-        if ($now->between($occurrence->starts_at, $occurrence->ends_at)) {
-            return 'live';
-        }
-
-        return 'ended';
+        return $occurrence->roomPhase();
     }
 }

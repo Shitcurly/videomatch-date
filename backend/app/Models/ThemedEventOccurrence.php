@@ -59,7 +59,7 @@ class ThemedEventOccurrence extends Model
 
     /**
      * Runtime lifecycle phase derived from the clock:
-     *   lobby — more than 15 minutes before it starts
+     *   lobby — before starts_at
      *   live  — between starts_at and ends_at
      *   ended — after ends_at
      */
@@ -67,7 +67,7 @@ class ThemedEventOccurrence extends Model
     {
         $now = now();
 
-        if ($now->lt($this->starts_at->copy()->subMinutes(15))) {
+        if ($now->lt($this->starts_at)) {
             return 'lobby';
         }
 

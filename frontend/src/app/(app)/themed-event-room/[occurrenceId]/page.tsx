@@ -37,6 +37,7 @@ export default function ThemedEventRoomPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [joiningVideo, setJoiningVideo] = useState(false);
+  const [clockMs, setClockMs] = useState(() => Date.now());
   const [filterState, setFilterState] = useState<ThemedEventParticipantFilterState>({
     query: "",
     interest: "all",
@@ -44,6 +45,14 @@ export default function ThemedEventRoomPage() {
   });
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const currentUserIdRef = useRef<number | undefined>(undefined);
+  const roomStartsAt = room?.occurrence.starts_at ?? null;
+
+  useEffect(() => {
+    if (!roomStartsAt) return;
+
+    const interval = window.setInterval(() => setClockMs(Date.now()), 250);
+    return () => window.clearInterval(interval);
+  }, [roomStartsAt]);
 
   const load = useCallback(() => {
     api
@@ -107,6 +116,10 @@ export default function ThemedEventRoomPage() {
   }, [room, load]);
 
   async function joinVideo() {
+    if (!room || Date.now() < new Date(room.occurrence.starts_at).getTime() - 10_000) {
+      return;
+    }
+
     setJoiningVideo(true);
     try {
       const res = await api.getThemedEventVideo(id);
@@ -174,6 +187,11 @@ export default function ThemedEventRoomPage() {
 
   const showVideo =
     videoUrl && (room.occurrence.status === "live" || room.occurrence.status === "lobby");
+  const joinOpensAtMs = new Date(room.occurrence.starts_at).getTime() - 10_000;
+  const canJoinVideo =
+    Number.isFinite(joinOpensAtMs) &&
+    clockMs >= joinOpensAtMs &&
+    clockMs < new Date(room.occurrence.ends_at).getTime();
 
   return (
     <AppShell>
@@ -198,9 +216,17 @@ export default function ThemedEventRoomPage() {
           {room.occurrence.status !== "ended" && (
             <div className="flex w-full shrink-0 flex-col gap-3 sm:w-auto sm:min-w-[15rem]">
               {room.video_available && !videoUrl && (
-                <Button className="w-full gap-2" onClick={joinVideo} disabled={joiningVideo}>
+                <Button
+                  className="w-full gap-2"
+                  onClick={joinVideo}
+                  disabled={joiningVideo || !canJoinVideo}
+                >
                   <Video size={18} />
-                  {joiningVideo ? "Connecting…" : "Join video themed event"}
+                  {joiningVideo
+                    ? "Connecting…"
+                    : canJoinVideo
+                      ? "Join video themed event"
+                      : "Opens 10 seconds before start"}
                 </Button>
               )}
               <EventRemainingTime

@@ -49,6 +49,20 @@ class ThemedEventRoomController extends Controller
             return response()->json(['message' => 'Not authorized.'], 403);
         }
 
+        $joinOpensAt = $occurrence->starts_at->copy()->subSeconds(10);
+        if (now()->lt($joinOpensAt)) {
+            return response()->json([
+                'message' => 'Video access opens 10 seconds before the event starts.',
+                'join_opens_at' => $joinOpensAt->toIso8601String(),
+            ], 422);
+        }
+
+        if (now()->gte($occurrence->ends_at) || $occurrence->status === 'cancelled') {
+            return response()->json([
+                'message' => 'This event is no longer available to join.',
+            ], 422);
+        }
+
         $room = $this->daily->ensureRoomForOccurrence($occurrence);
 
         if (! $room) {
