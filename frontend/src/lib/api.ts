@@ -540,12 +540,18 @@ export const api = {
     request<{ data: MeetLink[] }>(`/api/v1/conversations/${conversationId}/meet-links`),
   createMeetLink: (
     conversationId: number,
-    payload: { url?: string; meeting_code?: string; expires_in_minutes?: number },
+    payload: { expires_in_minutes?: number },
   ) =>
     request<{ data: MeetLink; chat_message: Message }>(
       `/api/v1/conversations/${conversationId}/meet-links`,
       { method: "POST", body: JSON.stringify(payload) },
     ),
+  joinMeetLink: (conversationId: number, linkId: number) =>
+    request<{
+      data: { provider: "daily"; room_url: string; token: string };
+    }>(`/api/v1/conversations/${conversationId}/meet-links/${linkId}/join`, {
+      method: "POST",
+    }),
   revokeMeetLink: (conversationId: number, linkId: number) =>
     request<{ message: string }>(
       `/api/v1/conversations/${conversationId}/meet-links/${linkId}`,
@@ -733,8 +739,10 @@ export type ConversationDetail = Conversation & {
 export type MeetLink = {
   id: number;
   conversation_id: number;
+  provider: "daily" | "google";
+  room_name: string | null;
   url: string;
-  meeting_code: string;
+  meeting_code: string | null;
   expires_at: string | null;
   revoked_at: string | null;
   is_active: boolean;

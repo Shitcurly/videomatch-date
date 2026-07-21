@@ -18,7 +18,7 @@ export function messagePreview(
     case "voice":
       return "🎤 Voice message";
     case "meet_link":
-      return "Shared a Google Meet link";
+      return "Started a video call";
     case "gif":
       return "GIF";
     case "sticker":

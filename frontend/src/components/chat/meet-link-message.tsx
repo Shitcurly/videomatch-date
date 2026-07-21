@@ -1,5 +1,6 @@
 import { ExternalLink, Video } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DailyVideoCallButton } from "@/components/chat/daily-video-call-button";
 import type { MeetLink, Message } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -50,13 +51,17 @@ export function MeetLinkMessage({
           <Video size={18} />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium text-ink">Google Meet</p>
+          <p className="text-sm font-medium text-ink">
+            {link.provider === "daily" ? "Private video call" : "Google Meet"}
+          </p>
           <p className="mt-1 text-xs leading-relaxed break-words text-ink-muted">
             {message.body}
           </p>
-          <p className="mt-2 truncate font-mono text-xs tracking-wide text-ink">
-            {link.meeting_code}
-          </p>
+          {link.meeting_code && (
+            <p className="mt-2 truncate font-mono text-xs tracking-wide text-ink">
+              {link.meeting_code}
+            </p>
+          )}
           {expiry && (
             <p className="mt-1 text-[10px] leading-snug text-ink-muted">
               Expires {expiry}
@@ -65,20 +70,27 @@ export function MeetLinkMessage({
         </div>
       </div>
       {link.is_active && (
-        <a
-          href={link.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-3.5 block"
-        >
-          <Button
-            size="sm"
-            className="h-auto min-h-9 w-full gap-2 whitespace-normal px-3 py-2"
+        link.provider === "daily" ? (
+          <DailyVideoCallButton
+            link={link}
+            className="mt-3.5 w-full"
+          />
+        ) : (
+          <a
+            href={link.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-3.5 block"
           >
-            <ExternalLink size={14} className="shrink-0" />
-            <span>Join video chat</span>
-          </Button>
-        </a>
+            <Button
+              size="sm"
+              className="h-auto min-h-9 w-full gap-2 whitespace-normal px-3 py-2"
+            >
+              <ExternalLink size={14} className="shrink-0" />
+              <span>Join video chat</span>
+            </Button>
+          </a>
+        )
       )}
       {!link.is_active && (
         <p className="mt-3 text-xs text-ink-muted">

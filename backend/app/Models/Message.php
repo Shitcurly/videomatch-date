@@ -102,7 +102,7 @@ class Message extends Model
     public function previewText(): string
     {
         return match ($this->type) {
-            'meet_link' => 'Google Meet link',
+            'meet_link' => 'Video call',
             'image' => $this->body !== '' ? $this->body : 'Photo',
             'voice' => 'Voice message',
             'gif' => 'GIF',

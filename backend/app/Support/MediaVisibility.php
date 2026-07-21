@@ -11,21 +11,13 @@ class MediaVisibility
      *
      * - Rejected media is never shown (the file is normally deleted on
      *   rejection, but this stays safe if a row lingers).
-     * - When pre-moderation is enabled, only approved media is shown; anything
-     *   still pending is withheld until an admin approves it.
+     * - Moderated media is shown only after approval; pending media must never
+     *   leak through based on an environment setting.
      * - A null status means the media type is not moderated (e.g. voice notes)
      *   and is always visible.
      */
     public static function visible(?string $status): bool
     {
-        if ($status === 'rejected') {
-            return false;
-        }
-
-        if (config('videomatch.media_premoderation') && $status !== null && $status !== 'approved') {
-            return false;
-        }
-
-        return true;
+        return $status === null || $status === 'approved';
     }
 }

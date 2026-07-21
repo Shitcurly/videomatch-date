@@ -12,7 +12,9 @@ use App\Http\Resources\ConversationResource;
 use App\Http\Resources\MessageResource;
 use App\Models\Conversation;
 use App\Models\ConversationPin;
+use App\Models\MeetLink;
 use App\Models\Message;
+use App\Services\DailyVideoService;
 use App\Services\HeuristicContentModerationService;
 use App\Services\InAppNotificationService;
 use App\Services\SafetyService;
@@ -26,6 +28,7 @@ class ConversationController extends Controller
     public function __construct(
         private InAppNotificationService $notifications,
         private SafetyService $safety,
+        private DailyVideoService $daily,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -530,6 +533,24 @@ class ConversationController extends Controller
             'closed_at' => now(),
             'last_message_at' => now(),
         ]);
+
+        $dailyRooms = MeetLink::query()
+            ->where('conversation_id', $conversation->id)
+            ->where('provider', 'daily')
+            ->active()
+            ->get();
+
+        if ($dailyRooms->isNotEmpty()) {
+            MeetLink::query()
+                ->whereKey($dailyRooms->modelKeys())
+                ->update(['revoked_at' => now()]);
+
+            foreach ($dailyRooms as $room) {
+                if ($room->room_name) {
+                    $this->daily->deleteRoom($room->room_name);
+                }
+            }
+        }
 
         $recipientId = $conversation->match->otherUserId($request->user()->id);
         $closureMessage = Message::query()

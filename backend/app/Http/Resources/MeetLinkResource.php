@@ -14,6 +14,8 @@ class MeetLinkResource extends JsonResource
         return [
             'id' => $this->id,
             'conversation_id' => $this->conversation_id,
+            'provider' => $this->provider ?? 'google',
+            'room_name' => $this->room_name,
             'url' => $this->url,
             'meeting_code' => $this->meeting_code,
             'expires_at' => $this->expires_at?->toIso8601String(),

@@ -4,13 +4,18 @@ import { useEffect, useRef, useState } from "react";
 import DailyIframe from "@daily-co/daily-js";
 import type { DailyCall } from "@daily-co/daily-js";
 import { GlassPanel } from "@/components/ui/glass-panel";
+import { cn } from "@/lib/utils";
 
 export function DailyCall({
   roomUrl,
   token,
+  className,
+  onLeave,
 }: {
   roomUrl: string;
   token?: string | null;
+  className?: string;
+  onLeave?: () => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const callRef = useRef<DailyCall | null>(null);
@@ -33,6 +38,7 @@ export function DailyCall({
           },
         });
         callRef.current = frame;
+        frame.on("left-meeting", () => onLeave?.());
         await frame.join({ url: roomUrl, token: token ?? undefined });
       } catch (e) {
         setError(e instanceof Error ? e.message : "Could not join video");
@@ -45,7 +51,7 @@ export function DailyCall({
       frame?.destroy();
       callRef.current = null;
     };
-  }, [roomUrl, token]);
+  }, [roomUrl, token, onLeave]);
 
   if (error) {
     return (
@@ -61,7 +67,10 @@ export function DailyCall({
   return (
     <div
       ref={containerRef}
-      className="aspect-video w-full min-h-[360px] overflow-hidden rounded-2xl bg-ink/5"
+      className={cn(
+        "aspect-video w-full min-h-[360px] overflow-hidden rounded-2xl bg-ink/5",
+        className,
+      )}
     />
   );
 }

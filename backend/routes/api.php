@@ -174,6 +174,7 @@ Route::prefix('v1')->group(function (): void {
         Route::delete('/conversations/{id}/pin', [ConversationController::class, 'unpin']);
         Route::get('/conversations/{id}/meet-links', [MeetLinkController::class, 'index']);
         Route::post('/conversations/{id}/meet-links', [MeetLinkController::class, 'store']);
+        Route::post('/conversations/{id}/meet-links/{linkId}/join', [MeetLinkController::class, 'join']);
         Route::delete('/conversations/{id}/meet-links/{linkId}', [MeetLinkController::class, 'destroy']);
 
         Route::get('/themed-event-rooms/{occurrenceId}', [ThemedEventRoomController::class, 'show']);

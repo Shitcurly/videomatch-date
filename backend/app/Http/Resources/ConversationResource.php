@@ -80,7 +80,7 @@ class ConversationResource extends JsonResource
     private function previewBody(Message $message): string
     {
         return match ($message->type) {
-            'meet_link' => 'Shared a Google Meet link',
+            'meet_link' => 'Started a video call',
             'image' => $message->body !== '' ? '📷 '.mb_substr($message->body, 0, 78) : '📷 Photo',
             'voice' => '🎤 Voice message',
             'gif' => 'GIF',

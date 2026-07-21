@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\IntroReel;
 use App\Models\User;
 use App\Models\UserProfile;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -26,9 +27,34 @@ class MediaModerationTest extends TestCase
         return $user;
     }
 
-    public function test_pending_avatar_is_hidden_from_others_when_premoderation_on(): void
+    public function test_pending_avatar_is_hidden_from_others(): void
     {
-        config(['videomatch.media_premoderation' => true]);
+        $viewer = User::factory()->create();
+        $candidate = $this->candidateWithAvatar('pending');
+
+        Sanctum::actingAs($viewer);
+
+        $this->getJson('/api/v1/discover/today')
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $candidate->id)
+            ->assertJsonPath('data.0.avatar_url', null);
+    }
+
+    public function test_approved_avatar_is_shown_to_others(): void
+    {
+        $viewer = User::factory()->create();
+        $candidate = $this->candidateWithAvatar('approved');
+
+        Sanctum::actingAs($viewer);
+
+        $response = $this->getJson('/api/v1/discover/today')->assertOk();
+
+        $this->assertNotNull($response->json('data.0.avatar_url'));
+    }
+
+    public function test_legacy_config_cannot_expose_pending_avatar(): void
+    {
+        config(['videomatch.media_premoderation' => false]);
 
         $viewer = User::factory()->create();
         $candidate = $this->candidateWithAvatar('pending');
@@ -41,37 +67,8 @@ class MediaModerationTest extends TestCase
             ->assertJsonPath('data.0.avatar_url', null);
     }
 
-    public function test_approved_avatar_is_shown_to_others_when_premoderation_on(): void
-    {
-        config(['videomatch.media_premoderation' => true]);
-
-        $viewer = User::factory()->create();
-        $candidate = $this->candidateWithAvatar('approved');
-
-        Sanctum::actingAs($viewer);
-
-        $response = $this->getJson('/api/v1/discover/today')->assertOk();
-
-        $this->assertNotNull($response->json('data.0.avatar_url'));
-    }
-
-    public function test_pending_avatar_is_visible_by_default(): void
-    {
-        // Default posture (no pre-moderation): media shows on upload.
-        $viewer = User::factory()->create();
-        $candidate = $this->candidateWithAvatar('pending');
-
-        Sanctum::actingAs($viewer);
-
-        $response = $this->getJson('/api/v1/discover/today')->assertOk();
-
-        $this->assertNotNull($response->json('data.0.avatar_url'));
-    }
-
     public function test_owner_always_sees_their_own_pending_avatar(): void
     {
-        config(['videomatch.media_premoderation' => true]);
-
         $owner = $this->candidateWithAvatar('pending');
 
         Sanctum::actingAs($owner);
@@ -81,7 +78,33 @@ class MediaModerationTest extends TestCase
         $this->assertNotNull($response->json('data.profile.avatar_url'));
     }
 
-    public function test_rejected_avatar_is_hidden_even_without_premoderation(): void
+    public function test_pending_intro_reel_is_hidden_from_others_but_visible_to_owner(): void
+    {
+        $viewer = User::factory()->create();
+        $candidate = $this->candidateWithAvatar('approved');
+        IntroReel::create([
+            'user_id' => $candidate->id,
+            'source' => 'upload',
+            'file_path' => 'intro-reels/'.$candidate->id.'/intro.mp4',
+            'status' => 'ready',
+            'moderation_status' => 'pending',
+        ]);
+
+        Sanctum::actingAs($viewer);
+
+        $this->getJson('/api/v1/discover/today')
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $candidate->id)
+            ->assertJsonPath('data.0.intro_reel', null);
+
+        Sanctum::actingAs($candidate);
+
+        $ownerResponse = $this->getJson('/api/v1/intro-reel')->assertOk();
+
+        $this->assertNotNull($ownerResponse->json('data.video_url'));
+    }
+
+    public function test_rejected_avatar_is_hidden(): void
     {
         $viewer = User::factory()->create();
         $candidate = $this->candidateWithAvatar('rejected');

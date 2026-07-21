@@ -30,14 +30,4 @@ return [
     // Minutes after sending that a user may edit their own text message.
     'message_edit_window_minutes' => (int) env('MESSAGE_EDIT_WINDOW_MINUTES', 15),
 
-    // Pre-moderation for user-uploaded media (avatars, intro reels, chat
-    // images). When true, freshly uploaded media stays hidden from *other*
-    // users until an admin approves it in the media review queue; uploaders
-    // always see their own pending media. Rejected media is hidden regardless.
-    //
-    // Default false to preserve the current low-friction flow (media visible on
-    // upload, taken down on rejection). Enable in production once the media
-    // review queue is staffed — there is no automated classifier, so with this
-    // on and no reviewers, newly uploaded media will not appear to anyone.
-    'media_premoderation' => (bool) env('MEDIA_PREMODERATION', false),
 ];

@@ -69,10 +69,14 @@ class MessageSent implements ShouldBroadcastNow
         if ($this->message->type === 'meet_link' && $this->message->meetLink) {
             $payload['meet_link'] = [
                 'id' => $this->message->meetLink->id,
+                'conversation_id' => $this->message->meetLink->conversation_id,
+                'provider' => $this->message->meetLink->provider ?? 'google',
+                'room_name' => $this->message->meetLink->room_name,
                 'url' => $this->message->meetLink->url,
                 'meeting_code' => $this->message->meetLink->meeting_code,
                 'expires_at' => $this->message->meetLink->expires_at?->toIso8601String(),
                 'is_active' => $this->message->meetLink->isActive(),
+                'created_by_user_id' => $this->message->meetLink->created_by_user_id,
             ];
         }
 

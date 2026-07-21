@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ExternalLink, Link2, Video } from "lucide-react";
+import { ExternalLink, ShieldCheck, Video } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
+import { DailyVideoCallButton } from "@/components/chat/daily-video-call-button";
 import { api, ApiError, type MeetLink } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -29,37 +30,32 @@ export function MeetLinkPanel({
   embedded = false,
 }: MeetLinkPanelProps) {
   const [links, setLinks] = useState<MeetLink[]>([]);
-  const [meetingCode, setMeetingCode] = useState("");
   const [expiresIn, setExpiresIn] = useState("1440");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [autoJoinId, setAutoJoinId] = useState<number | null>(null);
+  const hasActiveDailyCall = links.some(
+    (link) => link.provider === "daily" && link.is_active,
+  );
 
   useEffect(() => {
     api.getMeetLinks(conversationId).then((r) => setLinks(r.data)).catch(() => {});
   }, [conversationId]);
 
   async function shareLink() {
-    const code = meetingCode.trim();
-    if (!code) {
-      setError("Enter a Google Meet code (abc-defg-hij) or paste a full meet.google.com URL.");
-      return;
-    }
-
     setBusy(true);
     setError(null);
 
-    const payload = code.includes("meet.google.com")
-      ? { url: code, expires_in_minutes: Number(expiresIn) }
-      : { meeting_code: code, expires_in_minutes: Number(expiresIn) };
-
     try {
-      await api.createMeetLink(conversationId, payload);
-      setMeetingCode("");
+      const created = await api.createMeetLink(conversationId, {
+        expires_in_minutes: Number(expiresIn),
+      });
       const refreshed = await api.getMeetLinks(conversationId);
       setLinks(refreshed.data);
+      setAutoJoinId(created.data.id);
       onShared?.();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Could not share Meet link.");
+      setError(e instanceof ApiError ? e.message : "Could not create the video call.");
     } finally {
       setBusy(false);
     }
@@ -85,38 +81,15 @@ export function MeetLinkPanel({
       <div>
         <div className="flex items-center gap-2 text-sm font-medium text-ink">
           <Video size={16} className="shrink-0 text-accent" />
-          Google Meet
+          Private video call
         </div>
         <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
-          Create a meeting at{" "}
-          <a
-            href="https://meet.google.com/new"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-0.5 text-accent hover:underline"
-          >
-            meet.google.com/new
-            <ExternalLink size={12} className="shrink-0" aria-hidden />
-          </a>
-          , then paste the code or link below to share it in this chat.
+          Start a secure 1:1 room without leaving VideoMatch. Only the two people
+          in this conversation receive access.
         </p>
       </div>
 
       <div className="space-y-3">
-        <div className="relative">
-          <Link2
-            size={14}
-            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted"
-          />
-          <input
-            value={meetingCode}
-            onChange={(e) => setMeetingCode(e.target.value)}
-            placeholder="abc-defg-hij or full Meet URL"
-            disabled={disabled || busy}
-            className="w-full rounded-xl border border-accent-soft bg-input py-2.5 pl-9 pr-3 text-sm outline-none focus:border-accent"
-          />
-        </div>
-
         <div
           className={cn(
             "flex min-w-0 flex-col gap-2",
@@ -128,7 +101,7 @@ export function MeetLinkPanel({
             value={expiresIn}
             onChange={setExpiresIn}
             options={EXPIRE_OPTIONS}
-            disabled={disabled || busy}
+            disabled={disabled || busy || hasActiveDailyCall}
             className="min-w-0 w-full flex-1"
             aria-label="Link expires in"
           />
@@ -137,10 +110,15 @@ export function MeetLinkPanel({
               "min-h-11 w-full shrink-0",
               !embedded && "sm:w-auto",
             )}
-            disabled={disabled || busy}
+            disabled={disabled || busy || hasActiveDailyCall}
             onClick={() => void shareLink()}
           >
-            {busy ? "Sharing…" : embedded ? "Share" : "Share in chat"}
+            <ShieldCheck size={15} />
+            {busy
+              ? "Creating…"
+              : hasActiveDailyCall
+                ? "Call already active"
+                : "Start video call"}
           </Button>
         </div>
       </div>
@@ -150,7 +128,7 @@ export function MeetLinkPanel({
       {links.length > 0 && (
         <div className="space-y-2">
           <p className="text-xs font-medium uppercase tracking-[0.14em] text-ink-muted">
-            Active links
+            Active video calls
           </p>
           <ul className="space-y-2">
             {links.map((link) => (
@@ -159,22 +137,32 @@ export function MeetLinkPanel({
                 className="flex items-center justify-between gap-3 rounded-xl border border-accent-soft/80 bg-surface px-3 py-2.5 text-xs"
               >
                 <div className="min-w-0">
-                  <p className="truncate font-mono text-ink">{link.meeting_code}</p>
+                  <p className="truncate font-medium text-ink">
+                    {link.provider === "daily" ? "Private Daily room" : "Google Meet"}
+                  </p>
                   <p className="mt-0.5 text-ink-muted">
-                    {link.is_mine ? "Shared by you" : "Shared with you"}
+                    {link.is_mine ? "Started by you" : "Started by your match"}
                     {link.expires_at &&
                       ` · expires ${new Date(link.expires_at).toLocaleString()}`}
                   </p>
                 </div>
                 <div className="flex shrink-0 gap-2">
-                  <a
-                    href={link.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-medium text-accent hover:underline"
-                  >
-                    Join
-                  </a>
+                  {link.provider === "daily" ? (
+                    <DailyVideoCallButton
+                      link={link}
+                      label="Join"
+                      autoJoin={link.id === autoJoinId}
+                    />
+                  ) : (
+                    <a
+                      href={link.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 font-medium text-accent hover:underline"
+                    >
+                      Join <ExternalLink size={11} />
+                    </a>
+                  )}
                   {link.is_mine && (
                     <button
                       type="button"

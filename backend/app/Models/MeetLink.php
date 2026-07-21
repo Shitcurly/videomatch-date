@@ -11,6 +11,8 @@ class MeetLink extends Model
     protected $fillable = [
         'conversation_id',
         'created_by_user_id',
+        'provider',
+        'room_name',
         'url',
         'meeting_code',
         'expires_at',

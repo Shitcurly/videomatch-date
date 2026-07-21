@@ -13,7 +13,7 @@ function messageCopyText(message: Message): string {
   if (message.deleted_at) return "";
   if (message.type === "image") return message.body || "Photo";
   if (message.type === "voice") return message.body || "Voice message";
-  if (message.type === "meet_link") return message.body || "Google Meet link";
+  if (message.type === "meet_link") return message.body || "Video call";
   return plainMessagePreview(message.body);
 }
 

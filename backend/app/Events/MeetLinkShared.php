@@ -37,12 +37,14 @@ class MeetLinkShared implements ShouldBroadcast
         return [
             'meet_link_id' => $this->meetLink->id,
             'conversation_id' => $this->meetLink->conversation_id,
+            'provider' => $this->meetLink->provider ?? 'google',
+            'room_name' => $this->meetLink->room_name,
             'url' => $this->meetLink->url,
             'meeting_code' => $this->meetLink->meeting_code,
             'expires_at' => $this->meetLink->expires_at?->toIso8601String(),
             'created_by_user_id' => $this->meetLink->created_by_user_id,
             'creator_name' => $this->creatorName,
-            'message' => "{$this->creatorName} shared a Google Meet link for your video chat.",
+            'message' => "{$this->creatorName} started a private video call.",
         ];
     }
 }
