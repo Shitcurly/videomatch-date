@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CalendarDays, ChevronRight, Sparkles } from "lucide-react";
+import { CalendarDays, CalendarX, ChevronRight, Sparkles } from "lucide-react";
 import { themedEventImageUrl } from "@/lib/themed-event-images";
 import type { ThemedEvent } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -60,8 +60,6 @@ export function TodayThemedEventsFlowBar({
   className,
   variant = "page",
 }: TodayThemedEventsFlowBarProps) {
-  if (events.length === 0) return null;
-
   const nextId = nextTodayThemedEvent(events)?.id ?? null;
   const isShell = variant === "shell";
 
@@ -116,15 +114,42 @@ export function TodayThemedEventsFlowBar({
           </div>
 
           <div className="min-w-0 flex-1 overflow-x-auto overscroll-x-contain [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <div
-              className={cn(
-                "flex items-center",
-                isShell
-                  ? "gap-1.5 px-2 py-2 sm:gap-2 sm:px-2.5"
-                  : "gap-2 px-2.5 py-2.5 sm:gap-2.5 sm:px-3",
-              )}
-            >
-              {events.map((event) => {
+            {events.length === 0 ? (
+              <div
+                className={cn(
+                  "flex min-w-max items-center gap-3",
+                  isShell ? "px-3 py-2 sm:py-2.5" : "px-4 py-2.5",
+                )}
+              >
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent-soft/60 text-ink-muted">
+                  <CalendarX size={15} aria-hidden />
+                </span>
+                <div>
+                  <p className="text-sm font-medium text-ink">
+                    No themed events scheduled today
+                  </p>
+                  <p className="text-xs text-ink-muted">
+                    Explore the next available rooms and reserve ahead.
+                  </p>
+                </div>
+                <Link
+                  href="/themed-events"
+                  className="ml-1 inline-flex shrink-0 items-center gap-1 rounded-full border border-accent-soft/70 px-3 py-1.5 text-xs font-medium text-accent transition hover:border-accent hover:bg-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                >
+                  View upcoming
+                  <ChevronRight size={13} aria-hidden />
+                </Link>
+              </div>
+            ) : (
+              <div
+                className={cn(
+                  "flex items-center",
+                  isShell
+                    ? "gap-1.5 px-2 py-2 sm:gap-2 sm:px-2.5"
+                    : "gap-2 px-2.5 py-2.5 sm:gap-2.5 sm:px-3",
+                )}
+              >
+                {events.map((event) => {
                 const isNext = event.id === nextId;
                 return (
                   <Link
@@ -180,17 +205,18 @@ export function TodayThemedEventsFlowBar({
                 );
               })}
 
-              <Link
-                href="/themed-events"
-                className={cn(
-                  "inline-flex shrink-0 items-center gap-1 rounded-xl px-2.5 py-2 text-xs font-medium text-accent transition",
-                  "hover:bg-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
-                )}
-              >
-                All events
-                <ChevronRight size={14} aria-hidden />
-              </Link>
-            </div>
+                <Link
+                  href="/themed-events"
+                  className={cn(
+                    "inline-flex shrink-0 items-center gap-1 rounded-xl px-2.5 py-2 text-xs font-medium text-accent transition",
+                    "hover:bg-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                  )}
+                >
+                  All events
+                  <ChevronRight size={14} aria-hidden />
+                </Link>
+              </div>
+            )}
           </div>
         </div>
       </div>

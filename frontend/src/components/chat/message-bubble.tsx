@@ -7,6 +7,7 @@ import { RichMessageBody } from "@/components/chat/rich-message-body";
 import { StickerMessage } from "@/components/chat/sticker-message";
 import type { GifContent, StickerContent } from "@/lib/chat-content";
 import { gifFromGiphyUrl, isSoloGiphyUrl } from "@/lib/parse-giphy-url";
+import { plainMessagePreview } from "@/lib/message-preview";
 import { cn } from "@/lib/utils";
 import type { Message } from "@/lib/api";
 import { isFailedMessage, isPendingMessage } from "@/lib/chat-message";
@@ -56,7 +57,9 @@ function ReplyQuote({ message }: { message: Message }) {
           : "border-accent/80 text-ink-muted",
       )}
     >
-      <span className="line-clamp-2">↩ {message.reply_to.preview}</span>
+      <span className="line-clamp-2">
+        ↩ {plainMessagePreview(message.reply_to.preview)}
+      </span>
     </div>
   );
 }

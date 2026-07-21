@@ -6,6 +6,7 @@ import { Copy, MoreHorizontal, Pencil, Reply, SmilePlus, Trash2 } from "lucide-r
 import { EmojiPickerPopover } from "@/components/chat/emoji-picker-popover";
 import type { Message } from "@/lib/api";
 import { canDeleteMessage, canEditMessage } from "@/lib/message-actions";
+import { plainMessagePreview } from "@/lib/message-preview";
 import { cn } from "@/lib/utils";
 
 function messageCopyText(message: Message): string {
@@ -13,7 +14,7 @@ function messageCopyText(message: Message): string {
   if (message.type === "image") return message.body || "Photo";
   if (message.type === "voice") return message.body || "Voice message";
   if (message.type === "meet_link") return message.body || "Google Meet link";
-  return message.body;
+  return plainMessagePreview(message.body);
 }
 
 export function MessageActionBar({

@@ -208,7 +208,7 @@ export function ThemedEventsListContent() {
       </div>
 
       {/* Authed users see the shell-level today rail; keep this for guests. */}
-      {!loading && !authed && todayEvents.length > 0 && (
+      {!loading && !authed && (
         <TodayThemedEventsFlowBar
           events={todayEvents}
           variant="page"

@@ -87,6 +87,27 @@ class ConversationInboxTest extends TestCase
             ->assertJsonPath('data.0.other_user.first_name', 'Bob');
     }
 
+    public function test_inbox_renders_rich_text_preview_without_html_tags(): void
+    {
+        $alice = User::factory()->create();
+        $bob = User::factory()->create();
+        $match = app(MatchService::class)->createMatch($alice->id, $bob->id);
+
+        Message::create([
+            'conversation_id' => $match->conversation->id,
+            'user_id' => $alice->id,
+            'body' => '<p><strong>hi</strong> there</p>',
+            'type' => 'rich_text',
+        ]);
+        $match->conversation->update(['last_message_at' => now()]);
+
+        Sanctum::actingAs($alice);
+
+        $this->getJson('/api/v1/conversations')
+            ->assertOk()
+            ->assertJsonPath('data.0.last_message.body', 'hi there');
+    }
+
     public function test_messages_paginate_with_before_id(): void
     {
         $alice = User::factory()->create();

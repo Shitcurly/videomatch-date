@@ -28,7 +28,8 @@ function shouldShowTodayBar(pathname: string): boolean {
 
 /**
  * Shell-level today events rail. Fetches once and only renders on relevant
- * browse pages when there is at least one event today.
+ * browse pages. When today is empty, the rail explains that and links to the
+ * upcoming schedule instead of disappearing.
  */
 export function AppTodayEventsBar() {
   const pathname = usePathname();
@@ -60,7 +61,7 @@ export function AppTodayEventsBar() {
     [events],
   );
 
-  if (!visible || !ready || todayEvents.length === 0) return null;
+  if (!visible || !ready) return null;
 
   return (
     <TodayThemedEventsFlowBar

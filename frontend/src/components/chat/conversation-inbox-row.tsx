@@ -5,6 +5,7 @@ import Link from "next/link";
 import { InboxRowPin } from "@/components/chat/inbox-row-pin";
 import type { Conversation } from "@/lib/api";
 import { formatChatTime } from "@/lib/chat-utils";
+import { messagePreview } from "@/lib/message-preview";
 import { cn } from "@/lib/utils";
 
 type ConversationInboxRowProps = {
@@ -38,7 +39,12 @@ export function ConversationInboxRow({
     ? "typing…"
     : showYourTurn
       ? "Your turn"
-      : `${previewPrefix}${conversation.last_message?.body ?? "Say hello"}`;
+      : conversation.last_message
+        ? `${previewPrefix}${messagePreview(
+            conversation.last_message.type,
+            conversation.last_message.body,
+          )}`
+        : "Say hello";
 
   function handleTogglePin() {
     onTogglePin(conversation.id, !conversation.is_pinned);

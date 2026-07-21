@@ -40,6 +40,7 @@ import { useChatRealtime } from "@/providers/chat-realtime-provider";
 import { usePresence } from "@/providers/presence-provider";
 import { readThreadCache, writeThreadCache } from "@/lib/chat-thread-cache";
 import { gifFromGiphyUrl, isSoloGiphyUrl } from "@/lib/parse-giphy-url";
+import { messagePreview } from "@/lib/message-preview";
 import { cn } from "@/lib/utils";
 
 const INITIAL_THREAD_LIMIT = 35;
@@ -557,17 +558,7 @@ export function MessagesThread({
             id: safeReply.id,
             user_id: safeReply.user_id,
             type: safeReply.type,
-            preview:
-              safeReply.body ||
-              (safeReply.type === "image"
-                ? "📷 Photo"
-                : safeReply.type === "voice"
-                  ? "🎤 Voice message"
-                  : safeReply.type === "gif"
-                    ? "GIF"
-                    : safeReply.type === "sticker"
-                      ? "Sticker"
-                      : "Message"),
+            preview: messagePreview(safeReply.type, safeReply.body),
           }
         : null;
 

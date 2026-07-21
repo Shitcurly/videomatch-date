@@ -82,9 +82,11 @@ class ConversationResource extends JsonResource
         return match ($message->type) {
             'meet_link' => 'Shared a Google Meet link',
             'image' => $message->body !== '' ? '📷 '.mb_substr($message->body, 0, 78) : '📷 Photo',
+            'voice' => '🎤 Voice message',
+            'gif' => 'GIF',
+            'sticker' => 'Sticker',
             'closure' => 'Closed the conversation',
-            'system' => $message->body,
-            default => mb_substr($message->body, 0, 80),
+            default => mb_substr($message->previewText(), 0, 80),
         };
     }
 

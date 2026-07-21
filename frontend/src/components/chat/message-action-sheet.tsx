@@ -7,6 +7,7 @@ import { Copy, Pencil, Reply, SmilePlus, Trash2 } from "lucide-react";
 import type { Message } from "@/lib/api";
 import { recordRecentEmoji } from "@/lib/emoji-storage";
 import { canDeleteMessage, canEditMessage } from "@/lib/message-actions";
+import { plainMessagePreview } from "@/lib/message-preview";
 import { useEmojiMartScrollbarFix } from "@/hooks/use-emoji-mart-scrollbar-fix";
 
 const Picker = dynamic(() => import("@emoji-mart/react"), { ssr: false });
@@ -15,7 +16,7 @@ function messageCopyText(message: Message): string {
   if (message.deleted_at) return "";
   if (message.type === "image") return message.body || "Photo";
   if (message.type === "voice") return message.body || "Voice message";
-  return message.body;
+  return plainMessagePreview(message.body);
 }
 
 export function MessageActionSheet({
