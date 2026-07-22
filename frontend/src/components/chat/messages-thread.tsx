@@ -839,7 +839,8 @@ export function MessagesThread({
                         me: {
                           first_name:
                             detail.viewer?.first_name ?? user?.first_name ?? null,
-                          avatar_url: detail.viewer?.avatar_url ?? null,
+                          avatar_url:
+                            detail.viewer?.avatar_url ?? user?.avatar_url ?? null,
                         },
                         other: {
                           first_name: detail.other_user.first_name,

@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { DailyCall } from "@/components/video/daily-call";
 import { DiscoverCard } from "@/components/discover/discover-card";
 import { ParticipantFilters } from "@/components/themed-event-room/participant-filters";
+import { DrawerPanel } from "@/components/chat/drawer-panel";
 import { EventRemainingTime } from "@/components/themed-events/event-remaining-time";
 import { api, ApiError, type ThemedEventRoom } from "@/lib/api";
 import {
@@ -197,24 +198,28 @@ export default function ThemedEventRoomPage() {
     <AppShell>
       <Link
         href="/bookings"
-        className="inline-flex items-center gap-2 text-sm text-ink-muted hover:text-ink"
+        className="inline-flex items-center gap-1.5 rounded-full px-1 py-1 text-sm text-ink-muted hover:text-ink"
       >
         <ArrowLeft size={16} />
-        My bookings
+        Back to bookings
       </Link>
 
-      <GlassPanel className="mt-6 p-8">
+      <GlassPanel className="mt-3 p-4 sm:mt-5 sm:p-6 lg:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
             <Badge className={statusColors[room.occurrence.status]}>
               {room.occurrence.status}
             </Badge>
-            <h1 className="font-display mt-3 text-2xl text-ink">{room.themed_event.title}</h1>
-            <p className="mt-2 text-ink-muted">{room.occurrence.starts_at_label}</p>
+            <h1 className="font-display mt-2 text-xl leading-tight text-ink sm:mt-3 sm:text-2xl">
+              {room.themed_event.title}
+            </h1>
+            <p className="mt-1 text-sm text-ink-muted sm:mt-2 sm:text-base">
+              {room.occurrence.starts_at_label}
+            </p>
           </div>
 
           {room.occurrence.status !== "ended" && (
-            <div className="flex w-full shrink-0 flex-col gap-3 sm:w-auto sm:min-w-[15rem]">
+            <div className="flex w-full shrink-0 flex-col gap-2.5 sm:w-auto sm:min-w-[15rem]">
               {room.video_available && !videoUrl && (
                 <Button
                   className="w-full gap-2"
@@ -253,17 +258,25 @@ export default function ThemedEventRoomPage() {
       </GlassPanel>
 
       {showVideo && (
-        <div className="mt-8">
+        <div className="mt-4 sm:mt-8">
           <DailyCall roomUrl={videoUrl} token={videoToken} />
         </div>
       )}
 
-      <div className="mt-10 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(360px,460px)]">
+      <div className="mt-6 grid gap-6 sm:mt-10 lg:grid-cols-[minmax(0,1fr)_minmax(360px,460px)]">
         <div>
-          <p className="text-sm text-ink-muted flex items-center gap-2">
-            <Users size={16} />
-            {room.participants.length} participants in lobby
-          </p>
+          <div className="flex items-center justify-between gap-3 px-1">
+            <div>
+              <h2 className="font-display text-lg text-ink sm:text-xl">People in this event</h2>
+              <p className="mt-0.5 text-xs text-ink-muted">
+                Select someone to view their profile
+              </p>
+            </div>
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-accent-soft/70 px-2.5 py-1 text-xs font-medium text-ink">
+              <Users size={13} />
+              {room.participants.length}
+            </span>
+          </div>
 
           <ParticipantFilters
             participants={room.participants}
@@ -272,7 +285,7 @@ export default function ThemedEventRoomPage() {
             resultCount={filteredParticipants.length}
           />
 
-          <div className="mt-6 grid gap-4 sm:grid-cols-2">
+          <div className="mt-4 grid gap-3 sm:mt-6 sm:grid-cols-2 sm:gap-4">
             {filteredParticipants.map((p) => (
               <button
                 key={p.id}
@@ -283,9 +296,9 @@ export default function ThemedEventRoomPage() {
                   selectedId === p.id && "ring-2 ring-accent/40 rounded-2xl",
                 )}
               >
-                <GlassPanel className="p-6">
-                  <div className="flex items-center gap-4">
-                    <div className="h-14 w-14 rounded-full bg-accent-soft overflow-hidden">
+                <GlassPanel className="p-3.5 sm:p-6">
+                  <div className="flex items-center gap-3 sm:gap-4">
+                    <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full bg-accent-soft sm:h-14 sm:w-14">
                       {p.avatar_url ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={p.avatar_url} alt="" className="h-full w-full object-cover" loading="lazy" decoding="async" />
@@ -296,7 +309,7 @@ export default function ThemedEventRoomPage() {
                       )}
                     </div>
                     <div className="min-w-0">
-                      <p className="font-display text-lg text-ink">
+                      <p className="font-display text-base text-ink sm:text-lg">
                         {p.first_name}
                         {p.age ? (
                           <span className="text-sm font-normal text-ink-muted">, {p.age}</span>
@@ -323,7 +336,7 @@ export default function ThemedEventRoomPage() {
                     </div>
                   </div>
 
-                  <div className="mt-3 flex flex-wrap gap-2 text-xs">
+                  <div className="mt-2.5 flex flex-wrap gap-1.5 text-[11px] sm:mt-3 sm:gap-2 sm:text-xs">
                     {p.mutual && (
                       <span className="rounded-full bg-sage/25 px-2.5 py-1 text-sage font-medium">
                         Mutual
@@ -359,7 +372,7 @@ export default function ThemedEventRoomPage() {
           )}
         </div>
 
-        <div className="lg:sticky lg:top-24 self-start">
+        <div className="hidden self-start lg:sticky lg:top-24 lg:block">
           {selected ? (
             <div className="space-y-3">
               <div className="flex items-center justify-between">
@@ -391,7 +404,31 @@ export default function ThemedEventRoomPage() {
         </div>
       </div>
 
-      <div className="h-6" />
+      <div className="lg:hidden">
+        <DrawerPanel
+          open={selected !== null}
+          title={selected ? `${selected.first_name}'s profile` : "Profile"}
+          onClose={() => setSelectedId(null)}
+        >
+          {selected && (
+            <div className="space-y-3">
+              <DiscoverCard
+                profile={selected}
+                onNotNow={() => setSelectedId(null)}
+                onCurious={() => expressInterest(selected.id)}
+                disabled={selected.you_interested || room.occurrence.status === "ended"}
+              />
+              {selected.you_interested && (
+                <p className="px-1 text-xs text-ink-muted">
+                  Interest already sent. If it becomes mutual, you’ll see it here.
+                </p>
+              )}
+            </div>
+          )}
+        </DrawerPanel>
+      </div>
+
+      <div className="h-20 md:h-6" />
     </AppShell>
   );
 }

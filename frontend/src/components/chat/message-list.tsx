@@ -14,6 +14,7 @@ import {
   minutesBetweenMessages,
 } from "@/lib/chat-utils";
 import type { Message } from "@/lib/api";
+import { mediaUrl } from "@/lib/media-url";
 import { cn } from "@/lib/utils";
 
 const NEAR_BOTTOM_PX = 120;
@@ -266,10 +267,7 @@ export function MessageList({
                     : joinsNext
                       ? "start"
                       : "single";
-                  const showAvatar =
-                    !!participants &&
-                    !m.is_mine &&
-                    !joinsNext;
+                  const showAvatar = !!participants && !joinsNext;
                   const sender = m.is_mine
                     ? participants?.me
                     : participants?.other;
@@ -331,10 +329,10 @@ export function MessageList({
                           }
                         }}
                       >
-                        {participants && !m.is_mine ? (
+                        {participants ? (
                           showAvatar ? (
                             <UserAvatar
-                              src={sender?.avatar_url}
+                              src={mediaUrl(sender?.avatar_url)}
                               name={senderName}
                               size="sm"
                               className="self-end"
@@ -392,7 +390,7 @@ export function MessageList({
                           align={m.is_mine ? "end" : "start"}
                           interactive={!closed}
                           className={cn(
-                            participants && !m.is_mine && "ml-10",
+                            participants && (m.is_mine ? "mr-10" : "ml-10"),
                           )}
                         />
                       )}
@@ -408,7 +406,7 @@ export function MessageList({
           <div className="flex items-end gap-2" aria-live="polite">
             {participants ? (
               <UserAvatar
-                src={participants.other.avatar_url}
+                src={mediaUrl(participants.other.avatar_url)}
                 name={participants.other.first_name}
                 size="sm"
               />
