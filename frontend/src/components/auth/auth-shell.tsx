@@ -11,16 +11,16 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
   const tallForm = pathname === "/register";
 
   return (
-    <div className="auth-experience grid h-full min-h-0 grid-rows-[minmax(0,1fr)] overflow-hidden lg:grid-cols-2">
+    <div className="auth-experience grid h-full min-h-0 grid-rows-[minmax(0,1fr)] overflow-hidden lg:grid-cols-[minmax(0,42%)_minmax(0,1fr)]">
       <AuthHeroPanel />
 
       <div className="relative grid h-full min-h-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden">
-        <div className="pointer-events-none absolute inset-0 overflow-hidden lg:hidden" aria-hidden>
+        <div className="pointer-events-none absolute inset-0 overflow-hidden bg-[#0a0908] lg:hidden" aria-hidden>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/media/hero-poster.jpg"
             alt=""
-            className="h-full w-full object-cover"
+            className="h-full w-full object-contain object-center"
           />
           <div className="auth-mobile-scrim absolute inset-0" />
           <div className="auth-aurora-blob auth-aurora-blob-a left-1/4 top-0" />

@@ -12,13 +12,14 @@ const highlights = [
 
 export function AuthHeroPanel() {
   return (
-    <div className="relative hidden h-full min-h-0 flex-col justify-between overflow-hidden p-10 xl:p-14 lg:flex">
+    <div className="relative hidden h-full min-h-0 flex-col justify-between overflow-hidden bg-[#0a0908] p-10 xl:p-14 lg:flex">
       <div className="absolute inset-0">
+        {/* Portrait collage (≈9:16): contain so faces aren't cropped in the half-width panel. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/media/hero-poster.jpg"
           alt=""
-          className="h-full w-full object-cover"
+          className="h-full w-full object-contain object-center"
         />
         <div className="auth-hero-overlay absolute inset-0" />
         <div className="auth-aurora-blob auth-aurora-blob-a -left-20 top-1/4" />

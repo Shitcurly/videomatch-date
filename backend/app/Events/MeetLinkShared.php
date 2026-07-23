@@ -44,7 +44,9 @@ class MeetLinkShared implements ShouldBroadcast
             'expires_at' => $this->meetLink->expires_at?->toIso8601String(),
             'created_by_user_id' => $this->meetLink->created_by_user_id,
             'creator_name' => $this->creatorName,
-            'message' => "{$this->creatorName} started a private video call.",
+            'message' => ($this->meetLink->provider ?? 'google') === 'daily'
+                ? "{$this->creatorName} started a private video call."
+                : "{$this->creatorName} shared a Google Meet link.",
         ];
     }
 }

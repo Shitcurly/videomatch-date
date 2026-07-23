@@ -540,7 +540,12 @@ export const api = {
     request<{ data: MeetLink[] }>(`/api/v1/conversations/${conversationId}/meet-links`),
   createMeetLink: (
     conversationId: number,
-    payload: { expires_in_minutes?: number },
+    payload: {
+      url?: string;
+      meeting_code?: string;
+      expires_in_minutes?: number;
+      notify_message?: string;
+    },
   ) =>
     request<{ data: MeetLink; chat_message: Message }>(
       `/api/v1/conversations/${conversationId}/meet-links`,

@@ -8,7 +8,6 @@ import {
   CarouselSlide,
 } from "@/components/ui/carousel";
 import type { ThemedEvent } from "@/lib/api";
-import { cn } from "@/lib/utils";
 
 const SLIDE_WIDTH =
   "w-[min(88vw,22rem)] sm:w-[min(44vw,22rem)] lg:w-[min(32vw,22rem)]";
@@ -54,7 +53,9 @@ export function ThemedEventCarousel({
     if (loading) {
       return Array.from({ length: skeletonCount }, (_, i) => (
         <CarouselSlide key={`sk-${i}`} gap={20} className={SLIDE_WIDTH}>
-          <ThemedEventCardSkeleton />
+          <div className="flex min-h-0 flex-1 flex-col">
+            <ThemedEventCardSkeleton />
+          </div>
         </CarouselSlide>
       ));
     }
@@ -64,7 +65,9 @@ export function ThemedEventCarousel({
         gap={20}
         className={SLIDE_WIDTH}
       >
-        <ThemedEventCard themedEvent={themedEvent} elevated />
+        <div className="flex min-h-0 flex-1 flex-col">
+          <ThemedEventCard themedEvent={themedEvent} elevated />
+        </div>
       </CarouselSlide>
     ));
   }, [loading, displayEvents, skeletonCount]);

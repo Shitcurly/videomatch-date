@@ -11,19 +11,18 @@ use App\Models\Conversation;
 use App\Models\MeetLink;
 use App\Models\Message;
 use App\Services\DailyVideoService;
+use App\Services\GoogleMeetService;
 use App\Services\InAppNotificationService;
 use App\Services\SafetyService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Str;
-use Throwable;
+use InvalidArgumentException;
 
 class MeetLinkController extends Controller
 {
     public function __construct(
+        private GoogleMeetService $googleMeet,
         private DailyVideoService $daily,
         private InAppNotificationService $notifications,
         private SafetyService $safety,
@@ -61,110 +60,81 @@ class MeetLinkController extends Controller
         $this->ensureRateLimit($user->id);
 
         $data = $request->validate([
+            'url' => ['required_without:meeting_code', 'nullable', 'string', 'max:512'],
+            'meeting_code' => ['required_without:url', 'nullable', 'string', 'max:32'],
             'expires_in_minutes' => ['nullable', 'integer', 'min:15', 'max:10080'],
+            'notify_message' => ['nullable', 'string', 'max:500'],
         ]);
 
-        if (! $this->daily->isConfigured()) {
-            return response()->json([
-                'message' => 'Video calling is not configured.',
-            ], 503);
-        }
+        $activeCount = MeetLink::query()
+            ->where('conversation_id', $conversation->id)
+            ->active()
+            ->count();
 
-        $lock = Cache::lock('conversation-video-call:'.$conversation->id, 20);
-        if (! $lock->get()) {
+        if ($activeCount >= 3) {
             return response()->json([
-                'message' => 'A video call is already being created. Please wait.',
-            ], 409);
+                'message' => 'This conversation already has the maximum number of active Meet links. Revoke one first.',
+            ], 422);
         }
 
         try {
-            $activeCount = MeetLink::query()
-                ->where('conversation_id', $conversation->id)
-                ->where('provider', 'daily')
-                ->active()
-                ->count();
-
-            if ($activeCount >= 1) {
-                return response()->json([
-                    'message' => 'This conversation already has an active video call.',
-                ], 422);
-            }
-
-            $expiresAt = isset($data['expires_in_minutes'])
-                ? now()->addMinutes((int) $data['expires_in_minutes'])
-                : now()->addHours((int) config('videomatch.meet_link_default_ttl_hours', 24));
-
-            $requestedRoomName = 'videomatch-chat-'.$conversation->id.'-'.Str::lower(Str::random(8));
-            $room = $this->daily->createConversationRoom($requestedRoomName, $expiresAt);
-
-            if (! $room || empty($room['url'])) {
-                return response()->json([
-                    'message' => 'Could not create the private video room. Please try again.',
-                ], 502);
-            }
-
-            $creatorName = $user->first_name ?? $user->name;
-            $body = "{$creatorName} started a private video call.";
-
-            try {
-                [$meetLink, $message] = DB::transaction(function () use (
-                    $conversation,
-                    $user,
-                    $room,
-                    $requestedRoomName,
-                    $expiresAt,
-                    $body,
-                ): array {
-                    $meetLink = MeetLink::create([
-                        'conversation_id' => $conversation->id,
-                        'created_by_user_id' => $user->id,
-                        'provider' => 'daily',
-                        'room_name' => $room['name'] ?? $requestedRoomName,
-                        'url' => $room['url'],
-                        'meeting_code' => null,
-                        'expires_at' => $expiresAt,
-                    ]);
-
-                    $message = Message::create([
-                        'conversation_id' => $conversation->id,
-                        'user_id' => $user->id,
-                        'body' => $body,
-                        'type' => 'meet_link',
-                        'meet_link_id' => $meetLink->id,
-                    ]);
-
-                    $conversation->update(['last_message_at' => now()]);
-
-                    return [$meetLink, $message];
-                });
-            } catch (Throwable $exception) {
-                $this->daily->deleteRoom($room['name'] ?? $requestedRoomName);
-                throw $exception;
-            }
-
-            $message->load('meetLink');
-            broadcast(new MessageSent($message, $recipientId));
-            broadcast(new MeetLinkShared($meetLink, $recipientId, $creatorName));
-
-            $this->notifications->sendToId(
-                $recipientId,
-                'meet_link',
-                'Video call',
-                $body,
-                "/messages/{$conversation->id}",
-                ['conversation_id' => $conversation->id, 'meet_link_id' => $meetLink->id],
-            );
-
-            return response()->json([
-                'message' => 'Private video call created.',
-                'data' => new MeetLinkResource($meetLink),
-                'chat_message' => new MessageResource($message),
-            ], 201);
-        } finally {
-            $lock->release();
+            $parsed = isset($data['meeting_code'])
+                ? $this->googleMeet->urlFromCode($data['meeting_code'])
+                : $this->googleMeet->parseMeetUrl($data['url']);
+        } catch (InvalidArgumentException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
         }
+
+        $expiresAt = isset($data['expires_in_minutes'])
+            ? now()->addMinutes((int) $data['expires_in_minutes'])
+            : now()->addHours((int) config('videomatch.meet_link_default_ttl_hours', 24));
+
+        $meetLink = MeetLink::create([
+            'conversation_id' => $conversation->id,
+            'created_by_user_id' => $user->id,
+            'provider' => 'google',
+            'room_name' => null,
+            'url' => $parsed['url'],
+            'meeting_code' => $parsed['meeting_code'],
+            'expires_at' => $expiresAt,
+        ]);
+
+        $creatorName = $user->first_name ?? $user->name;
+        $body = $data['notify_message'] ?? "{$creatorName} shared a Google Meet link for your video chat.";
+
+        $message = Message::create([
+            'conversation_id' => $conversation->id,
+            'user_id' => $user->id,
+            'body' => $this->googleMeet->sanitizeMessageBody($body),
+            'type' => 'meet_link',
+            'meet_link_id' => $meetLink->id,
+        ]);
+
+        $conversation->update(['last_message_at' => now()]);
+
+        $message->load('meetLink');
+        broadcast(new MessageSent($message, $recipientId));
+        broadcast(new MeetLinkShared($meetLink, $recipientId, $creatorName));
+
+        $this->notifications->sendToId(
+            $recipientId,
+            'meet_link',
+            'Google Meet link',
+            $body,
+            "/messages/{$conversation->id}",
+            ['conversation_id' => $conversation->id, 'meet_link_id' => $meetLink->id],
+        );
+
+        return response()->json([
+            'message' => 'Google Meet link shared.',
+            'data' => new MeetLinkResource($meetLink),
+            'chat_message' => new MessageResource($message),
+        ], 201);
     }
 
+    /**
+     * Join token for legacy Daily 1:1 links only. New calls use Google Meet URLs.
+     */
     public function join(Request $request, int $conversationId, int $linkId): JsonResponse
     {
         $user = $request->user();
@@ -185,7 +155,9 @@ class MeetLinkController extends Controller
             ->findOrFail($linkId);
 
         if (($meetLink->provider ?? 'google') !== 'daily' || ! $meetLink->room_name) {
-            return response()->json(['message' => 'This is not an embedded Daily video call.'], 422);
+            return response()->json([
+                'message' => 'Open the Google Meet link directly to join this call.',
+            ], 422);
         }
 
         $token = $this->daily->createMeetingToken(

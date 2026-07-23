@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useReducer } from "react";
 import type { Editor } from "@tiptap/react";
 import {
   Bold,
@@ -24,6 +25,19 @@ const BTN =
   "inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted transition-colors duration-150 hover:bg-accent-soft/50 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-40";
 
 export function FormattingToolbar({ editor, className }: FormattingToolbarProps) {
+  const [, rerender] = useReducer((n: number) => n + 1, 0);
+
+  useEffect(() => {
+    if (!editor) return;
+    const onUpdate = () => rerender();
+    editor.on("selectionUpdate", onUpdate);
+    editor.on("transaction", onUpdate);
+    return () => {
+      editor.off("selectionUpdate", onUpdate);
+      editor.off("transaction", onUpdate);
+    };
+  }, [editor]);
+
   if (!editor) return null;
 
   function setLink() {

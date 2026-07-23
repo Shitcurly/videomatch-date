@@ -96,8 +96,22 @@ export const RichTextEditor = forwardRef<
           "max-h-[8.5rem] min-h-[22px] w-full flex-1 overflow-y-auto bg-transparent px-0 py-0 text-sm leading-[22px] text-ink outline-none",
         "aria-label": "Message",
       },
-      handleKeyDown: (_view, event) => {
+      handleKeyDown: (view, event) => {
         if (event.key === "Enter" && !event.shiftKey) {
+          // Lists / code blocks / quotes need Enter for structure — don't send.
+          const { $from } = view.state.selection;
+          for (let depth = $from.depth; depth > 0; depth -= 1) {
+            const name = $from.node(depth).type.name;
+            if (
+              name === "bulletList" ||
+              name === "orderedList" ||
+              name === "listItem" ||
+              name === "codeBlock" ||
+              name === "blockquote"
+            ) {
+              return false;
+            }
+          }
           event.preventDefault();
           onSubmit?.();
           return true;
@@ -109,7 +123,11 @@ export const RichTextEditor = forwardRef<
       const raw = ed.getHTML();
       const html = sanitizeChatHtml(raw);
       const plain = htmlToPlainText(html);
-      onChangeHtml(isEffectivelyEmptyHtml(html) ? "" : html, plain);
+      // Keep empty lists/code blocks in editor state — clearing them to "" makes
+      // the controlled sync wipe the node immediately after toggle.
+      const nextHtml =
+        isEffectivelyEmptyHtml(html) && !htmlHasFormatting(html) ? "" : html;
+      onChangeHtml(nextHtml, plain);
       onTyping?.();
     },
   });
@@ -145,7 +163,27 @@ export const RichTextEditor = forwardRef<
   return (
     <div className={cn("flex min-w-0 flex-1 flex-col", className)}>
       {showToolbar && <FormattingToolbar editor={editor} />}
-      <div className="px-3 py-2.5 [&_.tiptap]:outline-none [&_.tiptap_p]:my-0 [&_.tiptap_p.is-editor-empty:first-child::before]:pointer-events-none [&_.tiptap_p.is-editor-empty:first-child::before]:float-left [&_.tiptap_p.is-editor-empty:first-child::before]:h-0 [&_.tiptap_p.is-editor-empty:first-child::before]:text-ink-muted [&_.tiptap_p.is-editor-empty:first-child::before]:content-[attr(data-placeholder)]">
+      <div
+        className={cn(
+          "px-3 py-2.5 [&_.tiptap]:outline-none",
+          "[&_.tiptap_p]:my-0",
+          "[&_.tiptap_p.is-editor-empty:first-child::before]:pointer-events-none",
+          "[&_.tiptap_p.is-editor-empty:first-child::before]:float-left",
+          "[&_.tiptap_p.is-editor-empty:first-child::before]:h-0",
+          "[&_.tiptap_p.is-editor-empty:first-child::before]:text-ink-muted",
+          "[&_.tiptap_p.is-editor-empty:first-child::before]:content-[attr(data-placeholder)]",
+          "[&_.tiptap_ul]:my-1 [&_.tiptap_ul]:list-disc [&_.tiptap_ul]:pl-5",
+          "[&_.tiptap_ol]:my-1 [&_.tiptap_ol]:list-decimal [&_.tiptap_ol]:pl-5",
+          "[&_.tiptap_li]:my-0.5 [&_.tiptap_li_p]:my-0",
+          "[&_.tiptap_pre]:my-1.5 [&_.tiptap_pre]:overflow-x-auto [&_.tiptap_pre]:rounded-lg",
+          "[&_.tiptap_pre]:bg-ink/5 [&_.tiptap_pre]:px-2.5 [&_.tiptap_pre]:py-2",
+          "[&_.tiptap_pre_code]:bg-transparent [&_.tiptap_pre_code]:p-0 [&_.tiptap_pre_code]:text-[0.8125rem]",
+          "[&_.tiptap_code]:rounded [&_.tiptap_code]:bg-ink/10 [&_.tiptap_code]:px-1 [&_.tiptap_code]:py-0.5",
+          "[&_.tiptap_code]:font-mono [&_.tiptap_code]:text-[0.8125rem]",
+          "[&_.tiptap_blockquote]:my-1 [&_.tiptap_blockquote]:border-l-2 [&_.tiptap_blockquote]:border-accent",
+          "[&_.tiptap_blockquote]:pl-3 [&_.tiptap_blockquote]:text-ink-muted",
+        )}
+      >
         <EditorContent editor={editor} />
       </div>
     </div>

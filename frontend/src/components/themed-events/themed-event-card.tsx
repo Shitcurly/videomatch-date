@@ -22,7 +22,7 @@ export function ThemedEventCard({
   return (
     <GlassPanel
       className={cn(
-        "flex flex-col overflow-hidden p-0 transition-all duration-500 ease-[var(--ease-premium)]",
+        "flex h-full flex-col overflow-hidden p-0 transition-all duration-500 ease-[var(--ease-premium)]",
         "hover:shadow-[var(--shadow-lift)]",
         elevated && "hover:-translate-y-1 motion-reduce:hover:translate-y-0",
       )}
@@ -36,15 +36,15 @@ export function ThemedEventCard({
 
       <div className="flex flex-1 flex-col gap-3 p-4 sm:p-5">
         <div className="space-y-1.5">
-          <h3 className="line-clamp-2 font-display text-lg leading-snug text-ink">
+          <h3 className="line-clamp-2 min-h-[2.5rem] font-display text-lg leading-snug text-ink">
             {themedEvent.title}
           </h3>
-          <p className="line-clamp-2 text-sm leading-relaxed text-ink-muted">
+          <p className="line-clamp-2 min-h-[2.625rem] text-sm leading-relaxed text-ink-muted">
             {description}
           </p>
         </div>
 
-        <div className="space-y-1 text-sm text-ink-muted">
+        <div className="mt-auto space-y-1 text-sm text-ink-muted">
           <p className="flex items-center gap-2">
             <Calendar size={14} className="shrink-0 text-accent" aria-hidden />
             <span className="line-clamp-1">{themedEvent.schedule_label}</span>
@@ -59,7 +59,7 @@ export function ThemedEventCard({
 
         <Link
           href={`/themed-events/${themedEvent.slug}`}
-          className="mt-auto block pt-1"
+          className="block pt-1"
         >
           <Button size="sm" variant="secondary" className="w-full">
             Reserve seat
