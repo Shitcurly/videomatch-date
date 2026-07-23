@@ -28,6 +28,7 @@ return [
     'require_email_verification' => (bool) env('REQUIRE_EMAIL_VERIFICATION', false),
 
     // Minutes after sending that a user may edit their own text message.
-    'message_edit_window_minutes' => (int) env('MESSAGE_EDIT_WINDOW_MINUTES', 15),
+    // 0 = no time limit (edit stays available).
+    'message_edit_window_minutes' => (int) env('MESSAGE_EDIT_WINDOW_MINUTES', 0),
 
 ];

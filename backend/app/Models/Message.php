@@ -57,7 +57,12 @@ class Message extends Model
             return false;
         }
 
-        $window = (int) config('videomatch.message_edit_window_minutes', 15);
+        $window = (int) config('videomatch.message_edit_window_minutes', 0);
+
+        // 0 (or negative) = no time limit — own text/rich_text messages stay editable.
+        if ($window <= 0) {
+            return true;
+        }
 
         return $this->created_at->gte(now()->subMinutes($window));
     }

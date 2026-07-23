@@ -345,6 +345,7 @@ export function MessageList({
                         {editingMessageId === m.id ? (
                           <MessageEditForm
                             initialBody={m.body}
+                            messageType={m.type}
                             saving={savingEdit}
                             onSave={(body) => onSaveEdit?.(m.id, body)}
                             onCancel={() => onCancelEdit?.()}

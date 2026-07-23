@@ -210,6 +210,18 @@ export function MessageActionBar({
                     >
                       Copy text
                     </button>
+                    {canEditMessage(message) && onEdit && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMoreOpen(false);
+                          onEdit();
+                        }}
+                        className="block w-full px-3 py-2 text-left text-sm text-ink hover:bg-accent-soft/40"
+                      >
+                        Edit
+                      </button>
+                    )}
                     {canDeleteMessage(message) && onDelete && (
                       <button
                         type="button"
