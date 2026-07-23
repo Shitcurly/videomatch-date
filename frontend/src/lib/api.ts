@@ -224,6 +224,10 @@ export const api = {
       method: "DELETE",
       body: JSON.stringify({ endpoint }),
     }),
+  getPushConfig: () =>
+    request<{ enabled: boolean; public_key: string | null }>(
+      "/api/v1/push/config",
+    ),
   resendVerificationEmail: () =>
     request<{ message: string }>("/api/v1/auth/email/verification-notification", {
       method: "POST",

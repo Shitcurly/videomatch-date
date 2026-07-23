@@ -138,6 +138,7 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/support/tickets', [SupportTicketController::class, 'index']);
         Route::get('/support/tickets/{id}', [SupportTicketController::class, 'show']);
 
+        Route::get('/push/config', [PushSubscriptionController::class, 'config']);
         Route::post('/push/subscribe', [PushSubscriptionController::class, 'store']);
         Route::delete('/push/subscribe', [PushSubscriptionController::class, 'destroy']);
 

@@ -35,4 +35,15 @@ class PushSubscriptionController extends Controller
 
         return response()->json(['message' => 'Push subscription removed.']);
     }
+
+    /** Public VAPID key for the browser PushManager (safe to expose). */
+    public function config(): JsonResponse
+    {
+        $publicKey = (string) config('webpush.vapid.public_key', '');
+
+        return response()->json([
+            'enabled' => $publicKey !== '',
+            'public_key' => $publicKey !== '' ? $publicKey : null,
+        ]);
+    }
 }

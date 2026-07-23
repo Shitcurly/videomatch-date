@@ -34,11 +34,12 @@ class WebPushAlert extends Notification implements ShouldQueue
     public function toWebPush(object $notifiable, Notification $notification): WebPushMessage
     {
         $frontend = rtrim((string) config('videomatch.frontend_url'), '/');
+        $icon = $frontend.'/icon-192.png';
 
         return (new WebPushMessage)
             ->title($this->title)
-            ->icon('/icon-192.png')
-            ->badge('/icon-192.png')
+            ->icon($icon)
+            ->badge($icon)
             ->body($this->body)
             ->tag($this->type)
             ->data([

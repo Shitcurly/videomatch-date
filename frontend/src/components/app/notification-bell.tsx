@@ -8,8 +8,8 @@ import { Bell, BellRing, CheckCheck, X } from "lucide-react";
 import { useNotifications } from "@/providers/notification-provider";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import {
+  notificationApiSupported,
   pushState,
-  pushSupported,
   subscribeToPush,
   type PushState,
 } from "@/lib/push";
@@ -239,7 +239,7 @@ function PushOptIn() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    setState(pushSupported() ? pushState() : "unsupported");
+    setState(notificationApiSupported() ? pushState() : "unsupported");
   }, []);
 
   if (state === null || state === "unsupported" || state === "granted") {
@@ -258,8 +258,10 @@ function PushOptIn() {
 
   if (state === "denied") {
     return (
-      <p className="border-b border-accent-soft/60 px-4 py-2.5 text-[11px] text-ink-muted">
-        Browser notifications are blocked. Enable them in your browser settings.
+      <p className="border-b border-accent-soft/60 px-4 py-2.5 text-[11px] leading-relaxed text-ink-muted">
+        System notifications are blocked. Allow them in your browser site
+        settings so you can see new messages when you&apos;re in another tab or
+        app.
       </p>
     );
   }
@@ -269,10 +271,18 @@ function PushOptIn() {
       type="button"
       onClick={() => void enable()}
       disabled={busy}
-      className="flex w-full items-center gap-2 border-b border-accent-soft/60 px-4 py-2.5 text-left text-xs font-medium text-accent hover:bg-accent-soft/20 disabled:opacity-60"
+      className="flex w-full items-start gap-2.5 border-b border-accent-soft/60 px-4 py-3 text-left hover:bg-accent-soft/20 disabled:opacity-60"
     >
-      <BellRing size={14} />
-      {busy ? "Enabling…" : "Enable browser notifications"}
+      <BellRing size={15} className="mt-0.5 shrink-0 text-accent" aria-hidden />
+      <span className="min-w-0">
+        <span className="block text-xs font-semibold text-accent">
+          {busy ? "Enabling…" : "Enable system notifications"}
+        </span>
+        <span className="mt-0.5 block text-[11px] font-normal leading-relaxed text-ink-muted">
+          Get alerts for messages and matches even when you&apos;re on another
+          page or app.
+        </span>
+      </span>
     </button>
   );
 }

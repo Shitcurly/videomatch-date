@@ -17,6 +17,7 @@ import {
   type InboxNotification,
   type ToastNotification,
 } from "@/lib/notifications";
+import { showSystemNotification } from "@/lib/push";
 
 type NotificationContextValue = {
   inbox: InboxNotification[];
@@ -103,6 +104,7 @@ export function NotificationProvider({
         setUnreadCount((c) => c + 1);
       }
       pushToast(notification);
+      void showSystemNotification(notification);
     },
     [pushToast],
   );

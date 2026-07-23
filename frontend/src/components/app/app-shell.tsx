@@ -21,7 +21,7 @@ import { NotificationToasts } from "@/components/app/notification-toasts";
 import { NotificationProvider } from "@/providers/notification-provider";
 import { EmailVerificationBanner } from "@/components/app/email-verification-banner";
 import { AppTodayEventsBar } from "@/components/app/app-today-events-bar";
-import { registerServiceWorker } from "@/lib/push";
+import { registerServiceWorker, subscribeToPush } from "@/lib/push";
 import { ChatRealtimeProvider } from "@/providers/chat-realtime-provider";
 import { PresenceProvider } from "@/providers/presence-provider";
 import { SessionProvider, useSession } from "@/providers/session-provider";
@@ -31,6 +31,7 @@ import { disconnectEcho, getEcho, refreshEchoAuth } from "@/lib/echo";
 import { flushPendingListeners } from "@/lib/echo-subscriptions";
 import { useInboxSearchHotkey } from "@/hooks/use-inbox-search-hotkey";
 import { cn } from "@/lib/utils";
+import { useRouter } from "next/navigation";
 
 // Lets a shell mounted higher in the tree (e.g. the (app) layout) advertise
 // itself so any nested <AppShell> a page renders becomes a transparent
@@ -100,6 +101,7 @@ function AppShellChrome({
 }) {
   const { userId } = useSession();
   const pathname = usePathname();
+  const router = useRouter();
   const messageUnread = useUnreadMessageCount();
   const [menuOpen, setMenuOpen] = useState(false);
   const hideBottomNav = useHideMobileBottomNav();
@@ -110,6 +112,38 @@ function AppShellChrome({
   useEffect(() => {
     void registerServiceWorker();
   }, []);
+
+  // Keep Web Push subscribed when the user already allowed notifications.
+  useEffect(() => {
+    if (!userId || !isAuthenticated()) return;
+    if (typeof Notification === "undefined") return;
+    if (Notification.permission !== "granted") return;
+    void subscribeToPush();
+  }, [userId]);
+
+  // Service worker click fallback when Client.navigate isn't available.
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+
+    function onSwMessage(event: MessageEvent) {
+      const data = event.data as { type?: string; url?: string } | undefined;
+      if (data?.type !== "notification-click" || !data.url) return;
+      try {
+        const target = new URL(data.url, window.location.origin);
+        if (target.origin === window.location.origin) {
+          router.push(`${target.pathname}${target.search}${target.hash}`);
+        } else {
+          window.location.assign(target.href);
+        }
+      } catch {
+        window.location.assign(data.url);
+      }
+    }
+
+    navigator.serviceWorker.addEventListener("message", onSwMessage);
+    return () =>
+      navigator.serviceWorker.removeEventListener("message", onSwMessage);
+  }, [router]);
 
   useEffect(() => {
     if (userId && isAuthenticated()) {
