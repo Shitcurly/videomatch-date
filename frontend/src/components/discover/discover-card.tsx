@@ -99,10 +99,10 @@ export function DiscoverCard({
                   autoPlay
                   playsInline
                   onEnded={() => setIntroComplete(true)}
-                  className="h-full w-full object-cover"
+                  className="absolute inset-0 h-full w-full object-cover"
                 />
               ) : reelPlaying && externalReel ? (
-                <div className="flex h-full min-h-[7rem] flex-col items-center justify-center gap-3 p-4 text-center sm:min-h-[140px] sm:p-6">
+                <div className="absolute inset-0 flex min-h-[7rem] flex-col items-center justify-center gap-3 p-4 text-center sm:min-h-[140px] sm:p-6">
                   <p className="text-sm text-ink-muted">
                     Opens their hosted intro in a new tab.
                   </p>
@@ -120,7 +120,7 @@ export function DiscoverCard({
                 <button
                   type="button"
                   onClick={() => setReelPlaying(true)}
-                  className="group flex h-full min-h-[7rem] w-full flex-col items-center justify-center gap-2 p-4 transition-colors hover:bg-ink/[0.03] sm:min-h-[140px]"
+                  className="group absolute inset-0 flex min-h-[7rem] w-full flex-col items-center justify-center gap-2 p-4 transition-colors hover:bg-ink/[0.03] sm:min-h-[140px]"
                   aria-label={`Play ${profile.first_name}'s intro reel`}
                 >
                   <span className="flex h-11 w-11 items-center justify-center rounded-full bg-surface/95 shadow-[var(--shadow-soft)] ring-1 ring-accent-soft transition-transform group-hover:scale-105">

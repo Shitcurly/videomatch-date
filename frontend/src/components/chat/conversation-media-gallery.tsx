@@ -71,7 +71,7 @@ export function ConversationMediaGallery({
                   alt={m.attachment?.name ?? "Shared photo"}
                   loading="lazy"
                   decoding="async"
-                  className="h-full w-full object-cover transition-transform group-hover:scale-105"
+                  className="absolute inset-0 h-full w-full object-cover transition-transform group-hover:scale-105"
                 />
                 <span className="absolute bottom-1 right-1 rounded bg-surface/80 px-1 text-[10px] text-ink-muted">
                   {formatMessageTime(m.created_at)}

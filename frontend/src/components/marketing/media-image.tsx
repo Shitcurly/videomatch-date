@@ -38,11 +38,13 @@ export function MediaImage({
 
   return (
     <div className={cn(aspect, "relative overflow-hidden rounded-2xl bg-surface-tint", className)}>
+      {/* Absolute fill: percentage height on in-flow imgs breaks inside flex-stretch
+          carousels (thin strip + empty aspect box after Embla reInit / reload). */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={src}
         alt={alt}
-        className="h-full w-full object-cover"
+        className="absolute inset-0 h-full w-full object-cover"
         loading="lazy"
         decoding="async"
         onError={() => setFailed(true)}

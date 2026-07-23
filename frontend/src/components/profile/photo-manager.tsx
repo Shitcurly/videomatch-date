@@ -160,7 +160,7 @@ export function PhotoManager({ open, onToggle }: PhotoManagerProps) {
                     alt=""
                     loading="lazy"
                     decoding="async"
-                    className="h-full w-full object-cover"
+                    className="absolute inset-0 h-full w-full object-cover"
                   />
 
                   {p.is_primary && (

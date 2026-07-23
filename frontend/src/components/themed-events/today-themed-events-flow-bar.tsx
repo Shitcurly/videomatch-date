@@ -178,7 +178,7 @@ export function TodayThemedEventsFlowBar({
                         alt=""
                         loading="lazy"
                         decoding="async"
-                        className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                        className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105"
                       />
                     </span>
                     <span className="min-w-0 flex-1">

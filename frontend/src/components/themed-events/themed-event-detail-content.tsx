@@ -131,7 +131,7 @@ export function ThemedEventDetailContent({ slug }: { slug: string }) {
             <img
               src={imageSrc}
               alt=""
-              className="h-full w-full object-cover"
+              className="absolute inset-0 h-full w-full object-cover"
               loading="eager"
               decoding="async"
             />
