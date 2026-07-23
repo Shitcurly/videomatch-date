@@ -2,8 +2,10 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { InboxRowPin } from "@/components/chat/inbox-row-pin";
 import type { Conversation } from "@/lib/api";
+import { prefetchThread } from "@/lib/chat-thread-cache";
 import { formatChatTime } from "@/lib/chat-utils";
 import { messagePreview } from "@/lib/message-preview";
 import { cn } from "@/lib/utils";
@@ -23,9 +25,18 @@ export function ConversationInboxRow({
   typing,
   onTogglePin,
 }: ConversationInboxRowProps) {
+  const router = useRouter();
   const [offsetX, setOffsetX] = useState(0);
   const touchStartX = useRef(0);
   const swiping = useRef(false);
+  const prefetched = useRef(false);
+
+  function warmThread() {
+    if (prefetched.current) return;
+    prefetched.current = true;
+    router.prefetch(`/messages/${conversation.id}`);
+    prefetchThread(conversation.id);
+  }
 
   const previewPrefix =
     conversation.last_message?.user_id !== conversation.other_user.id ? "You: " : "";
@@ -95,6 +106,8 @@ export function ConversationInboxRow({
       >
         <Link
           href={`/messages/${conversation.id}`}
+          onPointerEnter={warmThread}
+          onFocus={warmThread}
           className={cn(
             "group/row block px-3 py-3 transition-colors",
             isActive ? "bg-accent-soft/70" : "hover:bg-accent-soft/35",

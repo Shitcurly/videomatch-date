@@ -1,4 +1,5 @@
 import type { Message } from "@/lib/api";
+import { api } from "@/lib/api";
 
 const CACHE_PREFIX = "vmatch:thread:";
 const CACHE_TTL_MS = 10 * 60 * 1000;
@@ -9,6 +10,8 @@ type ThreadCacheEntry = {
   hasMoreOlder: boolean;
   cachedAt: number;
 };
+
+const prefetchInFlight = new Set<number>();
 
 function cacheKey(conversationId: number): string {
   return `${CACHE_PREFIX}${conversationId}`;
@@ -59,4 +62,24 @@ export function writeThreadCache(
 export function clearThreadCache(conversationId: number): void {
   if (typeof window === "undefined") return;
   sessionStorage.removeItem(cacheKey(conversationId));
+}
+
+/** Warm the thread cache on inbox hover so open feels instant. */
+export function prefetchThread(conversationId: number): void {
+  if (typeof window === "undefined" || !conversationId) return;
+  if (readThreadCache(conversationId)) return;
+  if (prefetchInFlight.has(conversationId)) return;
+
+  prefetchInFlight.add(conversationId);
+  api
+    .getMessages(conversationId, { markRead: false, limit: 35 })
+    .then((r) => {
+      writeThreadCache(conversationId, r.data, r.meta?.has_more ?? false);
+    })
+    .catch(() => {
+      // Prefetch is best-effort.
+    })
+    .finally(() => {
+      prefetchInFlight.delete(conversationId);
+    });
 }

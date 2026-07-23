@@ -12,7 +12,7 @@ import { MessageList } from "@/components/chat/message-list";
 import { ThreadComposer } from "@/components/chat/thread-composer";
 import { ThreadHeaderSkeleton, ThreadSkeleton } from "@/components/chat/chat-skeletons";
 import { GlassPanel } from "@/components/ui/glass-panel";
-import { api, ApiError, type ConversationDetail, type Message } from "@/lib/api";
+import { api, ApiError, type Conversation, type ConversationDetail, type Message } from "@/lib/api";
 import {
   createOptimisticMessage,
   mergeThreadMessages,
@@ -45,6 +45,25 @@ import { cn } from "@/lib/utils";
 
 const INITIAL_THREAD_LIMIT = 35;
 
+/** Instant header from inbox row while full conversation detail loads. */
+function seedDetailFromInbox(conversation: Conversation): ConversationDetail {
+  return {
+    ...conversation,
+    message_count: 0,
+    other_user: {
+      id: conversation.other_user.id,
+      first_name: conversation.other_user.first_name,
+      headline: conversation.other_user.headline,
+      bio: null,
+      avatar_url: conversation.other_user.avatar_url,
+      completion_percent: 0,
+      intro_reel: null,
+      reasons: [],
+    },
+    conversation_health: { label: "", tone: "cool" },
+  };
+}
+
 type MessagesThreadProps = {
   conversationId: number;
   showBackOnMobile?: boolean;
@@ -55,7 +74,7 @@ export function MessagesThread({
   showBackOnMobile = true,
 }: MessagesThreadProps) {
   const { userId: currentUserId, user } = useSession();
-  const { clearUnread } = useMessagesInbox();
+  const { conversations, clearUnread } = useMessagesInbox();
   const { focusMode, toggleFocusMode } = useChatFocus();
   const [messages, setMessages] = useState<ClientMessage[]>([]);
   const [detail, setDetail] = useState<ConversationDetail | null>(null);
@@ -342,9 +361,13 @@ export function MessagesThread({
     }
   }
 
-  const loadThreadInitial = useCallback((hasCached = false) => {
+  const loadThreadInitial = useCallback((opts?: { hasCachedMessages?: boolean; hasSeedDetail?: boolean }) => {
     const generation = ++loadGenerationRef.current;
-    if (!hasCached) {
+    const hasCachedMessages = opts?.hasCachedMessages ?? false;
+    const hasSeedDetail = opts?.hasSeedDetail ?? false;
+
+    // Only block the message list when we have nothing to show yet.
+    if (!hasCachedMessages) {
       setLoadingMessages(true);
     }
     api
@@ -381,12 +404,25 @@ export function MessagesThread({
         }
       });
 
-    setLoadingDetail(true);
+    if (!hasSeedDetail) {
+      setLoadingDetail(true);
+    }
     api
       .getConversation(conversationId)
-      .then((r) => setDetail(r.data))
-      .catch(() => setError("Could not load conversation"))
-      .finally(() => setLoadingDetail(false));
+      .then((r) => {
+        if (generation !== loadGenerationRef.current) return;
+        setDetail(r.data);
+      })
+      .catch(() => {
+        if (generation === loadGenerationRef.current) {
+          setError("Could not load conversation");
+        }
+      })
+      .finally(() => {
+        if (generation === loadGenerationRef.current) {
+          setLoadingDetail(false);
+        }
+      });
   }, [conversationId, currentUserId, reconcileMessage, refreshBlockStatus]);
 
   const pollNewMessages = useCallback(() => {
@@ -479,8 +515,14 @@ export function MessagesThread({
     setVideoOpen(false);
     setContextRailOpen(false);
     setReplyingTo(null);
+    setBlockStatus(null);
     const savedDraft = getDraft(conversationId);
     setBody(savedDraft);
+
+    const inboxRow = conversations.find((c) => c.id === conversationId) ?? null;
+    const seeded = inboxRow ? seedDetailFromInbox(inboxRow) : null;
+    setDetail(seeded);
+    setLoadingDetail(!seeded);
 
     const cached = readThreadCache(conversationId);
     if (cached) {
@@ -503,11 +545,18 @@ export function MessagesThread({
       setLoadingMessages(true);
     }
 
-    loadThreadInitial(!!cached);
+    loadThreadInitial({
+      hasCachedMessages: !!cached,
+      hasSeedDetail: !!seeded,
+    });
 
     api.markConversationRead(conversationId).catch(() => {});
     clearUnread(conversationId);
-  }, [conversationId, loadThreadInitial, clearUnread, reconcileMessage]);
+    // Intentionally omit `conversations` — seed once per conversation open from
+    // the inbox snapshot available at switch time; live inbox updates shouldn't
+    // remount the thread.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conversationId, loadThreadInitial, clearUnread, reconcileMessage, currentUserId]);
 
   useEffect(() => {
     debouncedSaveDraft(conversationId, body);
@@ -808,10 +857,18 @@ export function MessagesThread({
         )}
 
         <GlassPanel className="relative mt-2 flex min-h-0 flex-1 flex-col overflow-hidden sm:mt-3">
-          {loadingMessages ? (
+          {loadingMessages && messages.length === 0 ? (
             <ThreadSkeleton />
           ) : (
             <>
+              {loadingMessages && messages.length > 0 && (
+                <div
+                  className="pointer-events-none absolute inset-x-0 top-0 z-10 h-0.5 overflow-hidden bg-accent-soft/30"
+                  aria-hidden
+                >
+                  <div className="h-full w-1/3 animate-pulse bg-accent" />
+                </div>
+              )}
               {messages.length === 0 && (
                 <div className="pointer-events-none absolute inset-x-0 top-16 z-0 flex flex-col items-center gap-2 px-6 text-center sm:top-20">
                   <p className="font-display text-lg text-ink">

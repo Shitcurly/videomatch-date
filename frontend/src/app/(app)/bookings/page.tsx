@@ -70,7 +70,7 @@ function BookingsContent() {
       )}
 
       {hasAny && (
-        <div className="mt-10 space-y-10">
+        <div className="mt-10 space-y-10 pb-2 md:pb-0">
           <section>
             <div className="flex items-baseline justify-between gap-4">
               <h2 className="font-display text-xl text-ink">Upcoming</h2>

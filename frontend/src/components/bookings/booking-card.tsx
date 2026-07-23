@@ -143,15 +143,21 @@ export function BookingCard({ booking }: { booking: Booking }) {
           </div>
         </div>
 
-        <div className="flex shrink-0 gap-2 max-sm:pl-[3.75rem]">
+        <div className="flex w-full min-w-0 shrink-0 flex-col gap-2 max-sm:pl-[3.75rem] sm:w-auto sm:flex-row sm:items-center">
           {isPending && (
             <>
-              <Button size="sm" disabled={busy} onClick={() => void completePayment()}>
+              <Button
+                size="sm"
+                className="w-full whitespace-nowrap sm:w-auto"
+                disabled={busy}
+                onClick={() => void completePayment()}
+              >
                 {busy ? "Starting…" : "Complete payment"}
               </Button>
               <Button
                 size="sm"
                 variant="secondary"
+                className="w-full whitespace-nowrap sm:w-auto"
                 disabled={busy}
                 onClick={() => void cancelPending()}
               >
@@ -161,14 +167,31 @@ export function BookingCard({ booking }: { booking: Booking }) {
           )}
           {canEnter && (
             <>
-              <Link href={`/themed-event-room/${booking.occurrence!.id}`}>
-                <Button size="sm" variant={ended ? "secondary" : "primary"}>
-                  {ended ? "View themed event room" : "Enter themed event room"}
+              <Link
+                href={`/themed-event-room/${booking.occurrence!.id}`}
+                className="min-w-0 sm:flex-none"
+              >
+                <Button
+                  size="sm"
+                  variant={ended ? "secondary" : "primary"}
+                  className="w-full whitespace-nowrap sm:w-auto"
+                >
+                  <span className="sm:hidden">{ended ? "View room" : "Enter room"}</span>
+                  <span className="hidden sm:inline">
+                    {ended ? "View themed event room" : "Enter themed event room"}
+                  </span>
                 </Button>
               </Link>
               {booking.themed_event && (
-                <Link href={`/themed-events/${booking.themed_event.slug}`}>
-                  <Button variant="secondary" size="sm">
+                <Link
+                  href={`/themed-events/${booking.themed_event.slug}`}
+                  className="min-w-0 sm:flex-none"
+                >
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="w-full whitespace-nowrap sm:w-auto"
+                  >
                     Details
                   </Button>
                 </Link>

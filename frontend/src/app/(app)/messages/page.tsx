@@ -8,6 +8,7 @@ import { GlassPanel } from "@/components/ui/glass-panel";
 import { Button } from "@/components/ui/button";
 import { useMessagesInbox } from "@/providers/messages-context";
 import { focusInboxSearch } from "@/lib/inbox-search";
+import { prefetchThread } from "@/lib/chat-thread-cache";
 
 /**
  * Preserves prior desktop workflow: auto-open first unread/open conversation.
@@ -27,6 +28,8 @@ export default function MessagesPage() {
       conversations[0];
 
     if (target) {
+      prefetchThread(target.id);
+      router.prefetch(`/messages/${target.id}`);
       router.replace(`/messages/${target.id}`);
     }
   }, [loading, conversations, router]);
