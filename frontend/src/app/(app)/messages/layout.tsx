@@ -27,7 +27,7 @@ function MessagesLayoutInner({ children }: { children: React.ReactNode }) {
         "mx-auto w-full max-w-7xl",
         "max-lg:flex max-lg:min-h-0 max-lg:flex-1 max-lg:flex-col",
         isThread && "max-lg:overflow-hidden",
-        "lg:grid lg:h-[calc(100dvh-10rem)] lg:overflow-hidden",
+        "lg:grid lg:h-[calc(100dvh-10rem)] lg:min-h-0 lg:overflow-hidden",
         focusMode && isThread
           ? "lg:grid-cols-1"
           : "lg:grid-cols-[minmax(260px,300px)_minmax(0,1fr)]",
@@ -35,6 +35,7 @@ function MessagesLayoutInner({ children }: { children: React.ReactNode }) {
     >
       <MessagesInbox
         className={cn(
+          "min-w-0",
           isThread && "max-lg:hidden",
           focusMode && isThread && "lg:hidden",
         )}
@@ -44,8 +45,8 @@ function MessagesLayoutInner({ children }: { children: React.ReactNode }) {
           "min-w-0",
           focusMode ? "lg:px-2" : "lg:px-4 xl:px-6",
           isThread
-            ? "flex min-h-0 flex-1 flex-col overflow-hidden"
-            : "max-lg:hidden lg:block",
+            ? "flex h-full min-h-0 flex-1 flex-col overflow-hidden"
+            : "max-lg:hidden lg:block lg:h-full",
         )}
       >
         {children}

@@ -755,11 +755,11 @@ export function MessagesThread({
   return (
     <div
       className={cn(
-        "flex min-h-0 min-w-0 flex-1",
+        "flex h-full min-h-0 min-w-0 flex-1",
         contextRailOpen && !focusMode && "xl:gap-4",
       )}
     >
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         {loadingDetail && !detail ? (
           <ThreadHeaderSkeleton />
         ) : (
