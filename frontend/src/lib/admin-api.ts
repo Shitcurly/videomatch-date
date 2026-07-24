@@ -254,6 +254,9 @@ export type AdminThemedEventRow = {
   start_time: string;
   end_time: string;
   timezone: string;
+  state: string | null;
+  city: string | null;
+  postal_code: string | null;
   price_cents: number;
   price_formatted: string;
   capacity: number;
@@ -293,6 +296,9 @@ export type ThemedEventFormPayload = {
   start_time: string;
   end_time: string;
   timezone: string;
+  state?: string;
+  city?: string;
+  postal_code?: string;
   price_cents: number;
   capacity: number;
   is_active?: boolean;

@@ -32,7 +32,7 @@ function formatWhen(iso: string | null) {
   });
 }
 
-export function SupportForm() {
+export function SupportForm({ embedded = false }: { embedded?: boolean }) {
   const [tab, setTab] = useState<"new" | "history">("new");
   const [category, setCategory] = useState<string>("general");
   const [subject, setSubject] = useState("");
@@ -93,6 +93,34 @@ export function SupportForm() {
     }
   }
 
+  const formBody = (
+    <SupportFormBody
+      tab={tab}
+      setTab={setTab}
+      category={category}
+      setCategory={setCategory}
+      subject={subject}
+      setSubject={setSubject}
+      body={body}
+      setBody={setBody}
+      busy={busy}
+      error={error}
+      setError={setError}
+      ticketNumber={ticketNumber}
+      setTicketNumber={setTicketNumber}
+      tickets={tickets}
+      historyLoading={historyLoading}
+      selectedId={selectedId}
+      setSelectedId={setSelectedId}
+      selected={selected}
+      handleSubmit={handleSubmit}
+    />
+  );
+
+  if (embedded) {
+    return formBody;
+  }
+
   return (
     <GlassPanel className="mt-6 p-6 md:p-8">
       <div className="mb-5 flex items-start gap-3">
@@ -106,7 +134,54 @@ export function SupportForm() {
           </p>
         </div>
       </div>
+      {formBody}
+    </GlassPanel>
+  );
+}
 
+function SupportFormBody({
+  tab,
+  setTab,
+  category,
+  setCategory,
+  subject,
+  setSubject,
+  body,
+  setBody,
+  busy,
+  error,
+  setError,
+  ticketNumber,
+  setTicketNumber,
+  tickets,
+  historyLoading,
+  selectedId,
+  setSelectedId,
+  selected,
+  handleSubmit,
+}: {
+  tab: "new" | "history";
+  setTab: (t: "new" | "history") => void;
+  category: string;
+  setCategory: (v: string) => void;
+  subject: string;
+  setSubject: (v: string) => void;
+  body: string;
+  setBody: (v: string) => void;
+  busy: boolean;
+  error: string | null;
+  setError: (v: string | null) => void;
+  ticketNumber: string | null;
+  setTicketNumber: (v: string | null) => void;
+  tickets: SupportTicketSummary[];
+  historyLoading: boolean;
+  selectedId: number | null;
+  setSelectedId: (v: number | null) => void;
+  selected: SupportTicketDetail | null;
+  handleSubmit: (e: React.FormEvent) => void;
+}) {
+  return (
+    <>
       <div className="mb-5 flex gap-2 border-b border-accent-soft">
         {(["new", "history"] as const).map((key) => (
           <button
@@ -196,7 +271,7 @@ export function SupportForm() {
                 onChange={(e) => setBody(e.target.value)}
                 required
                 maxLength={5000}
-                rows={5}
+                rows={4}
                 placeholder="Describe what happened and how we can help"
                 className="mt-1.5 w-full resize-y rounded-xl border border-accent-soft bg-canvas px-3 py-2.5 text-sm outline-none focus:border-accent"
               />
@@ -204,7 +279,7 @@ export function SupportForm() {
 
             {error && <p className="text-sm text-danger">{error}</p>}
 
-            <Button type="submit" disabled={busy || !subject.trim() || !body.trim()}>
+            <Button type="submit" size="sm" disabled={busy || !subject.trim() || !body.trim()}>
               {busy ? "Submitting…" : "Submit ticket"}
             </Button>
           </form>
@@ -279,6 +354,6 @@ export function SupportForm() {
           {error && <p className="text-sm text-danger">{error}</p>}
         </div>
       )}
-    </GlassPanel>
+    </>
   );
 }

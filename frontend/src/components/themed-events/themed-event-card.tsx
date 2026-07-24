@@ -49,6 +49,14 @@ export function ThemedEventCard({
             <Calendar size={14} className="shrink-0 text-accent" aria-hidden />
             <span className="line-clamp-1">{themedEvent.schedule_label}</span>
           </p>
+          {(themedEvent.city || themedEvent.state || themedEvent.postal_code) && (
+            <p className="line-clamp-1 text-xs">
+              {[themedEvent.city, themedEvent.state, themedEvent.postal_code]
+                .filter(Boolean)
+                .join(", ")}
+              {themedEvent.timezone ? ` · ${themedEvent.timezone.replace(/_/g, " ")}` : ""}
+            </p>
+          )}
           <p className="flex items-center gap-2">
             <Ticket size={14} className="shrink-0 text-accent" aria-hidden />
             <span className="line-clamp-1">

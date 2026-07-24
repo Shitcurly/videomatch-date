@@ -80,6 +80,9 @@ class ThemedEventAdminController extends Controller
             'start_time' => ['required', 'date_format:H:i'],
             'end_time' => ['required', 'date_format:H:i', 'after:start_time'],
             'timezone' => ['required', 'string', 'max:64'],
+            'state' => ['nullable', 'string', 'max:64'],
+            'city' => ['nullable', 'string', 'max:128'],
+            'postal_code' => ['nullable', 'string', 'max:32'],
             'price_cents' => ['required', 'integer', 'min:0'],
             'capacity' => ['required', 'integer', 'min:1', 'max:500'],
             'is_active' => ['boolean'],
@@ -89,6 +92,9 @@ class ThemedEventAdminController extends Controller
         $data['start_time'] = $data['start_time'].':00';
         $data['end_time'] = $data['end_time'].':00';
         $data['is_active'] = $data['is_active'] ?? true;
+        $data['state'] = isset($data['state']) ? strtoupper(trim((string) $data['state'])) ?: null : null;
+        $data['city'] = isset($data['city']) ? trim((string) $data['city']) ?: null : null;
+        $data['postal_code'] = isset($data['postal_code']) ? trim((string) $data['postal_code']) ?: null : null;
 
         $themedEvent = ThemedEvent::create($data);
         $created = $this->occurrences->generateForThemedEvent($themedEvent, 10);
@@ -117,6 +123,9 @@ class ThemedEventAdminController extends Controller
             'start_time' => ['sometimes', 'date_format:H:i'],
             'end_time' => ['sometimes', 'date_format:H:i'],
             'timezone' => ['sometimes', 'string', 'max:64'],
+            'state' => ['nullable', 'string', 'max:64'],
+            'city' => ['nullable', 'string', 'max:128'],
+            'postal_code' => ['nullable', 'string', 'max:32'],
             'price_cents' => ['sometimes', 'integer', 'min:0'],
             'capacity' => ['sometimes', 'integer', 'min:1', 'max:500'],
             'is_active' => ['boolean'],
@@ -131,6 +140,21 @@ class ThemedEventAdminController extends Controller
             $data['end_time'] = strlen($data['end_time']) === 5
                 ? $data['end_time'].':00'
                 : $data['end_time'];
+        }
+        if (array_key_exists('state', $data)) {
+            $data['state'] = $data['state'] !== null && $data['state'] !== ''
+                ? strtoupper(trim((string) $data['state']))
+                : null;
+        }
+        if (array_key_exists('city', $data)) {
+            $data['city'] = $data['city'] !== null && trim((string) $data['city']) !== ''
+                ? trim((string) $data['city'])
+                : null;
+        }
+        if (array_key_exists('postal_code', $data)) {
+            $data['postal_code'] = $data['postal_code'] !== null && trim((string) $data['postal_code']) !== ''
+                ? trim((string) $data['postal_code'])
+                : null;
         }
 
         $themedEvent->update($data);

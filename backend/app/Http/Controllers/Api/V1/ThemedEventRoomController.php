@@ -14,6 +14,7 @@ use App\Services\InAppNotificationService;
 use App\Services\MatchService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class ThemedEventRoomController extends Controller
 {
@@ -220,6 +221,9 @@ class ThemedEventRoomController extends Controller
             'themed_event' => [
                 'title' => $occurrence->themedEvent->title,
                 'slug' => $occurrence->themedEvent->slug,
+                'image_url' => $occurrence->themedEvent->image_path
+                    ? Storage::disk('public')->url($occurrence->themedEvent->image_path)
+                    : null,
             ],
             'participants' => $participants,
             'your_interests' => $myInterestTargets->values(),

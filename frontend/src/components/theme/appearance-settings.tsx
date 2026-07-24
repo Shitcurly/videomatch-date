@@ -89,7 +89,17 @@ function resolvePreviewTheme(
   return option;
 }
 
-export function AppearanceSettings({ className }: { className?: string }) {
+export function AppearanceSettings({
+  className,
+  compact = false,
+  hideHeader = false,
+}: {
+  className?: string;
+  /** Denser theme picker for settings section panels. */
+  compact?: boolean;
+  /** Parent page already shows the section title. */
+  hideHeader?: boolean;
+}) {
   const { preference, resolved, setPreference } = useTheme();
   const groupRef = useRef<HTMLDivElement>(null);
 
@@ -110,27 +120,47 @@ export function AppearanceSettings({ className }: { className?: string }) {
   );
 
   return (
-    <section className={cn("space-y-6", className)} aria-labelledby="appearance-heading">
-      <div>
-        <h2 id="appearance-heading" className="font-display text-xl text-ink">
-          Appearance
-        </h2>
-        <p className="mt-1 text-sm text-ink-muted leading-relaxed">
-          Choose how VideoMatch looks. System follows your device; other themes stay
-          fixed until you change them.
-        </p>
-        <p className="mt-2 text-xs text-ink-muted">
+    <section
+      className={cn(compact ? "space-y-4" : "space-y-6", className)}
+      aria-labelledby={hideHeader ? undefined : "appearance-heading"}
+      aria-label={hideHeader ? "Appearance" : undefined}
+    >
+      {!hideHeader && (
+        <div>
+          <h2 id="appearance-heading" className="font-display text-xl text-ink">
+            Appearance
+          </h2>
+          <p className="mt-1 text-sm leading-relaxed text-ink-muted">
+            {compact
+              ? "Pick a look for VideoMatch on this device."
+              : "Choose how VideoMatch looks. System follows your device; other themes stay fixed until you change them."}
+          </p>
+          <p className="mt-2 text-xs text-ink-muted">
+            Active now:{" "}
+            <span className="font-medium text-ink">{formatResolvedLabel(resolved)}</span>
+            {preference === "system" ? " (from system)" : ""}
+          </p>
+        </div>
+      )}
+
+      {hideHeader && (
+        <p className="text-xs text-ink-muted">
           Active now:{" "}
           <span className="font-medium text-ink">{formatResolvedLabel(resolved)}</span>
           {preference === "system" ? " (from system)" : ""}
         </p>
-      </div>
+      )}
 
       <div
         ref={groupRef}
         role="radiogroup"
         aria-label="Color theme"
-        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5"
+        className={cn(
+          "grid gap-3",
+          compact
+            ? "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5"
+            : "gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5",
+        )}
       >
         {THEME_OPTIONS.map((option, index) => {
           const Icon = icons[option.value];
@@ -147,7 +177,8 @@ export function AppearanceSettings({ className }: { className?: string }) {
               onClick={() => setPreference(option.value)}
               onKeyDown={(e) => onKeyDown(e, index)}
               className={cn(
-                "relative flex flex-col rounded-2xl border p-4 text-left transition-[border-color,box-shadow,background-color] duration-300 ease-[var(--ease-premium)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas",
+                "relative flex flex-col rounded-2xl border text-left transition-[border-color,box-shadow,background-color] duration-300 ease-[var(--ease-premium)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas",
+                compact ? "p-3" : "p-4",
                 selected
                   ? "border-accent bg-surface shadow-[var(--shadow-lift)]"
                   : "border-accent-soft/80 bg-surface/60 hover:border-accent-soft hover:bg-surface/90",
@@ -165,25 +196,44 @@ export function AppearanceSettings({ className }: { className?: string }) {
               <div className="relative flex items-start justify-between gap-2">
                 <span
                   className={cn(
-                    "flex h-10 w-10 items-center justify-center rounded-xl transition-colors duration-300",
+                    "flex items-center justify-center rounded-xl transition-colors duration-300",
+                    compact ? "h-8 w-8" : "h-10 w-10",
                     selected ? "bg-accent/20 text-accent" : "bg-accent-soft/50 text-ink-muted",
                   )}
                 >
-                  <Icon size={20} strokeWidth={1.5} aria-hidden />
+                  <Icon size={compact ? 16 : 20} strokeWidth={1.5} aria-hidden />
                 </span>
                 {selected && (
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent text-[var(--accent-fg,#1a1614)]">
-                    <Check size={14} strokeWidth={2.5} aria-hidden />
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-accent text-[var(--accent-fg,#1a1614)] sm:h-6 sm:w-6">
+                    <Check size={compact ? 12 : 14} strokeWidth={2.5} aria-hidden />
                   </span>
                 )}
               </div>
 
-              <span className="relative mt-3 font-medium text-ink">{option.label}</span>
-              <span className="relative mt-1 text-xs text-ink-muted leading-relaxed">
-                {option.description}
+              <span className={cn("relative font-medium text-ink", compact ? "mt-2 text-sm" : "mt-3")}>
+                {option.label}
               </span>
+              {!compact && (
+                <span className="relative mt-1 text-xs leading-relaxed text-ink-muted">
+                  {option.description}
+                </span>
+              )}
 
-              <ThemePreview preview={previewTheme} />
+              {!compact && <ThemePreview preview={previewTheme} />}
+              {compact && (
+                <div
+                  data-theme={previewTheme}
+                  className="pointer-events-none relative mt-2 h-2 overflow-hidden rounded-full"
+                  aria-hidden
+                >
+                  <div className="flex h-full">
+                    <span className="flex-1 bg-canvas" />
+                    <span className="flex-1 bg-surface" />
+                    <span className="flex-1 bg-accent" />
+                    <span className="flex-1 bg-ink/70" />
+                  </div>
+                </div>
+              )}
             </motion.button>
           );
         })}

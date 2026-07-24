@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\UpdateLocationRequest;
 use App\Http\Requests\Api\V1\UpdateProfileRequest;
 use App\Http\Requests\Api\V1\UpdateProfileSectionRequest;
 use App\Models\User;
@@ -41,6 +42,31 @@ class ProfileController extends Controller
 
         return response()->json([
             'message' => 'Profile updated.',
+            'data' => $this->profilePayload($user),
+        ]);
+    }
+
+    public function updateLocation(UpdateLocationRequest $request): JsonResponse
+    {
+        $user = $request->user();
+        $data = $request->validated();
+
+        $payload = [];
+        foreach (['timezone', 'state', 'city', 'postal_code'] as $key) {
+            if (array_key_exists($key, $data)) {
+                $value = $data[$key];
+                $payload[$key] = is_string($value) && trim($value) === '' ? null : $value;
+            }
+        }
+
+        if ($payload !== []) {
+            $user->update($payload);
+        }
+
+        $user->refresh()->load(['profile', 'introReel']);
+
+        return response()->json([
+            'message' => 'Location updated.',
             'data' => $this->profilePayload($user),
         ]);
     }
@@ -157,6 +183,9 @@ class ProfileController extends Controller
                 'country_code' => $user->country_code,
                 'ethnicity_slug' => $user->ethnicity_slug,
                 'timezone' => $user->timezone,
+                'state' => $user->state,
+                'city' => $user->city,
+                'postal_code' => $user->postal_code,
             ],
             'profile' => $profile ? [
                 'headline' => $profile->headline,

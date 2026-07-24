@@ -5,7 +5,7 @@ import { AuthButton, AuthField, AuthSection } from "@/components/auth/auth-primi
 import { GlassPanel } from "@/components/ui/glass-panel";
 import { isAuthenticated } from "@/lib/auth";
 
-export function SetPasswordSettings() {
+export function SetPasswordSettings({ embedded = false }: { embedded?: boolean }) {
   const [needsPassword, setNeedsPassword] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -69,18 +69,29 @@ export function SetPasswordSettings() {
     }
   }
 
-  if (loading || !needsPassword) {
-    return null;
+  if (loading) {
+    return embedded ? <p className="text-sm text-ink-muted">Loading…</p> : null;
   }
 
-  return (
-    <GlassPanel className="mt-6 p-6 md:p-8">
-      <div className="mb-5">
-        <h2 className="font-display text-xl text-ink">Email sign-in password</h2>
-        <p className="mt-2 text-sm text-ink-muted">
-          Your account uses Google sign-in. Add a password if you also want to sign in with email.
-        </p>
+  if (!needsPassword) {
+    if (!embedded) return null;
+    return (
+      <div className="rounded-xl border border-accent-soft/60 bg-canvas/60 px-4 py-3 text-sm text-ink-muted">
+        {success ?? "Your account already has email sign-in, or you only use Google."}
       </div>
+    );
+  }
+
+  const body = (
+    <>
+      {!embedded && (
+        <div className="mb-5">
+          <h2 className="font-display text-xl text-ink">Email sign-in password</h2>
+          <p className="mt-2 text-sm text-ink-muted">
+            Your account uses Google sign-in. Add a password if you also want to sign in with email.
+          </p>
+        </div>
+      )}
 
       {error && (
         <p className="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300">
@@ -94,28 +105,53 @@ export function SetPasswordSettings() {
       )}
 
       <form className="space-y-4" onSubmit={handleSubmit}>
-        <AuthSection title="Choose a password">
-          <AuthField
-            label="Password"
-            name="password"
-            type="password"
-            required
-            minLength={8}
-            autoComplete="new-password"
-          />
-          <AuthField
-            label="Confirm password"
-            name="password_confirmation"
-            type="password"
-            required
-            minLength={8}
-            autoComplete="new-password"
-          />
-        </AuthSection>
+        {embedded ? (
+          <div className="space-y-4">
+            <AuthField
+              label="Password"
+              name="password"
+              type="password"
+              required
+              minLength={8}
+              autoComplete="new-password"
+            />
+            <AuthField
+              label="Confirm password"
+              name="password_confirmation"
+              type="password"
+              required
+              minLength={8}
+              autoComplete="new-password"
+            />
+          </div>
+        ) : (
+          <AuthSection title="Choose a password">
+            <AuthField
+              label="Password"
+              name="password"
+              type="password"
+              required
+              minLength={8}
+              autoComplete="new-password"
+            />
+            <AuthField
+              label="Confirm password"
+              name="password_confirmation"
+              type="password"
+              required
+              minLength={8}
+              autoComplete="new-password"
+            />
+          </AuthSection>
+        )}
         <AuthButton type="submit" disabled={busy}>
           {busy ? "Saving…" : "Save password"}
         </AuthButton>
       </form>
-    </GlassPanel>
+    </>
   );
+
+  if (embedded) return <div>{body}</div>;
+
+  return <GlassPanel className="mt-6 p-6 md:p-8">{body}</GlassPanel>;
 }

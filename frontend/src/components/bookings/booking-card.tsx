@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Calendar } from "lucide-react";
+import { Calendar, Clock, Ticket } from "lucide-react";
 import { GlassPanel } from "@/components/ui/glass-panel";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { MediaImage } from "@/components/marketing/media-image";
 import { api, ApiError, type Booking } from "@/lib/api";
 import { isBookingEnded } from "@/lib/bookings";
+import { themedEventImageUrl } from "@/lib/themed-event-images";
 import { cn } from "@/lib/utils";
 import { CardPaymentModal } from "@/components/themed-events/card-payment-modal";
 
@@ -42,6 +44,8 @@ export function BookingCard({ booking }: { booking: Booking }) {
   const canEnter = booking.status === "paid" && booking.occurrence;
   const isPending = booking.status === "pending";
   const parsed = parseLabel(booking.occurrence?.starts_at_label);
+  const slug = booking.themed_event?.slug ?? "";
+  const title = booking.themed_event?.title ?? "Themed Event";
 
   async function completePayment() {
     if (!booking.occurrence?.id) return;
@@ -75,54 +79,71 @@ export function BookingCard({ booking }: { booking: Booking }) {
     }
   }
 
-  // Short meta line: weekday · time, falling back to the full label.
   const when =
     parsed?.weekday && parsed.time
       ? `${parsed.weekday} · ${parsed.time}`
       : booking.occurrence?.starts_at_label ?? "—";
 
   return (
-    <GlassPanel className={cn("p-3 sm:p-4", ended && "opacity-90")}>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-          {/* Date tile — scannable anchor */}
-          <div
-            className={cn(
-              "flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl leading-none",
-              ended ? "bg-accent-soft/40 text-ink-muted" : "bg-accent-soft/70 text-ink",
-            )}
-            aria-hidden
-          >
-            {parsed?.month && parsed.day ? (
-              <>
-                <span className="text-[10px] font-semibold uppercase tracking-wide">
-                  {parsed.month}
-                </span>
-                <span className="font-display text-lg">{parsed.day}</span>
-              </>
-            ) : (
-              <Calendar size={20} />
-            )}
-          </div>
+    <GlassPanel
+      className={cn(
+        "flex h-full flex-col overflow-hidden p-0 transition-shadow duration-300",
+        "hover:shadow-[var(--shadow-lift)]",
+        ended && "opacity-90",
+      )}
+    >
+      <div className="relative">
+        <MediaImage
+          src={themedEventImageUrl(slug, booking.themed_event?.image_url)}
+          alt=""
+          aspect="aspect-[16/9]"
+          className="shrink-0 rounded-none rounded-t-2xl"
+        />
+        <div
+          className={cn(
+            "absolute left-3 top-3 flex flex-col items-center justify-center rounded-xl px-2.5 py-1.5 leading-none shadow-sm",
+            ended
+              ? "bg-surface/90 text-ink-muted backdrop-blur-sm"
+              : "bg-surface/95 text-ink backdrop-blur-sm",
+          )}
+          aria-hidden
+        >
+          {parsed?.month && parsed.day ? (
+            <>
+              <span className="text-[10px] font-semibold uppercase tracking-wide">
+                {parsed.month}
+              </span>
+              <span className="font-display text-lg tabular-nums">{parsed.day}</span>
+            </>
+          ) : (
+            <Calendar size={18} />
+          )}
+        </div>
+        <div className="absolute right-3 top-3">
+          {isPending ? (
+            <Badge className="bg-amber-500/90 text-amber-950 shadow-sm">Payment pending</Badge>
+          ) : ended ? (
+            <Badge className="bg-surface/90 text-ink-muted shadow-sm backdrop-blur-sm">
+              Ended
+            </Badge>
+          ) : (
+            <Badge className="bg-sage/90 text-ink shadow-sm">Upcoming</Badge>
+          )}
+        </div>
+      </div>
 
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <p className="truncate font-display text-base text-ink sm:text-lg">
-                {booking.themed_event?.title ?? "Themed Event"}
-              </p>
-              {isPending ? (
-                <Badge className="bg-amber-500/20 text-amber-900 dark:text-amber-100">
-                  Payment pending
-                </Badge>
-              ) : ended ? (
-                <Badge className="bg-accent-soft text-ink-muted">Ended</Badge>
-              ) : (
-                <Badge className="bg-sage/25 text-ink">Upcoming</Badge>
-              )}
-            </div>
-            <p className="mt-1 truncate text-sm text-ink-muted">
-              {when}
-              <span aria-hidden> · </span>
+      <div className="flex flex-1 flex-col gap-3 p-4">
+        <div className="min-w-0 space-y-1.5">
+          <h3 className="line-clamp-2 font-display text-base leading-snug text-ink sm:text-lg">
+            {title}
+          </h3>
+          <p className="flex items-center gap-1.5 text-sm text-ink-muted">
+            <Clock size={14} className="shrink-0 text-accent" aria-hidden />
+            <span className="truncate">{when}</span>
+          </p>
+          <p className="flex items-center gap-1.5 text-sm text-ink-muted">
+            <Ticket size={14} className="shrink-0 text-accent" aria-hidden />
+            <span className="truncate">
               <span
                 className={
                   booking.status === "paid" ? "font-medium text-sage" : "capitalize"
@@ -134,21 +155,21 @@ export function BookingCard({ booking }: { booking: Booking }) {
               {booking.amount_formatted}
               {booking.card_display && (
                 <>
-                  <span aria-hidden> · </span>
+                  {" · "}
                   {booking.card_display}
                 </>
               )}
-            </p>
-            {error && <p className="mt-1 text-sm text-danger">{error}</p>}
-          </div>
+            </span>
+          </p>
+          {error && <p className="text-sm text-danger">{error}</p>}
         </div>
 
-        <div className="flex w-full min-w-0 shrink-0 flex-col gap-2 max-sm:pl-[3.75rem] sm:w-auto sm:flex-row sm:items-center">
+        <div className="mt-auto flex flex-col gap-2 pt-1">
           {isPending && (
             <>
               <Button
                 size="sm"
-                className="w-full whitespace-nowrap sm:w-auto"
+                className="w-full"
                 disabled={busy}
                 onClick={() => void completePayment()}
               >
@@ -157,7 +178,7 @@ export function BookingCard({ booking }: { booking: Booking }) {
               <Button
                 size="sm"
                 variant="secondary"
-                className="w-full whitespace-nowrap sm:w-auto"
+                className="w-full"
                 disabled={busy}
                 onClick={() => void cancelPending()}
               >
@@ -167,32 +188,19 @@ export function BookingCard({ booking }: { booking: Booking }) {
           )}
           {canEnter && (
             <>
-              <Link
-                href={`/themed-event-room/${booking.occurrence!.id}`}
-                className="min-w-0 sm:flex-none"
-              >
+              <Link href={`/themed-event-room/${booking.occurrence!.id}`} className="block">
                 <Button
                   size="sm"
                   variant={ended ? "secondary" : "primary"}
-                  className="w-full whitespace-nowrap sm:w-auto"
+                  className="w-full"
                 >
-                  <span className="sm:hidden">{ended ? "View room" : "Enter room"}</span>
-                  <span className="hidden sm:inline">
-                    {ended ? "View themed event room" : "Enter themed event room"}
-                  </span>
+                  {ended ? "View room" : "Enter room"}
                 </Button>
               </Link>
               {booking.themed_event && (
-                <Link
-                  href={`/themed-events/${booking.themed_event.slug}`}
-                  className="min-w-0 sm:flex-none"
-                >
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    className="w-full whitespace-nowrap sm:w-auto"
-                  >
-                    Details
+                <Link href={`/themed-events/${booking.themed_event.slug}`} className="block">
+                  <Button variant="secondary" size="sm" className="w-full">
+                    Event details
                   </Button>
                 </Link>
               )}

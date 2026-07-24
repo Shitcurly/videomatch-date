@@ -78,6 +78,9 @@ export type AuthUser = {
   country_code: string | null;
   ethnicity_slug: string | null;
   timezone: string | null;
+  state: string | null;
+  city: string | null;
+  postal_code: string | null;
   has_google: boolean;
   has_password_login: boolean;
   email_verified: boolean;
@@ -103,6 +106,9 @@ export type ProfileData = {
     country_code: string | null;
     ethnicity_slug: string | null;
     timezone: string | null;
+    state: string | null;
+    city: string | null;
+    postal_code: string | null;
   };
   profile: {
     headline: string | null;
@@ -147,6 +153,9 @@ export type ThemedEvent = {
   start_time: string;
   end_time: string;
   timezone: string;
+  state: string | null;
+  city: string | null;
+  postal_code: string | null;
   price_cents: number;
   price_formatted: string;
   capacity: number;
@@ -273,6 +282,16 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify(body),
     }),
+  updateLocation: (body: {
+    timezone?: string | null;
+    state?: string | null;
+    city?: string | null;
+    postal_code?: string | null;
+  }) =>
+    request<{ data: ProfileData; message: string }>("/api/v1/profile/location", {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
   updateSection: (section: ProfileSectionKey, data: Record<string, string>) =>
     request<{ data: ProfileData; message: string }>(
       `/api/v1/profile/sections/${section}`,
@@ -321,13 +340,29 @@ export const api = {
   deleteIntroReel: () =>
     request<{ message: string }>("/api/v1/intro-reel", { method: "DELETE" }),
 
-  getThemedEvents: (params?: { category?: string; day?: number }) => {
+  getThemedEvents: (params?: {
+    category?: string;
+    day?: number;
+    timezone?: string;
+    state?: string;
+    city?: string;
+    postal_code?: string;
+  }) => {
     const q = new URLSearchParams();
     if (params?.category) q.set("category", params.category);
     if (params?.day !== undefined) q.set("day", String(params.day));
+    if (params?.timezone) q.set("timezone", params.timezone);
+    if (params?.state) q.set("state", params.state);
+    if (params?.city) q.set("city", params.city);
+    if (params?.postal_code) q.set("postal_code", params.postal_code);
     const query = q.toString() ? `?${q}` : "";
     return request<{ data: ThemedEvent[] }>(`/api/v1/themed-events${query}`, { auth: false });
   },
+  getTimezones: () =>
+    request<{ data: Array<{ id: number; iana: string; label: string; offset: string }> }>(
+      "/api/v1/reference/timezones",
+      { auth: false },
+    ),
   getThemedEvent: (slug: string) =>
     request<{ data: { themed_event: ThemedEvent; occurrences: ThemedEventOccurrence[] } }>(
       `/api/v1/themed-events/${slug}`,
@@ -801,6 +836,10 @@ export type Message = {
 export type ThemedEventRoomParticipant = DiscoverProfile & {
   gender: string | null;
   ethnicity_slug: string | null;
+  timezone: string | null;
+  state: string | null;
+  city: string | null;
+  postal_code: string | null;
   appearance: Record<string, string>;
   education: Record<string, string>;
   personality: Record<string, string>;
@@ -822,7 +861,7 @@ export type ThemedEventRoom = {
     status: "lobby" | "live" | "ended";
   };
   video_available: boolean;
-  themed_event: { title: string; slug: string };
+  themed_event: { title: string; slug: string; image_url: string | null };
   participants: ThemedEventRoomParticipant[];
   your_interests: number[];
 };

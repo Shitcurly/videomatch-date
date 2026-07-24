@@ -94,6 +94,7 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/appeals', [AppealController::class, 'store']);
         Route::get('/profile', [ProfileController::class, 'show']);
         Route::patch('/profile', [ProfileController::class, 'update']);
+        Route::patch('/profile/location', [ProfileController::class, 'updateLocation']);
         Route::patch('/profile/sections/{section}', [ProfileController::class, 'updateSection'])
             ->where('section', 'appearance|education|personality|skills');
         Route::post('/profile/avatar', [ProfileController::class, 'uploadAvatar']);

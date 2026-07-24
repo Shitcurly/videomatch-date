@@ -20,6 +20,20 @@ class OnboardingRequest extends FormRequest
                 'password_confirmation' => null,
             ]);
         }
+
+        $merge = [];
+        foreach (['state', 'city', 'postal_code'] as $key) {
+            if ($this->exists($key) && is_string($this->input($key))) {
+                $value = trim($this->input($key));
+                $merge[$key] = $value === '' ? null : $value;
+            }
+        }
+        if (isset($merge['state']) && $merge['state'] !== null) {
+            $merge['state'] = strtoupper($merge['state']);
+        }
+        if ($merge !== []) {
+            $this->merge($merge);
+        }
     }
 
     public function rules(): array
@@ -41,6 +55,9 @@ class OnboardingRequest extends FormRequest
                 'string',
                 Rule::exists('timezones', 'iana')->where('is_active', true),
             ],
+            'state' => ['nullable', 'string', 'max:64'],
+            'city' => ['nullable', 'string', 'max:128'],
+            'postal_code' => ['nullable', 'string', 'max:32'],
             'password' => ['nullable', 'string', 'min:8', 'confirmed'],
         ];
     }

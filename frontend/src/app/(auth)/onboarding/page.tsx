@@ -11,6 +11,7 @@ import {
   AuthSelect,
 } from "@/components/auth/auth-primitives";
 import { isAuthenticated } from "@/lib/auth";
+import { US_STATES } from "@/lib/us-states";
 import { cn } from "@/lib/utils";
 
 type Country = { id: number; code: string; name: string };
@@ -84,7 +85,7 @@ function OnboardingForm() {
   return (
     <AuthCard
       title="A few details about you"
-      subtitle="Google sign-in is connected. Choose your country, ethnicity, and timezone. Optionally add a password so you can also sign in with email."
+      subtitle="Google sign-in is connected. Choose your country, ethnicity, and timezone. Optionally add your location and a password for email sign-in."
     >
       {error && <AuthAlert message={error} />}
 
@@ -113,6 +114,28 @@ function OnboardingForm() {
               value: t.iana,
               label: `${t.label} (${t.offset})`,
             }))}
+          />
+        </AuthSection>
+
+        <AuthSection title="Location (optional)">
+          <AuthSelect
+            label="State"
+            name="state"
+            loading={loading}
+            options={US_STATES.map((s) => ({ value: s.value, label: s.label }))}
+          />
+          <AuthField
+            label="City"
+            name="city"
+            autoComplete="address-level2"
+            placeholder="City"
+          />
+          <AuthField
+            label="Zip code"
+            name="postal_code"
+            inputMode="numeric"
+            autoComplete="postal-code"
+            placeholder="Zip code"
           />
         </AuthSection>
 

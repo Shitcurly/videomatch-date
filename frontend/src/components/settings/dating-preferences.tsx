@@ -13,7 +13,7 @@ const SEEKING_OPTIONS = filterDropdownOptions(GENDER_OPTIONS).filter(
   (o) => o.value !== "prefer-not-to-say",
 );
 
-export function DatingPreferences() {
+export function DatingPreferences({ embedded = false }: { embedded?: boolean }) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -72,15 +72,17 @@ export function DatingPreferences() {
     }
   }
 
-  return (
-    <GlassPanel className="mt-6 p-6 md:p-8">
-      <div className="mb-5">
-        <h2 className="font-display text-xl text-ink">Matching preferences</h2>
-        <p className="mt-2 text-sm text-ink-muted">
-          These shape who appears in your curated introductions — and who you appear
-          to. We only introduce people when it&apos;s a mutual fit.
-        </p>
-      </div>
+  const body = (
+    <>
+      {!embedded && (
+        <div className="mb-5">
+          <h2 className="font-display text-xl text-ink">Matching preferences</h2>
+          <p className="mt-2 text-sm text-ink-muted">
+            These shape who appears in your curated introductions — and who you appear
+            to. We only introduce people when it&apos;s a mutual fit.
+          </p>
+        </div>
+      )}
 
       {error && (
         <p className="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300">
@@ -93,7 +95,7 @@ export function DatingPreferences() {
         </p>
       )}
 
-      <form className="space-y-6" onSubmit={handleSave}>
+      <form className="space-y-5" onSubmit={handleSave}>
         <div className="grid gap-4 sm:grid-cols-2">
           <ProfileField
             label="Your gender"
@@ -111,7 +113,7 @@ export function DatingPreferences() {
             onChange={setBirthDate}
           />
         </div>
-        <p className="-mt-3 text-xs text-ink-muted">
+        <p className="-mt-2 text-xs text-ink-muted">
           Only your age is ever shown to others — never your birth date. You must be 18+.
         </p>
 
@@ -129,7 +131,7 @@ export function DatingPreferences() {
                   onClick={() => toggleSeeking(opt.value)}
                   aria-pressed={active}
                   className={cn(
-                    "rounded-full border px-4 py-2 text-sm transition-colors",
+                    "rounded-full border px-3.5 py-1.5 text-sm transition-colors",
                     active
                       ? "border-accent bg-accent-soft text-ink"
                       : "border-accent-soft text-ink-muted hover:border-accent/60",
@@ -160,7 +162,7 @@ export function DatingPreferences() {
                 value={ageMin}
                 onChange={(e) => setAgeMin(e.target.value)}
                 placeholder="18"
-                className="w-full rounded-xl border border-accent-soft bg-input px-4 py-3 text-ink outline-none transition-colors focus:border-accent"
+                className="w-full rounded-xl border border-accent-soft bg-input px-4 py-2.5 text-ink outline-none transition-colors focus:border-accent"
               />
             </label>
             <span className="text-ink-muted">to</span>
@@ -174,16 +176,20 @@ export function DatingPreferences() {
                 value={ageMax}
                 onChange={(e) => setAgeMax(e.target.value)}
                 placeholder="99"
-                className="w-full rounded-xl border border-accent-soft bg-input px-4 py-3 text-ink outline-none transition-colors focus:border-accent"
+                className="w-full rounded-xl border border-accent-soft bg-input px-4 py-2.5 text-ink outline-none transition-colors focus:border-accent"
               />
             </label>
           </div>
         </fieldset>
 
-        <Button type="submit" disabled={loading || busy}>
+        <Button type="submit" size="sm" disabled={loading || busy}>
           {busy ? "Saving…" : "Save preferences"}
         </Button>
       </form>
-    </GlassPanel>
+    </>
   );
+
+  if (embedded) return <div>{body}</div>;
+
+  return <GlassPanel className="mt-6 p-6 md:p-8">{body}</GlassPanel>;
 }

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Users, Video } from "lucide-react";
+import { ArrowLeft, Sparkles, Users, Video } from "lucide-react";
 import { AppShell } from "@/components/app/app-shell";
 import { GlassPanel } from "@/components/ui/glass-panel";
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,7 @@ import {
   BODY_TYPE_OPTIONS,
   RELIGION_OPTIONS,
 } from "@/lib/profile-field-options";
+import { themedEventImageUrl } from "@/lib/themed-event-images";
 import { cn } from "@/lib/utils";
 import { getEcho, isEchoEnabled } from "@/lib/echo";
 
@@ -66,9 +67,12 @@ export default function ThemedEventRoomPage() {
   useEffect(() => {
     if (!id) return;
     load();
-    api.getProfile().then((r) => {
-      currentUserIdRef.current = r.data.user.id;
-    }).catch(() => {});
+    api
+      .getProfile()
+      .then((r) => {
+        currentUserIdRef.current = r.data.user.id;
+      })
+      .catch(() => {});
   }, [id, load]);
 
   useEffect(() => {
@@ -155,6 +159,13 @@ export default function ThemedEventRoomPage() {
     return filterThemedEventParticipants(participants, filterState);
   }, [room?.participants, filterState]);
 
+  // Keep selection valid when the list changes.
+  useEffect(() => {
+    if (selectedId == null) return;
+    const stillVisible = filteredParticipants.some((p) => p.id === selectedId);
+    if (!stillVisible) setSelectedId(null);
+  }, [filteredParticipants, selectedId]);
+
   const selected = selectedId
     ? (room?.participants ?? []).find((p) => p.id === selectedId) ?? null
     : null;
@@ -194,88 +205,127 @@ export default function ThemedEventRoomPage() {
     clockMs >= joinOpensAtMs &&
     clockMs < new Date(room.occurrence.ends_at).getTime();
 
+  const imageSrc = themedEventImageUrl(
+    room.themed_event.slug,
+    room.themed_event.image_url,
+  );
+
   return (
     <AppShell>
-      <Link
-        href="/bookings"
-        className="inline-flex items-center gap-1.5 rounded-full px-1 py-1 text-sm text-ink-muted hover:text-ink"
-      >
-        <ArrowLeft size={16} />
-        Back to bookings
-      </Link>
+      <div data-page="themed-event-room" className="mx-auto max-w-6xl">
+        <Link
+          href="/bookings"
+          className="inline-flex items-center gap-1.5 rounded-full px-1 py-1 text-sm text-ink-muted hover:text-ink"
+        >
+          <ArrowLeft size={16} />
+          Back to bookings
+        </Link>
 
-      <GlassPanel className="mt-3 p-4 sm:mt-5 sm:p-6 lg:p-8">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0 flex-1">
-            <Badge className={statusColors[room.occurrence.status]}>
-              {room.occurrence.status}
-            </Badge>
-            <h1 className="font-display mt-2 text-xl leading-tight text-ink sm:mt-3 sm:text-2xl">
-              {room.themed_event.title}
-            </h1>
-            <p className="mt-1 text-sm text-ink-muted sm:mt-2 sm:text-base">
-              {room.occurrence.starts_at_label}
-            </p>
+        {/* Media-led room hero */}
+        <GlassPanel className="mt-3 overflow-hidden p-0 sm:mt-4">
+          <div className="grid md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+            <div className="relative aspect-[16/10] bg-surface-tint md:aspect-auto md:min-h-[17rem]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={imageSrc}
+                alt=""
+                className="absolute inset-0 h-full w-full object-cover"
+                loading="eager"
+                decoding="async"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-ink/55 via-ink/10 to-transparent md:bg-gradient-to-r md:from-transparent md:via-transparent md:to-surface/80" />
+              <div className="absolute left-3 top-3 md:left-4 md:top-4">
+                <Badge className={statusColors[room.occurrence.status]}>
+                  {room.occurrence.status}
+                </Badge>
+              </div>
+            </div>
+
+            <div className="relative flex flex-col justify-between gap-4 p-4 sm:p-5 lg:p-6">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-xs font-medium uppercase tracking-[0.14em] text-ink-muted">
+                    Event room
+                  </p>
+                  <span className="hidden text-ink-muted/40 sm:inline" aria-hidden>
+                    ·
+                  </span>
+                  <p className="text-xs text-ink-muted sm:text-sm">
+                    {room.occurrence.starts_at_label}
+                  </p>
+                </div>
+                <h1 className="font-display mt-1.5 text-xl leading-snug text-ink sm:text-2xl lg:text-[1.65rem]">
+                  {room.themed_event.title}
+                </h1>
+                <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-accent-soft/60 px-2.5 py-1 text-xs font-medium text-ink">
+                  <Users size={13} aria-hidden />
+                  {room.participants.length}{" "}
+                  {room.participants.length === 1 ? "person" : "people"} here
+                </p>
+              </div>
+
+              {room.occurrence.status !== "ended" ? (
+                <div className="space-y-2.5">
+                  <EventRemainingTime
+                    startsAt={room.occurrence.starts_at}
+                    endsAt={room.occurrence.ends_at}
+                    status={room.occurrence.status}
+                    variant="prominent"
+                  />
+                  {room.video_available && !videoUrl && (
+                    <Button
+                      className="w-full gap-2"
+                      onClick={joinVideo}
+                      disabled={joiningVideo || !canJoinVideo}
+                    >
+                      <Video size={18} />
+                      {joiningVideo
+                        ? "Connecting…"
+                        : canJoinVideo
+                          ? "Join video themed event"
+                          : "Opens 10 seconds before start"}
+                    </Button>
+                  )}
+                </div>
+              ) : (
+                <EventRemainingTime
+                  startsAt={room.occurrence.starts_at}
+                  endsAt={room.occurrence.ends_at}
+                  status={room.occurrence.status}
+                  variant="prominent"
+                />
+              )}
+            </div>
           </div>
 
-          {room.occurrence.status !== "ended" && (
-            <div className="flex w-full shrink-0 flex-col gap-2.5 sm:w-auto sm:min-w-[15rem]">
-              {room.video_available && !videoUrl && (
-                <Button
-                  className="w-full gap-2"
-                  onClick={joinVideo}
-                  disabled={joiningVideo || !canJoinVideo}
-                >
-                  <Video size={18} />
-                  {joiningVideo
-                    ? "Connecting…"
-                    : canJoinVideo
-                      ? "Join video themed event"
-                      : "Opens 10 seconds before start"}
-                </Button>
+          {(notice || (error && room)) && (
+            <div className="space-y-2 border-t border-accent-soft/50 px-4 py-3 sm:px-5">
+              {notice && (
+                <p className="rounded-lg bg-sky/15 px-3 py-2.5 text-sm text-ink" role="alert">
+                  {notice}
+                </p>
               )}
-              <EventRemainingTime
-                startsAt={room.occurrence.starts_at}
-                endsAt={room.occurrence.ends_at}
-                status={room.occurrence.status}
-                variant="prominent"
-              />
+              {error && room && (
+                <p className="rounded-lg bg-danger/10 px-3 py-2.5 text-sm text-danger">{error}</p>
+              )}
             </div>
           )}
-        </div>
+        </GlassPanel>
 
-        {notice && (
-          <p
-            className="mt-4 rounded-lg bg-sky/15 px-4 py-3 text-sm text-ink"
-            role="alert"
-          >
-            {notice}
-          </p>
+        {showVideo && (
+          <div className="mt-4 sm:mt-6">
+            <DailyCall roomUrl={videoUrl} token={videoToken} />
+          </div>
         )}
-        {error && room && (
-          <p className="mt-4 rounded-lg bg-danger/10 px-4 py-3 text-sm text-danger">{error}</p>
-        )}
-      </GlassPanel>
 
-      {showVideo && (
-        <div className="mt-4 sm:mt-8">
-          <DailyCall roomUrl={videoUrl} token={videoToken} />
-        </div>
-      )}
-
-      <div className="mt-6 grid gap-6 sm:mt-10 lg:grid-cols-[minmax(0,1fr)_minmax(360px,460px)]">
-        <div>
-          <div className="flex items-center justify-between gap-3 px-1">
+        <section className="mt-6 sm:mt-8">
+          <div className="flex items-end justify-between gap-3 px-1">
             <div>
-              <h2 className="font-display text-lg text-ink sm:text-xl">People in this event</h2>
-              <p className="mt-0.5 text-xs text-ink-muted">
-                Select someone to view their profile
+              <h2 className="font-display text-lg text-ink sm:text-xl">Find your match</h2>
+              <p className="mt-0.5 text-sm text-ink-muted">
+                Browse people in this room, then open a profile to send interest.
               </p>
             </div>
-            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-accent-soft/70 px-2.5 py-1 text-xs font-medium text-ink">
-              <Users size={13} />
-              {room.participants.length}
-            </span>
           </div>
 
           <ParticipantFilters
@@ -285,150 +335,203 @@ export default function ThemedEventRoomPage() {
             resultCount={filteredParticipants.length}
           />
 
-          <div className="mt-4 grid gap-3 sm:mt-6 sm:grid-cols-2 sm:gap-4">
-            {filteredParticipants.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => setSelectedId(p.id)}
-                className={cn(
-                  "text-left",
-                  selectedId === p.id && "ring-2 ring-accent/40 rounded-2xl",
-                )}
-              >
-                <GlassPanel className="p-3.5 sm:p-6">
-                  <div className="flex items-center gap-3 sm:gap-4">
-                    <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full bg-accent-soft sm:h-14 sm:w-14">
-                      {p.avatar_url ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={p.avatar_url} alt="" className="h-full w-full object-cover" loading="lazy" decoding="async" />
-                      ) : (
-                        <div className="flex h-full items-center justify-center font-display text-xl text-accent">
-                          {p.first_name[0]}
-                        </div>
-                      )}
-                    </div>
-                    <div className="min-w-0">
-                      <p className="font-display text-base text-ink sm:text-lg">
-                        {p.first_name}
-                        {p.age ? (
-                          <span className="text-sm font-normal text-ink-muted">, {p.age}</span>
-                        ) : null}
-                      </p>
-                      {p.headline && (
-                        <p className="text-xs text-ink-muted line-clamp-2">{p.headline}</p>
-                      )}
-                      {(p.education?.religion || p.appearance?.body_type || p.ethnicity_slug) && (
-                        <p className="mt-1 text-xs text-ink-muted line-clamp-1">
-                          {[
-                            p.education?.religion
-                              ? labelForTraitValue(RELIGION_OPTIONS, p.education.religion)
-                              : null,
-                            p.appearance?.body_type
-                              ? labelForTraitValue(BODY_TYPE_OPTIONS, p.appearance.body_type)
-                              : null,
-                            p.ethnicity_slug ? ethnicityLabel(p.ethnicity_slug) : null,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </p>
-                      )}
-                    </div>
-                  </div>
+          <div className="mt-4 grid gap-4 lg:mt-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,400px)] lg:items-start lg:gap-5">
+            <div className="min-w-0">
+              {filteredParticipants.length > 0 ? (
+                <ul className="grid gap-2.5 sm:grid-cols-2 sm:gap-3">
+                  {filteredParticipants.map((p) => {
+                    const isSelected = selectedId === p.id;
+                    return (
+                      <li key={p.id}>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedId(p.id)}
+                          aria-pressed={isSelected}
+                          className={cn(
+                            "w-full rounded-2xl border text-left transition-all duration-200",
+                            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas",
+                            isSelected
+                              ? "border-accent/50 bg-accent-soft/25 shadow-[var(--shadow-soft)]"
+                              : "border-accent-soft/50 bg-surface/70 hover:border-accent/35 hover:bg-surface",
+                          )}
+                        >
+                          <div className="flex items-center gap-3 p-3 sm:p-3.5">
+                            <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-full bg-accent-soft sm:h-14 sm:w-14">
+                              {p.avatar_url ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={p.avatar_url}
+                                  alt=""
+                                  className="absolute inset-0 h-full w-full object-cover"
+                                  loading="lazy"
+                                  decoding="async"
+                                />
+                              ) : (
+                                <div className="flex h-full items-center justify-center font-display text-xl text-accent">
+                                  {p.first_name[0]}
+                                </div>
+                              )}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="font-display text-base text-ink">
+                                {p.first_name}
+                                {p.age ? (
+                                  <span className="text-sm font-normal text-ink-muted">
+                                    , {p.age}
+                                  </span>
+                                ) : null}
+                              </p>
+                              {p.headline && (
+                                <p className="mt-0.5 line-clamp-1 text-xs text-ink-muted">
+                                  {p.headline}
+                                </p>
+                              )}
+                              {(p.education?.religion ||
+                                p.appearance?.body_type ||
+                                p.ethnicity_slug) && (
+                                <p className="mt-1 line-clamp-1 text-[11px] text-ink-muted">
+                                  {[
+                                    p.education?.religion
+                                      ? labelForTraitValue(
+                                          RELIGION_OPTIONS,
+                                          p.education.religion,
+                                        )
+                                      : null,
+                                    p.appearance?.body_type
+                                      ? labelForTraitValue(
+                                          BODY_TYPE_OPTIONS,
+                                          p.appearance.body_type,
+                                        )
+                                      : null,
+                                    p.ethnicity_slug
+                                      ? ethnicityLabel(p.ethnicity_slug)
+                                      : null,
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" · ")}
+                                </p>
+                              )}
+                              <div className="mt-1.5 flex flex-wrap gap-1">
+                                {p.mutual && (
+                                  <span className="rounded-full bg-sage/25 px-2 py-0.5 text-[10px] font-medium text-sage">
+                                    Mutual
+                                  </span>
+                                )}
+                                {p.interested_in_you && !p.mutual && (
+                                  <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[10px] text-ink">
+                                    Interested in you
+                                  </span>
+                                )}
+                                {p.you_interested && !p.mutual && (
+                                  <span className="rounded-full bg-muted-fill px-2 py-0.5 text-[10px] text-ink-muted">
+                                    Interest sent
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : room.participants.length > 0 ? (
+                <GlassPanel className="p-8 text-center">
+                  <p className="font-display text-lg text-ink">No matches for these filters</p>
+                  <p className="mt-2 text-sm text-ink-muted">
+                    Clear filters or broaden your search to see more people.
+                  </p>
+                </GlassPanel>
+              ) : (
+                <GlassPanel className="p-8 text-center">
+                  <p className="font-display text-lg text-ink">You&apos;re first in the room</p>
+                  <p className="mt-2 text-sm text-ink-muted">
+                    Others will appear here as they join. Hang tight until the event starts.
+                  </p>
+                </GlassPanel>
+              )}
+            </div>
 
-                  <div className="mt-2.5 flex flex-wrap gap-1.5 text-[11px] sm:mt-3 sm:gap-2 sm:text-xs">
-                    {p.mutual && (
-                      <span className="rounded-full bg-sage/25 px-2.5 py-1 text-sage font-medium">
-                        Mutual
-                      </span>
-                    )}
-                    {p.interested_in_you && !p.mutual && (
-                      <span className="rounded-full bg-accent-soft px-2.5 py-1 text-ink">
-                        Interested in you
-                      </span>
-                    )}
-                    {p.you_interested && !p.mutual && (
-                      <span className="rounded-full bg-muted-fill px-2.5 py-1 text-ink-muted">
-                        Interest sent
-                      </span>
-                    )}
+            <aside className="hidden self-start lg:sticky lg:top-24 lg:block">
+              {selected ? (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2 px-1">
+                    <p className="text-sm font-medium text-ink">
+                      {selected.first_name}&apos;s profile
+                    </p>
+                    <Button size="sm" variant="ghost" onClick={() => setSelectedId(null)}>
+                      Close
+                    </Button>
+                  </div>
+                  <DiscoverCard
+                    profile={selected}
+                    onNotNow={() => setSelectedId(null)}
+                    onCurious={() => expressInterest(selected.id)}
+                    disabled={selected.you_interested || room.occurrence.status === "ended"}
+                  />
+                  {selected.you_interested && (
+                    <p className="px-1 text-xs text-ink-muted">
+                      Interest already sent. If it becomes mutual, you&apos;ll see it here.
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <GlassPanel className="overflow-hidden p-0">
+                  <div className="relative h-28 bg-surface-tint">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={imageSrc}
+                      alt=""
+                      className="absolute inset-0 h-full w-full object-cover opacity-70"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-surface via-surface/40 to-transparent" />
+                  </div>
+                  <div className="space-y-3 px-5 pb-5 pt-1">
+                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-accent-soft/70 text-accent">
+                      <Sparkles size={18} aria-hidden />
+                    </span>
+                    <div>
+                      <p className="font-display text-lg text-ink">Open a profile</p>
+                      <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
+                        Select someone on the left to watch their intro, see highlights, and
+                        send interest.
+                      </p>
+                    </div>
                   </div>
                 </GlassPanel>
-              </button>
-            ))}
+              )}
+            </aside>
           </div>
+        </section>
 
-          {filteredParticipants.length === 0 && room.participants.length > 0 && (
-            <GlassPanel className="mt-8 p-8 text-center text-ink-muted">
-              No participants match your filters. Try clearing trait filters or broadening
-              your search.
-            </GlassPanel>
-          )}
-
-          {room.participants.length === 0 && (
-            <GlassPanel className="mt-8 p-8 text-center text-ink-muted">
-              You are the first here — others will appear as they join.
-            </GlassPanel>
-          )}
-        </div>
-
-        <div className="hidden self-start lg:sticky lg:top-24 lg:block">
-          {selected ? (
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <p className="text-sm font-medium text-ink">Discover</p>
-                <Button size="sm" variant="secondary" onClick={() => setSelectedId(null)}>
-                  Close
-                </Button>
+        <div className="lg:hidden">
+          <DrawerPanel
+            open={selected !== null}
+            title={selected ? `${selected.first_name}'s profile` : "Profile"}
+            onClose={() => setSelectedId(null)}
+          >
+            {selected && (
+              <div className="space-y-3">
+                <DiscoverCard
+                  profile={selected}
+                  onNotNow={() => setSelectedId(null)}
+                  onCurious={() => expressInterest(selected.id)}
+                  disabled={selected.you_interested || room.occurrence.status === "ended"}
+                />
+                {selected.you_interested && (
+                  <p className="px-1 text-xs text-ink-muted">
+                    Interest already sent. If it becomes mutual, you&apos;ll see it here.
+                  </p>
+                )}
               </div>
-              <DiscoverCard
-                profile={selected}
-                onNotNow={() => setSelectedId(null)}
-                onCurious={() => expressInterest(selected.id)}
-                disabled={selected.you_interested || room.occurrence.status === "ended"}
-              />
-              {selected.you_interested && (
-                <p className="text-xs text-ink-muted">
-                  You already expressed interest. If it becomes mutual, you’ll see it here.
-                </p>
-              )}
-            </div>
-          ) : (
-            <GlassPanel className="p-6">
-              <p className="font-display text-lg text-ink">Discover card</p>
-              <p className="mt-2 text-sm text-ink-muted">
-                Select a participant to view their intro reel, highlights, and send interest.
-              </p>
-            </GlassPanel>
-          )}
+            )}
+          </DrawerPanel>
         </div>
-      </div>
 
-      <div className="lg:hidden">
-        <DrawerPanel
-          open={selected !== null}
-          title={selected ? `${selected.first_name}'s profile` : "Profile"}
-          onClose={() => setSelectedId(null)}
-        >
-          {selected && (
-            <div className="space-y-3">
-              <DiscoverCard
-                profile={selected}
-                onNotNow={() => setSelectedId(null)}
-                onCurious={() => expressInterest(selected.id)}
-                disabled={selected.you_interested || room.occurrence.status === "ended"}
-              />
-              {selected.you_interested && (
-                <p className="px-1 text-xs text-ink-muted">
-                  Interest already sent. If it becomes mutual, you’ll see it here.
-                </p>
-              )}
-            </div>
-          )}
-        </DrawerPanel>
+        <div className="h-20 md:h-6" />
       </div>
-
-      <div className="h-20 md:h-6" />
     </AppShell>
   );
 }

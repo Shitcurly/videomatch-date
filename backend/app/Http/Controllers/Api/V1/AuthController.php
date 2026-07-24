@@ -280,6 +280,9 @@ class AuthController extends Controller
             'country_code' => strtoupper($data['country_code']),
             'ethnicity_slug' => $data['ethnicity_slug'],
             'timezone' => $data['timezone'],
+            'state' => $data['state'] ?? null,
+            'city' => $data['city'] ?? null,
+            'postal_code' => $data['postal_code'] ?? null,
         ]);
 
         if (! empty($data['password'])) {
@@ -328,6 +331,9 @@ class AuthController extends Controller
             'country_code' => $user->country_code,
             'ethnicity_slug' => $user->ethnicity_slug,
             'timezone' => $user->timezone,
+            'state' => $user->state,
+            'city' => $user->city,
+            'postal_code' => $user->postal_code,
             'has_google' => (bool) $user->google_id,
             'has_password_login' => $user->hasPasswordLogin(),
             'email_verified' => $user->hasVerifiedEmail(),

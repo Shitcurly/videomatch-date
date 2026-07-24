@@ -26,6 +26,10 @@ class ThemedEventRoomParticipantResource extends JsonResource
             [
                 'gender' => $profile?->gender,
                 'ethnicity_slug' => $this->ethnicity_slug,
+                'timezone' => $this->timezone,
+                'state' => $this->state,
+                'city' => $this->city,
+                'postal_code' => $this->postal_code,
                 'appearance' => $profile?->appearance ?? [],
                 'education' => $profile?->education ?? [],
                 'personality' => $profile?->personality ?? [],

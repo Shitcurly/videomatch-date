@@ -57,8 +57,8 @@ export function NextThemedEventCountdown({ booking }: { booking: Booking }) {
       : UNITS.slice(Math.min(firstNonZero, UNITS.length - 2));
 
   return (
-    <GlassPanel className="p-5 sm:p-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <GlassPanel className="p-4 sm:p-5">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
         <div className="min-w-0">
           <p className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-accent">
             {live ? (
@@ -73,7 +73,7 @@ export function NextThemedEventCountdown({ booking }: { booking: Booking }) {
               </>
             )}
           </p>
-          <p className="mt-1.5 truncate font-display text-lg text-ink sm:text-xl">
+          <p className="mt-1.5 line-clamp-2 font-display text-lg text-ink sm:text-xl">
             {themedEventTitle}
           </p>
           {booking.occurrence?.starts_at_label && (
@@ -83,7 +83,7 @@ export function NextThemedEventCountdown({ booking }: { booking: Booking }) {
           )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-4">
+        <div className="flex shrink-0 flex-wrap items-center gap-3">
           {live ? (
             <p className="font-display text-2xl text-sage">Live</p>
           ) : (

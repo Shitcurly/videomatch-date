@@ -60,7 +60,7 @@ export function ThemedEventsListContent() {
     setLoading(true);
     api
       .getThemedEvents()
-      .then((r) => setThemedEvents(r.data))
+      .then((eventsRes) => setThemedEvents(eventsRes.data))
       .catch((e: ApiError) => setError(e.message))
       .finally(() => setLoading(false));
   }, []);
@@ -87,11 +87,12 @@ export function ThemedEventsListContent() {
 
   const filteredThemedEvents = useMemo(() => {
     const q = query.trim().toLowerCase();
+
     return dayFilteredEvents.filter((themedEvent) => {
       if (filterCategory && themedEvent.category !== filterCategory) return false;
       if (!q) return true;
       const haystack =
-        `${themedEvent.title} ${themedEvent.description ?? ""} ${themedEvent.category ?? ""}`.toLowerCase();
+        `${themedEvent.title} ${themedEvent.description ?? ""} ${themedEvent.category ?? ""} ${themedEvent.city ?? ""} ${themedEvent.state ?? ""} ${themedEvent.postal_code ?? ""}`.toLowerCase();
       return haystack.includes(q);
     });
   }, [dayFilteredEvents, query, filterCategory]);
@@ -160,7 +161,7 @@ export function ThemedEventsListContent() {
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search themed events by title, theme, or description"
+              placeholder="Search themed events by title or theme"
               aria-label="Search themed events"
               className="h-10 w-full rounded-xl border border-accent-soft/70 bg-input pl-9 pr-9 text-sm text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
             />
